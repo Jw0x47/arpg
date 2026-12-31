@@ -1,0 +1,23 @@
+{
+  "name": "Ashenfall.Tests.EditMode",
+  "rootNamespace": "Ashenfall.Tests.EditMode",
+  "references": [
+    "Ashenfall.Core",
+    "Ashenfall.Persistence",
+    "Ashenfall.Items",
+    "Ashenfall.Progression",
+    "Ashenfall.Combat",
+    "Ashenfall.Presentation",
+    "Ashenfall.Player",
+    "Ashenfall.World",
+    "Ashenfall.AI",
+    "Ashenfall.UI",
+    "Ashenfall.Game"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

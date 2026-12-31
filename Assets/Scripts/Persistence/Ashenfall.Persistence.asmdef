@@ -1,0 +1,7 @@
+{
+  "name": "Ashenfall.Persistence",
+  "rootNamespace": "Ashenfall.Persistence",
+  "references": [
+    "Ashenfall.Core"
+  ]
+}

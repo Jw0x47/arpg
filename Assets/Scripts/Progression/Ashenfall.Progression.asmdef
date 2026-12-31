@@ -1,0 +1,8 @@
+{
+  "name": "Ashenfall.Progression",
+  "rootNamespace": "Ashenfall.Progression",
+  "references": [
+    "Ashenfall.Core",
+    "Ashenfall.Items"
+  ]
+}

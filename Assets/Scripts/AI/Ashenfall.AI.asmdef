@@ -1,0 +1,11 @@
+{
+  "name": "Ashenfall.AI",
+  "rootNamespace": "Ashenfall.AI",
+  "references": [
+    "Ashenfall.Core",
+    "Ashenfall.Combat",
+    "Ashenfall.Items",
+    "Ashenfall.World",
+    "Ashenfall.Presentation"
+  ]
+}

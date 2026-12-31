@@ -1,0 +1,10 @@
+{
+  "name": "Ashenfall.World",
+  "rootNamespace": "Ashenfall.World",
+  "references": [
+    "Ashenfall.Core",
+    "Ashenfall.Items",
+    "Ashenfall.Progression",
+    "Ashenfall.Presentation"
+  ]
+}

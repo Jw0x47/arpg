@@ -1,0 +1,10 @@
+{
+  "name": "Ashenfall.Player",
+  "rootNamespace": "Ashenfall.Player",
+  "references": [
+    "Ashenfall.Core",
+    "Ashenfall.Items",
+    "Ashenfall.Combat",
+    "Ashenfall.Presentation"
+  ]
+}

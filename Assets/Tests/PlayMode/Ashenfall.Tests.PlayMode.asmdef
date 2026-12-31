@@ -1,0 +1,20 @@
+{
+  "name": "Ashenfall.Tests.PlayMode",
+  "rootNamespace": "Ashenfall.Tests.PlayMode",
+  "references": [
+    "Ashenfall.Core",
+    "Ashenfall.Persistence",
+    "Ashenfall.Items",
+    "Ashenfall.Progression",
+    "Ashenfall.Combat",
+    "Ashenfall.Presentation",
+    "Ashenfall.Player",
+    "Ashenfall.World",
+    "Ashenfall.AI",
+    "Ashenfall.UI",
+    "Ashenfall.Game"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

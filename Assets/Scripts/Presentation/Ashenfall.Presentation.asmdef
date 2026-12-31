@@ -1,0 +1,9 @@
+{
+  "name": "Ashenfall.Presentation",
+  "rootNamespace": "Ashenfall.Presentation",
+  "references": [
+    "Ashenfall.Core",
+    "Ashenfall.Items",
+    "Ashenfall.Combat"
+  ]
+}
