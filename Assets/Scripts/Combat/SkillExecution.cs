@@ -204,9 +204,9 @@ namespace Ashenfall.Combat
             Vector3 delta = heading * ((end - start) * travelLength);
             if (travelSkill?.Skill == SkillId.LeapSlam)
                 delta.y = 6 * (end * (1 - end) - start * (1 - start));
-            // Keep the full forward displacement. Taper the lift to zero for vertical aim.
+            // SmoothStep clamps level and downward aim to zero lift.
             if (!travelSkill.HasValue)
-                delta.y += .85f * (1 - Mathf.Abs(heading.y)) * (end - start);
+                delta.y += Mathf.SmoothStep(0, .85f, heading.y) * (end - start);
             bool trail = !travelSkill.HasValue && Has(LegendaryPower.FireTrailOnDash);
             for (int i = Mathf.FloorToInt(start * 5); trail && i < Mathf.FloorToInt(end * 5); i++)
                 AddField(Proc(SkillId.Fireball, Element.Fire, .65f, 1.3f, Ailment.Ignite),
