@@ -21,7 +21,7 @@ namespace Ashenfall.Player
         Material glow;
         CombatEngine engine;
         IGameEventBus events;
-        float swing, guard, flash, recoil, release, comboWindow;
+        float swing, guard, flash, recoil, release, comboWindow, flinch;
         int combo;
         bool casting, offSlash;
         float? sample;
@@ -133,7 +133,9 @@ namespace Ashenfall.Player
 
         void OnHit(HitEvent e)
         {
-            if (ReferenceEquals(e.Target, engine) && e.Result.Blocked) flash = e.Result.Parried ? 1 : .45f;
+            if (!ReferenceEquals(e.Target, engine)) return;
+            if (e.Result.Blocked) flash = e.Result.Parried ? 1 : .45f;
+            if (e.Result.DamageDealt > 0 || e.Result.Absorbed > 0) flinch = 1;
         }
 
         // Hold the same main-hand animation used in play, without time-dependent sway.
@@ -151,6 +153,7 @@ namespace Ashenfall.Player
             guard = Mathf.MoveTowards(guard, engine.Blocking ? 1 : 0, dt * 10);
             if (sample.HasValue) Pose(sample.Value);
             else Pose(1 - swing, combo, offSlash, guard, recoil, flash, release, stride, bob, draw);
+            flinch = Mathf.Max(0, flinch - dt * 4.5f);
             comboWindow -= dt;
             swing = Mathf.Max(0, swing - dt * 2.9f);
             flash = Mathf.Max(0, flash - dt * 4);
@@ -207,6 +210,11 @@ namespace Ashenfall.Player
                 cord.SetPosition(0,new Vector3(0,.76f,-.25f));
                 cord.SetPosition(1,left.InverseTransformPoint(arrow.position));
                 cord.SetPosition(2,new Vector3(0,-.76f,-.25f));
+            }
+            if (!sample.HasValue && flinch > 0)
+            {
+                right.localPosition += new Vector3(.04f, -.09f, -.08f) * flinch;
+                right.localRotation *= Quaternion.Euler(-15 * flinch, 0, -8 * flinch);
             }
             AimForearm(rightSleeve, right, 1);
             AimForearm(leftSleeve, left, -1);

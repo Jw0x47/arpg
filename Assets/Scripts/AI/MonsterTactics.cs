@@ -25,7 +25,66 @@ namespace Ashenfall.AI
             * (1 + .08f * AvengerStacks + .1f * (Phase - 1));
         Vector3 Position => transform.position;
         Vector3 Target => director.Target;
-        public void Engage() => Engaged = true;
+        public Vector3 HomePosition { get; private set; }
+        public bool ReturningHome { get; private set; }
+        float unseen;
+        internal int MeleeSequence { get; private set; }
+
+        public void Engage()
+        {
+            Engaged = true;
+            ReturningHome = false;
+        }
+
+        public void InterruptMelee()
+        {
+            // Pending melee telegraphs observe the sequence change on their next tick.
+            MeleeSequence++;
+            recovery = Mathf.Max(recovery, .5f);
+            flinch?.Invoke();
+        }
+
+        internal Vector3 TrackSwipe(bool strike)
+        {
+            var delta = Target - Position;
+            Face(delta);
+            var aim = Position + transform.forward * 1.1f;
+            if (strike)
+            {
+                // Stop short of the player's capsule or intervening cover.
+                delta.y = 0;
+                float step = Mathf.Clamp(delta.magnitude - Radius - .34f, 0, 1.1f);
+                transform.position = director.Destination(this, transform.forward * step);
+                movingTime = .25f;
+            }
+            return aim;
+        }
+
+        bool Leash(float dt, bool visible)
+        {
+            if (!director.IsVault || IsBoss || Data.Archetype == MonsterArchetype.TreasureGoblin) return false;
+            var home = HomePosition - Position;
+            if (!ReturningHome)
+            {
+                unseen = !visible && home.sqrMagnitude > 36 * 36 ? unseen + dt : 0;
+                if (unseen < 3.5f || leapTime > 0) return false;
+                ReturningHome = true;
+                Engaged = false;
+                unseen = rushTime = recovery = 0;
+                impulse = Vector3.zero;
+                MeleeSequence++;
+            }
+            if (home.sqrMagnitude < .36f)
+            {
+                ReturningHome = false;
+                return true;
+            }
+            var heading = director.Navigator.Waypoint(Position, HomePosition) - Position;
+            Face(heading);
+            Move(heading, Mathf.Min(Speed * dt, home.magnitude));
+            return true;
+        }
+
         internal void Avenge()
         {
             if (Has(EliteAffix.Avenger)) AvengerStacks = Mathf.Min(5, AvengerStacks + 1);
@@ -92,7 +151,7 @@ namespace Ashenfall.AI
             // Aim is expressed at the floor, while the projectile travels from hand to chest.
             Vector3 start = Position + Vector3.up * (Height * .62f - .9f);
             var aim = start + Quaternion.AngleAxis(angle, Vector3.up) * (Target - start).normalized * 27;
-            Cast(Bolt, aim, .16f, .48f, 1, element, ailment, HitFlags.Projectile);
+            Cast(Bolt, aim, .16f, .32f, 1, element, ailment, HitFlags.Projectile);
         }
 
         void Sweep(float time = 2.7f) =>
@@ -147,12 +206,14 @@ namespace Ashenfall.AI
             }
             var delta = Target - Position;
             float range = delta.magnitude;
-            if (!Engaged && range > (IsBoss ? 22 : 17)) return;
-            bool visible = !director.Obstructed(Position + Vector3.up * Height * .72f, Target + Vector3.up * 1.15f);
+            if (wounds.Count > 0) TickAilments(dt);
+            if (dead || Affected(Ailment.Freeze)) return;
+            if (!Engaged && !ReturningHome && range > (IsBoss ? 22 : 17)) return;
+            bool visible = !ReturningHome &&
+                !director.Obstructed(Position + Vector3.up * Height * .72f, Target + Vector3.up * 1.15f);
+            if (Leash(dt, visible)) return;
             if (!Engaged && !visible) return;
             Engage();
-            TickAilments(dt);
-            if (dead || Affected(Ailment.Freeze)) return;
             movingTime -= dt;
             if (leapTime > 0)
             {
@@ -187,7 +248,7 @@ namespace Ashenfall.AI
                 MonsterArchetype.Archer or MonsterArchetype.BeamCultist => 20,
                 MonsterArchetype.Wisp or MonsterArchetype.Summoner => 13,
                 MonsterArchetype.Gargoyle or MonsterArchetype.Hound => 7,
-                MonsterArchetype.Brute => 5,
+                MonsterArchetype.Brute => 2.55f,
                 MonsterArchetype.Golem => 3.1f,
                 _ => Radius + 1.42f
             };
@@ -221,7 +282,7 @@ namespace Ashenfall.AI
             switch (Data.Archetype)
             {
                 case MonsterArchetype.Swarmer:
-                    Cast(Impact, front, 1.02f, .32f, 1, Element.Physical, null, HitFlags.Melee);
+                    Cast(MeleeSwipe, front, 1.35f, .22f, 1, Element.Physical, null, HitFlags.Melee);
                     cooldown = 1.05f;
                     break;
                 case MonsterArchetype.Archer:
@@ -238,7 +299,7 @@ namespace Ashenfall.AI
                     cooldown = 2;
                     break;
                 case MonsterArchetype.ShieldKnight:
-                    Cast(Impact, front, 1.45f, .48f, 1, Element.Physical, null, HitFlags.Melee | HitFlags.Slam);
+                    Cast(MeleeSwipe, front, 1.55f, .28f, 1, Element.Physical, null, HitFlags.Melee | HitFlags.Slam);
                     recovery = 1.15f;
                     cooldown = 2.5f;
                     break;
@@ -266,13 +327,13 @@ namespace Ashenfall.AI
                     cooldown = 3.1f;
                     break;
                 case MonsterArchetype.Revenant:
-                    Cast(Impact, front, 1.45f, .45f, 1, Element.Physical, Ailment.Bleed, HitFlags.Melee);
+                    Cast(MeleeSwipe, front, 1.45f, .25f, 1, Element.Physical, Ailment.Bleed, HitFlags.Melee);
                     Cast(Impact, front, 1.65f, 1, .6f, Element.Chaos);
                     recovery = 1.15f;
                     cooldown = 2.35f;
                     break;
                 case MonsterArchetype.Brute:
-                    Leap(.64f, 0, 1.8f, 1, Element.Physical);
+                    Cast(MeleeSwipe, front, 1.65f, .30f, 1, Element.Physical, null, HitFlags.Melee | HitFlags.Slam);
                     cooldown = 2.35f;
                     break;
             }

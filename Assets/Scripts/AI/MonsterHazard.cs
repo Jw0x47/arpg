@@ -3,15 +3,15 @@ using UnityEngine;
 
 namespace Ashenfall.AI
 {
-    public enum HazardShape { Impact, Mortar, Bolt, Beam, Rotor, Detonation, Molten }
+    public enum HazardShape { Impact, Mortar, Bolt, Beam, Rotor, Detonation, Molten, MeleeSwipe }
 
-    // The marker and collision test share the same locked-in aim, including for moving beams.
+    // The marker and collision test share the same aim, including for moving beams.
     public sealed class MonsterHazard
     {
         public MonsterActor Caster { get; }
         public HazardShape Shape { get; }
         public Vector3 Origin { get; }
-        public Vector3 Aim { get; }
+        public Vector3 Aim { get; private set; }
         public float Radius { get; }
         public float Delay { get; }
         public float Age { get; private set; }
@@ -19,6 +19,8 @@ namespace Ashenfall.AI
         readonly Ailment? ailment;
         readonly float damage, duration;
         readonly HitFlags flags;
+        readonly int meleeSequence;
+        const float BoltSpeed = 26;
         LineRenderer outline, core;
         float nextHit;
         bool resolved;
@@ -27,6 +29,7 @@ namespace Ashenfall.AI
             float delay, float multiplier, Element element, Ailment? ailment, HitFlags flags, float duration)
         {
             Caster = caster;
+            meleeSequence = caster.MeleeSequence;
             Origin = caster.transform.position;
             Shape = shape;
             Aim = aim;
@@ -95,8 +98,8 @@ namespace Ashenfall.AI
                 if (Shape == HazardShape.Bolt && Age >= Delay)
                 {
                     Vector3 end = b;
-                    b = Vector3.MoveTowards(a, end, 18 * time);
-                    a = Vector3.MoveTowards(a, end, Mathf.Max(0, 18 * time - 1.1f));
+                    b = Vector3.MoveTowards(a, end, BoltSpeed * time);
+                    a = Vector3.MoveTowards(a, end, Mathf.Max(0, BoltSpeed * time - 1.1f));
                 }
                 float width = Age < Delay ? .045f : Radius * 1.3f;
                 Stroke(outline, a, b, color, width);
@@ -117,8 +120,10 @@ namespace Ashenfall.AI
         internal bool Tick(MonsterDirector director, float dt)
         {
             if (Caster == null || (!Caster.IsAlive && Shape != HazardShape.Molten && !resolved)) return true;
+            if (Age < Delay && (flags & HitFlags.Melee) != 0 && meleeSequence != Caster.MeleeSequence) return true;
             if (Age < Delay && Caster.IsAlive && Caster.Affected(Ailment.Freeze)) return false;
             Age += dt;
+            if (!resolved && Shape == HazardShape.MeleeSwipe) Aim = Caster.TrackSwipe(Age >= Delay);
             Render(out Vector3 a, out Vector3 b);
             if (Age < Delay) return false;
             if (resolved) return Age >= Delay + .16f;
@@ -139,7 +144,7 @@ namespace Ashenfall.AI
             {
                 var delta = feet - Aim;
                 inRange = Mathf.Abs(delta.y) < 1.65f && delta.x * delta.x + delta.z * delta.z <= Radius * Radius;
-                source = Aim;
+                if (Shape != HazardShape.MeleeSwipe) source = Aim;
             }
 
             if (inRange && Age >= nextHit && !director.Obstructed(source + Vector3.up * .9f, chest))
@@ -156,7 +161,7 @@ namespace Ashenfall.AI
                 if (Caster != null) Caster.Drain(result.DamageDealt);
                 if (Shape == HazardShape.Bolt) return true;
             }
-            if (Shape == HazardShape.Bolt) return Age >= Delay + Vector3.Distance(Origin, Aim) / 18 + .08f;
+            if (Shape == HazardShape.Bolt) return Age >= Delay + Vector3.Distance(Origin, Aim) / BoltSpeed + .08f;
             if (duration > 0) return Age >= Delay + duration;
             resolved = true;
             if (Shape == HazardShape.Detonation && Caster != null) Caster.Detonate();

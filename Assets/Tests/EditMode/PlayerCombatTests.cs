@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Ashenfall.Core;
 using Ashenfall.Combat;
 using Ashenfall.Player;
+using Ashenfall.Progression;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -67,15 +68,15 @@ namespace Ashenfall.Tests
         {
             var link = new GemLinkState { HasSkill = true, Skill = skill };
             foreach (var s in supports) Assert.IsTrue(link.TryLink(s));
-            hero.SkillBar[0] = link;
-            return engine.TryCast(0, origin, Vector3.forward);
+            hero.SkillBar[(int)SkillSlot.Q] = link;
+            return engine.TryCast(SkillSlot.Q, origin, Vector3.forward);
         }
 
         void Equip(params LegendaryPower[] powers) =>
             hero.Equipment[0] = new ItemData { Id = "Test", Powers = new List<LegendaryPower>(powers) };
 
         static CombatHitInfo Incoming(Ailment? status = null, float damage = 10) =>
-            new() { Faction = Faction.Enemy, Damage = damage, Ailment = status, AilmentDuration = 2 };
+            new() { Faction = Faction.Enemy, Direction = Vector3.back, Damage = damage, Ailment = status, AilmentDuration = 2 };
 
         [Test]
         public void CastAndResolveEverySkill([Values] SkillId skill)
@@ -85,7 +86,7 @@ namespace Ashenfall.Tests
             bus.Subscribe<SkillCastEvent>(e => { Assert.AreEqual(skill, e.Skill); casts++; });
             Assert.IsTrue(Cast(skill));
             Assert.IsFalse(Cast(skill));
-            Assert.AreEqual(1, engine.CooldownFraction(0));
+            Assert.AreEqual(1, engine.CooldownFraction(SkillSlot.Q));
             for (int i = 0; i < 36; i++) engine.Tick(.02f);
             Assert.AreEqual(1, casts);
             Assert.Less(t.Life, t.MaxLife);
@@ -135,10 +136,10 @@ namespace Ashenfall.Tests
             Cast(SkillId.CleavingStrike, SupportGemId.GreaterArea, SupportGemId.FasterAttacksCasting, SupportGemId.LifeLeech);
             Assert.Less(t.Life, 1000);
             Assert.Greater(hero.Life, 50);
-            var fast = engine.Preview(0);
-            hero.SkillBar[0].Supports.Clear();
-            hero.SkillBar[0].TryLink(SupportGemId.ConcentratedForce);
-            var force = engine.Preview(0);
+            var fast = engine.Preview(SkillSlot.Q);
+            hero.SkillBar[(int)SkillSlot.Q].Supports.Clear();
+            hero.SkillBar[(int)SkillSlot.Q].TryLink(SupportGemId.ConcentratedForce);
+            var force = engine.Preview(SkillSlot.Q);
             Assert.Greater(force.Damage, fast.Damage);
             Assert.Less(force.Radius, fast.Radius);
             Assert.Less(fast.Cooldown, force.Cooldown);
@@ -152,7 +153,7 @@ namespace Ashenfall.Tests
             engine.SetBlocking(false);
             engine.SetBlocking(true);
             Assert.IsFalse(engine.Parrying);
-            Assert.AreEqual(3, engine.TakeDamage(Incoming()).DamageDealt, .001f);
+            Assert.AreEqual(3.5f, engine.TakeDamage(Incoming()).DamageDealt, .001f);
             engine.Tick(.6f);
             engine.SetBlocking(false);
             engine.SetBlocking(true);
@@ -200,7 +201,7 @@ namespace Ashenfall.Tests
             engine.TakeDamage(Incoming(Ailment.Bleed));
             engine.Moving = true;
             engine.Tick(.5f);
-            Assert.AreEqual(52.8f, engine.Life, .001f);
+            Assert.AreEqual(52.975f, engine.Life, .001f);
             engine.TakeDamage(Incoming(Ailment.Chill));
             Assert.Less(engine.MovementMultiplier, 1);
             engine.TakeDamage(Incoming(Ailment.Freeze));
@@ -214,20 +215,192 @@ namespace Ashenfall.Tests
         }
 
         [Test]
-        public void AllFlasksConsumeAndRefillOnKills()
+        public void PotionCleansesHealsAndRefillsOnlyFromShrinesAndSanctuary()
         {
             engine.RestoreFull();
-            hero.Life = hero.Mana = 1;
-            for (int i = 0; i < 5; i++) Assert.IsTrue(engine.UseFlask((FlaskId)i));
-            Assert.Greater(engine.Life, 1);
-            Assert.Greater(engine.Mana, 1);
-            Assert.Greater(engine.Stats.Armor, 0);
-            Assert.Greater(engine.Stats.CritChance, 0);
-            Assert.Greater(engine.MovementMultiplier, 1);
+            engine.TakeDamage(Incoming(Ailment.Poison));
+            engine.TakeDamage(Incoming(Ailment.Bleed));
+            hero.Life = 10;
+            Assert.False(engine.UseFlask(FlaskId.Azure));
+            Assert.True(engine.UseFlask(FlaskId.Crimson));
+            Assert.AreEqual(55, hero.Life, .001f);
+            Assert.Zero(engine.StatusTime(Ailment.Poison));
+            Assert.Zero(engine.StatusTime(Ailment.Bleed));
+            engine.Tick(3.5f);
+            Assert.AreEqual(70 + .35f * 3.5f, hero.Life, .001f);
             for (int i = 0; i < 3; i++) bus.Publish(new MonsterKilledEvent { Killer = engine.gameObject });
-            CollectionAssert.AreEqual(new[] { 3,3,3,3,3 }, hero.FlaskCharges);
-            engine.Tick(6);
-            Assert.IsFalse(engine.Phasing);
+            Assert.AreEqual(2, hero.FlaskCharges[0]);
+            bus.Publish(new ShrineActivatedEvent());
+            bus.Publish(new ShrineActivatedEvent());
+            Assert.AreEqual(3, hero.FlaskCharges[0]);
+            hero.FlaskCharges[0] = 0;
+            engine.RestoreFull();
+            Assert.AreEqual(3, hero.FlaskCharges[0]);
+        }
+
+        [Test]
+        public void ActiveGuardRequiresFrontalHitAndScalesWithBlockStat()
+        {
+            stats.BlockChance = 100;
+            engine.SetStats(stats);
+            Assert.False(engine.TakeDamage(Incoming()).Blocked);
+            engine.SetBlocking(true);
+            engine.Tick(.21f);
+            var hit = Incoming();
+            hit.Direction = Quaternion.Euler(0, 53, 0) * Vector3.back;
+            Assert.False(engine.TakeDamage(hit).Blocked);
+            hit.Direction = Quaternion.Euler(0, 52, 0) * Vector3.back;
+            Assert.True(engine.TakeDamage(hit).Parried);
+            engine.Tick(.02f);
+            Assert.AreEqual(1.5f, engine.TakeDamage(hit).DamageDealt, .001f);
+        }
+
+        [Test]
+        public void WardOnlyHitsPublishBothDamageEvents()
+        {
+            stats.MaxWard = 15;
+            engine.SetStats(stats);
+            engine.RestoreFull();
+            int numbers = 0, hits = 0;
+            bus.Subscribe<DamageNumberEvent>(e => { if (e.OnPlayer && e.Amount == 10) numbers++; });
+            bus.Subscribe<PlayerDamagedEvent>(e =>
+            {
+                hits++;
+                Assert.AreEqual(10, e.Absorbed);
+                Assert.Zero(e.DamageDealt);
+                Assert.AreEqual(engine.transform.position + Vector3.forward, e.SourcePosition);
+            });
+            engine.TakeDamage(Incoming());
+            Assert.AreEqual(1, numbers);
+            Assert.AreEqual(1, hits);
+        }
+
+        [TestCase(WeaponType.Axe, SkillId.CleavingStrike)]
+        [TestCase(WeaponType.Greatsword, SkillId.CleavingStrike)]
+        [TestCase(WeaponType.Warhammer, SkillId.CleavingStrike)]
+        [TestCase(WeaponType.Bow, SkillId.PhantomArrow)]
+        [TestCase(WeaponType.Staff, SkillId.GlacialSpike)]
+        [TestCase(WeaponType.Wand, SkillId.GlacialSpike)]
+        public void EquippedWeaponDrivesFreeAttack(WeaponType weapon, SkillId attack)
+        {
+            hero.Equipment[0] = new ItemData { Id = "weapon", Weapon = weapon };
+            hero.Mana = 0;
+            Assert.True(engine.TryCast(SkillSlot.LMB, origin, Vector3.forward));
+            Assert.AreEqual(attack, hero.SkillBar[0].Skill);
+            var spec = engine.Preview(SkillSlot.LMB);
+            Assert.Zero(spec.Cost);
+            if (weapon is WeaponType.Warhammer or WeaponType.Greatsword)
+            {
+                Assert.AreEqual(3.7f * 1.25f, spec.Radius, .001f);
+                Assert.Greater(spec.Knockback, 7);
+            }
+        }
+
+        [Test]
+        public void PowerShotPiercesAndBowCannotGuard()
+        {
+            hero.Equipment[0] = new ItemData { Id = "bow", Weapon = WeaponType.Bow };
+            engine.SetBlocking(true);
+            Assert.False(engine.Blocking);
+            var first = Target();
+            var second = Target(5);
+            Assert.True(engine.TryPowerShot(origin, Vector3.forward, 1));
+            engine.Tick(.2f);
+            Assert.Greater(first.Hits[0].Damage, engine.Preview(SkillSlot.LMB).Damage);
+            Assert.AreEqual(first.Life, second.Life);
+        }
+
+        [Test]
+        public void CleaveHitsEntireVisibleClusterOnce()
+        {
+            var targets = new[] { Target(1, -2), Target(1, 2), Target(2), Target(3) };
+            Assert.True(engine.TryCast(SkillSlot.LMB, origin, Vector3.forward));
+            foreach (var target in targets) Assert.AreEqual(1, target.Hits.Count);
+        }
+
+        [Test]
+        public void NovaAugmentsFreezeOrGrantTemporaryWard()
+        {
+            var t = Target(7);
+            Assert.True(Cast(SkillId.FrostNova, SupportGemId.GreaterArea));
+            Assert.AreEqual(2.4f, t.Hits[0].AilmentDuration);
+            engine.Tick(2);
+            Assert.True(Cast(SkillId.FrostNova, SupportGemId.FasterAttacksCasting));
+            Assert.AreEqual(1.4f, engine.Cooldown(SkillSlot.Q), .001f);
+            Assert.Positive(engine.Ward);
+            Assert.AreEqual(10, engine.TakeDamage(Incoming()).Absorbed);
+            engine.Tick(3);
+            Assert.Zero(engine.Ward);
+        }
+
+        [TestCase(SupportGemId.FasterAttacksCasting, 2.6f, 1.4f)]
+        [TestCase(SupportGemId.AddedLightningDamage, 1.75f, 1.25f)]
+        public void BlinkAugmentsExpireOnTime(SupportGemId support, float seconds, float speed)
+        {
+            var target = Target(8, 4);
+            Assert.True(Cast(SkillId.ArcaneBlink, support));
+            engine.Tick(seconds - .01f);
+            Assert.True(engine.Phasing);
+            Assert.AreEqual(speed, engine.MovementMultiplier, .001f);
+            if (support == SupportGemId.AddedLightningDamage) Assert.AreEqual(Ailment.Shock, target.Hits[0].Ailment);
+            else Assert.IsEmpty(target.Hits);
+            engine.Tick(.02f);
+            Assert.False(engine.Phasing);
+            Assert.AreEqual(1, engine.MovementMultiplier);
+        }
+
+        [Test]
+        public void SpellweaverStartsWithoutWardAndLegacyBaselineRegeneratesOnce()
+        {
+            var mage = ProgressionService.Create(Class.Spellweaver, "Mage");
+            Assert.Zero(mage.Ward);
+            Assert.Zero(ProgressionService.ResolveStats(mage).MaxWard);
+            Assert.AreEqual(.35f, ProgressionService.ResolveStats(mage).LifeRegen);
+            mage.BaseStats.LifeRegen = 0;
+            Assert.AreEqual(.35f, ProgressionService.ResolveStats(mage).LifeRegen);
+        }
+
+        [Test]
+        public void LeapAndRangedAugmentsMatchCatalog()
+        {
+            SkillSpec Preview(SkillId id, SupportGemId augment)
+            {
+                Assert.True(VaultAbilityCatalog.TryEquip(hero, SkillSlot.E, id, augment));
+                return engine.Preview(SkillSlot.E);
+            }
+            var tremor = Preview(SkillId.LeapSlam, SupportGemId.GreaterArea);
+            Assert.AreEqual(4.2f * 1.45f, tremor.Radius, .001f);
+            Assert.Greater(tremor.Knockback, 7);
+            var magma = Preview(SkillId.LeapSlam, SupportGemId.AddedFireDamage);
+            Assert.AreEqual(Element.Fire, magma.Element);
+            Assert.AreEqual(Ailment.Ignite, magma.Status);
+            Assert.AreEqual(3, Preview(SkillId.Fireball, SupportGemId.MultipleProjectiles).Projectiles);
+            var blast = Preview(SkillId.Fireball, SupportGemId.GreaterArea);
+            Assert.AreEqual(3, blast.Radius);
+            Assert.Greater(blast.Knockback, 1);
+            var volley = Preview(SkillId.SpectralThrow, SupportGemId.MultipleProjectiles);
+            var spear = Preview(SkillId.SpectralThrow, SupportGemId.ConcentratedForce);
+            Assert.AreEqual(3, volley.Projectiles);
+            Assert.AreEqual(volley.Damage * 1.6f, spear.Damage, .001f);
+            Assert.Greater(spear.Knockback, volley.Knockback);
+            Assert.AreEqual(6, Preview(SkillId.ChainLightning, SupportGemId.Chain).Chains);
+        }
+
+        [Test]
+        public void WardHitKicksCameraAndFlinchesOnlyMainHand()
+        {
+            var rig = root.AddComponent<FirstPersonCameraRig>();
+            stats.MaxWard = 20;
+            hero.Ward = 20;
+            rig.Initialize(hero, stats, bus, new OptionsData());
+            var grip = rig.View.Overlay.transform.Find("Right grip");
+            var left = rig.View.OffHandLocalPos;
+            var right = grip.localPosition;
+            rig.Combat.TakeDamage(Incoming());
+            rig.View.Animate(0, 0, 0, 0);
+            Assert.That(rig.Trauma, Is.InRange(.42f, .92f));
+            Assert.AreEqual(left, rig.View.OffHandLocalPos);
+            Assert.Less(grip.localPosition.y, right.y);
         }
 
         [Test]

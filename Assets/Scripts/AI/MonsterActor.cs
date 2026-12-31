@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using Ashenfall.Core;
+using Ashenfall.Combat;
 using UnityEngine;
 
 namespace Ashenfall.AI
 {
-    public sealed partial class MonsterActor : MonoBehaviour, IDamageable
+    public sealed partial class MonsterActor : MonoBehaviour, IDamageable, IMeleeInterruptible
     {
         struct Wound
         {
@@ -58,28 +59,29 @@ namespace Ashenfall.AI
         {
             director = owner;
             Data = data;
+            HomePosition = transform.position;
             var (height, life, speed, power) = data.Archetype switch
             {
-                MonsterArchetype.Swarmer => (1.34f, 25, 3.8f, 6),
-                MonsterArchetype.Archer => (1.82f, 32, 2.6f, 9),
-                MonsterArchetype.Summoner => (2.1f, 54, 2.1f, 8),
-                MonsterArchetype.Hound => (1.1f, 30, 4.4f, 10),
-                MonsterArchetype.ShieldKnight => (2.05f, 69, 2.1f, 12),
-                MonsterArchetype.Wisp => (1.55f, 27, 3.3f, 8),
-                MonsterArchetype.Bomber => (1.46f, 23, 4.1f, 21),
-                MonsterArchetype.Golem => (2.55f, 105, 1.75f, 19),
-                MonsterArchetype.BeamCultist => (1.94f, 40, 2.3f, 8),
-                MonsterArchetype.Gargoyle => (1.8f, 49, 3.2f, 11),
-                MonsterArchetype.Revenant => (1.95f, 56, 2.85f, 10),
-                MonsterArchetype.Brute => (2.25f, 74, 3.1f, 13),
+                MonsterArchetype.Swarmer => (1.34f, 25, 5.6f, 14),
+                MonsterArchetype.Archer => (1.82f, 32, 3.6f, 18),
+                MonsterArchetype.Summoner => (2.1f, 54, 2.1f, 16),
+                MonsterArchetype.Hound => (1.1f, 30, 6.5f, 19),
+                MonsterArchetype.ShieldKnight => (2.05f, 69, 4f, 24),
+                MonsterArchetype.Wisp => (1.55f, 27, 4.6f, 17),
+                MonsterArchetype.Bomber => (1.46f, 23, 5.7f, 38),
+                MonsterArchetype.Golem => (2.55f, 105, 2.9f, 36),
+                MonsterArchetype.BeamCultist => (1.94f, 40, 2.3f, 16),
+                MonsterArchetype.Gargoyle => (1.8f, 49, 5f, 22),
+                MonsterArchetype.Revenant => (1.95f, 56, 4.8f, 21),
+                MonsterArchetype.Brute => (2.25f, 74, 4.5f, 26),
                 _ => (1.26f, 87, 4.75f, 0)
             };
             if (IsBoss)
             {
                 height = data.Boss == BossId.Ignaroth ? 4.8f : 3.9f;
                 life = data.Boss == BossId.AstralRiftGuardian ? 860 : 525;
-                speed = 2.6f;
-                power = 16;
+                speed = 4f;
+                power = 28;
             }
             Height = height;
             float rank = data.Rank == MonsterRank.Rare ? 2.7f : data.Rank == MonsterRank.Champion ? 1.65f : 1;
@@ -166,8 +168,8 @@ namespace Ashenfall.AI
         public HitResult TakeDamage(CombatHitInfo hit)
         {
             if (!IsAlive || hit.Faction == Faction.Enemy || director == null) return default;
-            Engage();
             bool dot = (hit.Flags & HitFlags.DamageOverTime) != 0;
+            if (!dot) Engage();
             var result = new HitResult();
             float damage = Mathf.Max(0, hit.Damage) * (Affected(Ailment.Shock) ? 1.3f : 1);
             Vector3 incoming = hit.Direction;

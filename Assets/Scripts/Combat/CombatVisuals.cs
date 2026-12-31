@@ -81,8 +81,9 @@ namespace Ashenfall.Combat
             root.forward = direction;
             if (skill is SkillId.IncinerateBeam or SkillId.ChainLightning) return root;
             bool arrow = skill == SkillId.PhantomArrow;
-            float width = arrow ? .045f : .18f;
-            Gem(root, Tint(element), Vector3.zero, new Vector3(width, width, arrow ? .55f : .32f));
+            bool javelin = skill == SkillId.SpectralThrow;
+            float width = arrow ? .045f : javelin ? .075f : .18f;
+            Gem(root, Tint(element), Vector3.zero, new Vector3(width, width, arrow ? .55f : javelin ? .85f : .32f));
             Gem(root, Color.white, Vector3.forward * .18f, new Vector3(width * .74f, width * .74f, .25f));
             if (skill == SkillId.Fireball)
             {
@@ -94,8 +95,11 @@ namespace Ashenfall.Combat
                 Flame(root, -1, .32f, .096f, false);
                 Flame(root, 1, .43f, .105f, false);
             }
-            if (skill == SkillId.SpectralThrow)
-                Gem(root, Ice, Vector3.zero, new Vector3(.43f, .05f, .12f));
+            if (javelin)
+            {
+                Gem(root, Ice, Vector3.forward * .71f, new Vector3(.16f, .055f, .33f));
+                Gem(root, Ice, Vector3.back * .66f, new Vector3(.1f, .035f, .18f));
+            }
             var trail = root.gameObject.AddComponent<TrailRenderer>();
             trail.time = .11f;
             trail.startWidth = width * 1.8f;

@@ -49,10 +49,12 @@ namespace Ashenfall.Player
             return true;
         }
 
-        static readonly KeyCode[] Keys = { KeyCode.Mouse0, KeyCode.Mouse1, KeyCode.Q, KeyCode.E, KeyCode.R, KeyCode.F };
+        static readonly (KeyCode key, SkillSlot slot)[] Abilities =
+        {
+            (KeyCode.Q, SkillSlot.Q), (KeyCode.E, SkillSlot.E), (KeyCode.F, SkillSlot.F)
+        };
         IGameEventBus bus;
         float yaw, roll, stopUntil, resumeScale, bob;
-        int bowSlot = -1;
 
         public void Initialize(CharacterState hero, StatBlock resolved, IGameEventBus events, OptionsData options, int seed = 1)
         {
@@ -82,7 +84,6 @@ namespace Ashenfall.Player
             if (!enabled)
             {
                 Combat?.SetBlocking(false);
-                bowSlot = -1;
                 BowDraw = 0;
                 Resume();
             }
@@ -115,8 +116,17 @@ namespace Ashenfall.Player
 
         void OnHit(HitEvent e)
         {
-            if (ReferenceEquals(e.Target, Combat) && !e.Result.Evaded)
-                Shake(e.Hit.Direction, e.Result.Blocked ? .22f : Mathf.Clamp(.24f + e.Result.DamageDealt / Combat.MaxLife, 0, .8f));
+            if (ReferenceEquals(e.Target, Combat))
+            {
+                float impact = e.Result.DamageDealt + e.Result.Absorbed;
+                if (impact > 0)
+                {
+                    float kick = Mathf.Clamp(.42f + impact / Combat.MaxLife, .42f, .92f);
+                    Trauma = Mathf.Max(Trauma, kick);
+                    roll = Mathf.Sign(Vector3.Dot(transform.right, e.Hit.Direction));
+                }
+                else if (e.Result.Parried) Shake(e.Hit.Direction, .22f);
+            }
             if (e.Hit.Source != gameObject || e.Result.DamageDealt <= 0 ||
                 (e.Hit.Flags & (HitFlags.Melee | HitFlags.Critical | HitFlags.LegendaryProc)) !=
                 (HitFlags.Melee | HitFlags.Critical)) return;
@@ -148,9 +158,9 @@ namespace Ashenfall.Player
                     Pitch + Input.GetAxisRaw("Mouse Y") * k * (Options.InvertY ? 1 : -1));
                 axes.x = (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0);
                 axes.y = (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0);
-                for (int i = 0; i < GameLimits.Flasks; i++)
-                    if (Input.GetKeyDown(KeyCode.Alpha1 + i)) Combat.UseFlask((FlaskId)i);
-                Combat.SetBlocking(Input.GetKey(KeyCode.C));
+                if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha1))
+                    Combat.UseFlask(FlaskId.Crimson);
+                Combat.SetBlocking(Input.GetKey(KeyCode.Mouse1) || Input.GetKey(KeyCode.C));
                 if (Input.GetKeyDown(KeyCode.H))
                 {
                     if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) CycleHunterFilter();
@@ -164,21 +174,22 @@ namespace Ashenfall.Player
 
         void ReadSkills()
         {
-            for (int i = 0; i < Keys.Length; i++)
+            var eye = Camera.transform;
+            if (Combat.MainHand != WeaponType.Bow || Combat.Frozen || Combat.Traveling) BowDraw = 0;
+            else if (Input.GetKey(KeyCode.Mouse1) || Input.GetKey(KeyCode.C))
             {
-                var link = Combat.Hero.SkillBar[i];
-                bool down = Input.GetKey(Keys[i]);
-                if (down && link.HasSkill && link.Skill == SkillId.PhantomArrow &&
-                    View.MainHand == WeaponType.Bow && Combat.Cooldown((SkillSlot)i) <= 0 && !Combat.Blocking)
-                {
-                    bowSlot = i;
-                    BowDraw = Mathf.MoveTowards(BowDraw, 1, Time.deltaTime * 2.8f);
-                    if (BowDraw < 1) continue;
-                }
-                if (!down && bowSlot != i) continue;
-                if (bowSlot == i) { BowDraw = 0; bowSlot = -1; }
-                if (Combat.TryCast((SkillSlot)i, Camera.transform.position, Camera.transform.forward)) break;
+                BowDraw = Mathf.MoveTowards(BowDraw, 1, Time.deltaTime * 2.8f);
+                return;
             }
+            else if (BowDraw > 0)
+            {
+                Combat.TryPowerShot(eye.position, eye.forward, BowDraw);
+                BowDraw = 0;
+                return;
+            }
+            foreach (var (key, slot) in Abilities)
+                if (Input.GetKey(key) && Combat.TryCast(slot, eye.position, eye.forward)) return;
+            if (Input.GetKey(KeyCode.Mouse0)) Combat.TryCast(SkillSlot.LMB, eye.position, eye.forward);
         }
 
         void LateUpdate()
@@ -194,7 +205,7 @@ namespace Ashenfall.Player
             Camera.transform.localPosition = new Vector3(.022f * bob * Mathf.Cos(Motor.Stride),
                 1.62f + Motor.StepOffset + .035f * bob * Mathf.Sin(2 * Motor.Stride), 0);
             Camera.transform.localRotation = Quaternion.Euler(Pitch + intensity * 4 * Mathf.Sin(clock),
-                intensity * 3 * Mathf.Cos(1.33f * clock), roll * intensity * 6);
+                intensity * 3 * Mathf.Cos(1.33f * clock), roll * intensity * 11);
             View.Animate(dt, Motor.Stride, bob, BowDraw);
         }
     }

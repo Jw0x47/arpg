@@ -12,7 +12,6 @@ namespace Ashenfall.Progression
             var hero = CharacterState.Create(heroClass, name, hardcore);
             ItemGenerator.EquipStarter(hero);
             hero.Waypoints.Add(ActId.Sanctuary);
-            hero.Waypoints.Add(ActId.SunkenCatacombs);
             hero.Gold = 100;
             for (int i = 0; i < hero.Currency.Length; i++) hero.Currency[i] = 1;
             for (int i = 0; i < hero.FlaskCharges.Length; i++) hero.FlaskCharges[i] = 3;
@@ -25,11 +24,14 @@ namespace Ashenfall.Progression
 
         public static StatBlock ResolveStats(CharacterState hero, StatBlock temporary = default)
         {
-            var raw = hero.BaseStats + ItemCatalog.EquipmentStats(hero) + temporary;
+            var raw = hero.BaseStats;
+            // Pre-v3 saves serialize the old zero baseline. Preserve all additive bonuses.
+            if (raw.LifeRegen == 0) raw.LifeRegen = StatBlock.Baseline.LifeRegen;
+            raw += ItemCatalog.EquipmentStats(hero) + temporary;
             raw += hero.Class switch
             {
                 Class.Vanguard => new StatBlock { Strength = 12, Armor = 30 },
-                Class.Spellweaver => new StatBlock { Intelligence = 12, ManaRegen = 3, MaxWard = 15 },
+                Class.Spellweaver => new StatBlock { Intelligence = 12, ManaRegen = 3 },
                 _ => new StatBlock { Dexterity = 12, Evasion = 30, CritChance = 4 }
             };
             raw.MaxLife += (hero.Level - 1) * 7 + 2f * hero.ParagonLevel;

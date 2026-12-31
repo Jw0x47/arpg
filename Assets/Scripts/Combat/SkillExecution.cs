@@ -40,7 +40,37 @@ namespace Ashenfall.Combat
         public int SentinelCount { get; private set; }
         public bool Traveling => travelTime > 0;
         public bool Dashing => Traveling && !travelSkill.HasValue;
-        public SkillSpec Preview(SkillSlot slot) => SkillCatalog.Resolve(Hero.SkillBar[(int)slot], Hero, Stats);
+        public WeaponType MainHand
+        {
+            get
+            {
+                var item = Hero.Equipment[(int)Slot.MainHand];
+                return ItemData.IsEmpty(item) ? WeaponType.None : item.Weapon;
+            }
+        }
+
+        void SyncWeapon()
+        {
+            var link = Hero.SkillBar[(int)SkillSlot.LMB];
+            link.HasSkill = true;
+            link.Skill = VaultAbilityCatalog.WeaponAttack(MainHand);
+            link.Supports.Clear();
+        }
+
+        public SkillSpec Preview(SkillSlot slot)
+        {
+            if (slot == SkillSlot.LMB) SyncWeapon();
+            var s = SkillCatalog.Resolve(Hero.SkillBar[(int)slot], Hero, Stats);
+            if (slot != SkillSlot.LMB) return s;
+            s.Cost = 0;
+            if (MainHand is WeaponType.Warhammer or WeaponType.Greatsword)
+            {
+                s.Radius *= 1.25f;
+                s.Knockback = 10;
+            }
+            if (s.Skill == SkillId.GlacialSpike) s.Cooldown *= .55f;
+            return s;
+        }
 
         public void ClearEffects()
         {
@@ -54,12 +84,24 @@ namespace Ashenfall.Combat
             visuals?.Clear();
         }
 
-        public bool TryCast(SkillSlot slot, Vector3 origin, Vector3 direction)
+        public bool TryPowerShot(Vector3 origin, Vector3 direction, float draw) =>
+            MainHand == WeaponType.Bow && draw > 0 && TryCast(SkillSlot.LMB, origin, direction, Mathf.Clamp01(draw));
+
+        public bool TryCast(SkillSlot slot, Vector3 origin, Vector3 direction) => TryCast(slot, origin, direction, 0);
+
+        bool TryCast(SkillSlot slot, Vector3 origin, Vector3 direction, float bowDraw)
         {
             int i = (int)slot;
+            if (slot != SkillSlot.LMB && (!VaultAbilityCatalog.IsAbilitySlot(slot) || !Hero.SkillBar[i].HasSkill))
+                return false;
             if (!IsAlive || Paused || Frozen || Blocking || Traveling || cooldown[i] > 0 ||
-                !Hero.SkillBar[i].HasSkill || direction.sqrMagnitude < .001f) return false;
+                direction.sqrMagnitude < .001f) return false;
             var s = Preview(slot);
+            if (bowDraw > 0)
+            {
+                s.Pierce += 3;
+                s.Damage *= 1 + bowDraw * 1.5f;
+            }
             bool blood = Hero.Keystones.Contains(KeystoneId.BloodPact);
             if (blood ? Life <= s.Cost : Mana < s.Cost) return false;
             if (blood) Hero.Life -= s.Cost;
@@ -97,7 +139,7 @@ namespace Ashenfall.Combat
                 case SkillId.CleavingStrike:
                 case SkillId.LaceratingThrust:
                 case SkillId.ShieldBash:
-                    Burst(s, chest, direction, s.Skill == SkillId.CleavingStrike ? .22f :
+                    Burst(s, chest, direction, s.Skill == SkillId.CleavingStrike ? 0f :
                         s.Skill == SkillId.ShieldBash ? .57f : .89f);
                     break;
                 case SkillId.SeismicSlam:
@@ -105,6 +147,14 @@ namespace Ashenfall.Combat
                     break;
                 case SkillId.WhirlwindCyclone:
                 case SkillId.FrostNova:
+                    if (s.SnapChill)
+                    {
+                        // Refresh only the temporary layer and consume it before equipment ward.
+                        Hero.Ward -= coldWard;
+                        coldWard = MaxLife * .15f;
+                        Hero.Ward += coldWard;
+                        coldWardTime = 3;
+                    }
                     Burst(s, chest);
                     break;
                 case SkillId.LeapSlam:
@@ -117,7 +167,11 @@ namespace Ashenfall.Combat
                         Vector3 aimDirection = blink ? direction : flat;
                         if (s.IsSlam && direction.y < 0) aimDirection = Vector3.ProjectOnPlane(direction, Vector3.up);
                         StartTravel(aimDirection, blink ? .075f : s.IsSlam ? .46f : .26f, blink ? 8 : 6, s);
-                        if (blink) phase = .25f;
+                        if (blink)
+                        {
+                            blinkTime = s.GhostVeil ? 2.6f : 1.75f;
+                            blinkSpeed = s.GhostVeil ? 40 : 25;
+                        }
                     }
                     break;
                 case SkillId.RaiseBoneSentinel:
@@ -355,7 +409,7 @@ namespace Ashenfall.Combat
             if (s.Skill is SkillId.IncinerateBeam or SkillId.ChainLightning) Visuals.Trace(m.Point, end, s.Element);
             m.Range -= length;
             m.Model.position = m.Point = end;
-            if (s.Skill == SkillId.SpectralThrow) m.Model.Rotate(0, dt * 860, 0);
+            if (s.Skill == SkillId.SpectralThrow) m.Model.Rotate(0, 0, dt * 360);
             return stopped || m.Range <= 0;
         }
 

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Ashenfall.AI;
 using Ashenfall.Core;
+using Ashenfall.Combat;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -107,6 +108,125 @@ namespace Ashenfall.Tests.EditMode
             Assert.Less(player.Life, player.MaxLife);
             if (type == MonsterArchetype.Bomber) Assert.False(actor.IsAlive);
             if (type == MonsterArchetype.Summoner) Assert.AreSame(actor, ai.Monsters[1].Summoner);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void VaultTunnelRoutesAroundPierInBothDirections(bool reverse)
+        {
+            layout.IsVault = true;
+            layout.Rooms.Add(new RoomData { Center = Vector3.zero, Size = Vector3.one * 40 });
+            layout.Rooms.Add(new RoomData { Center = Vector3.forward * 56, Size = Vector3.one * 40 });
+            var edge = new RoomConnection { From = 0, To = 1, Start = Vector3.forward * 20, End = Vector3.forward * 36 };
+            layout.Connections.Add(edge);
+            ai.Initialize(layout, player, bus);
+            var mid = Vector3.forward * 28;
+            var pier = new GameObject("Pier");
+            pier.transform.SetParent(ai.transform);
+            pier.transform.position = mid + Vector3.right * .4f + Vector3.up * 2;
+            pier.AddComponent<BoxCollider>().size = new Vector3(2.2f, 4, 2.2f);
+            Physics.SyncTransforms();
+            var from = reverse ? edge.End : edge.Start;
+            var goal = reverse ? edge.Start : edge.End;
+            Assert.AreEqual(mid - Vector3.right * 2.3f, ai.Navigator.Waypoint(from, goal));
+            Assert.AreEqual(-1.2f, ai.Navigator.Project(mid, .5f).x, .001f);
+            player.Transform.position = goal;
+            var actor = Spawn(MonsterArchetype.Swarmer, from.z);
+            ai.Step(3.5f);
+            Assert.Less(Vector3.Distance(actor.transform.position, goal), 2);
+        }
+
+        MonsterHazard Windup()
+        {
+            for (int i = 0; i < 30 && ai.Hazards.Count == 0; i++) ai.Step(.02f);
+            Assert.IsNotEmpty(ai.Hazards);
+            return ai.Hazards[0];
+        }
+
+        [TestCase(MonsterArchetype.Swarmer, 5.6f, 14)]
+        [TestCase(MonsterArchetype.Revenant, 4.8f, 21)]
+        [TestCase(MonsterArchetype.Brute, 4.5f, 26)]
+        [TestCase(MonsterArchetype.ShieldKnight, 4f, 24)]
+        public void SwipeTracksSidestepAndLungesOnce(MonsterArchetype type, float speed, float power)
+        {
+            var actor = Spawn(type, 1.3f);
+            Assert.AreEqual(speed, actor.Speed);
+            Assert.AreEqual(power, actor.Power);
+            var swipe = Windup();
+            Assert.AreEqual(HazardShape.MeleeSwipe, swipe.Shape);
+            Assert.That(swipe.Delay, Is.InRange(.22f, .30f));
+            Assert.That(swipe.Radius, Is.InRange(1.35f, 1.65f));
+            var start = actor.transform.position;
+            player.Transform.position = start + Vector3.right * 2;
+            ai.Step(.1f);
+            Assert.AreEqual(1.1f, swipe.Aim.x, .001);
+            Assert.AreEqual(player.MaxLife, player.Life);
+            ai.Step(.25f);
+            Assert.AreEqual(1.1f, actor.transform.position.x, .001);
+            Assert.AreEqual(player.MaxLife - power, player.Life);
+        }
+
+        [Test]
+        public void StaticOverloadCancelsWindingSwipe()
+        {
+            var hero = CharacterState.Create(Class.Vanguard, "Hero");
+            var engine = player.Transform.gameObject.AddComponent<CombatEngine>();
+            engine.Initialize(hero, StatBlock.Baseline, bus);
+            var actor = Spawn(MonsterArchetype.Brute, 1.5f);
+            Windup();
+            Physics.SyncTransforms();
+            Assert.True(VaultAbilityCatalog.TryEquip(hero, SkillSlot.F, SkillId.ChainLightning, SupportGemId.FasterAttacksCasting));
+            Assert.True(engine.TryCast(SkillSlot.F, Vector3.up, Vector3.forward));
+            Assert.True(actor.Affected(Ailment.Shock));
+            ai.Step(.5f);
+            Assert.AreEqual(player.MaxLife, player.Life);
+            Assert.IsEmpty(ai.Hazards);
+        }
+
+        [Test]
+        public void PerfectParryChillsAttacker()
+        {
+            var hero = CharacterState.Create(Class.Vanguard, "Hero");
+            var engine = player.Transform.gameObject.AddComponent<CombatEngine>();
+            engine.Initialize(hero, StatBlock.Baseline, bus);
+            ai.Initialize(layout, engine, bus);
+            var actor = Spawn(MonsterArchetype.Swarmer, 1.5f);
+            var swipe = Windup();
+            ai.Step(swipe.Delay - swipe.Age - .1f);
+            engine.SetBlocking(true);
+            ai.Step(.12f);
+            Assert.AreEqual(engine.MaxLife, engine.Life);
+            Assert.True(actor.Affected(Ailment.Chill));
+        }
+
+        [Test]
+        public void VaultGuardDisengagesOnlyAfterSustainedLossOfSightBeyondLeash()
+        {
+            layout.IsVault = true;
+            layout.Spawns.Add(new MonsterSpawnData { Archetype = MonsterArchetype.Swarmer });
+            player.Transform.position = Vector3.forward * 100;
+            ai.Initialize(layout, player, bus);
+            ai.SpawnLayout();
+            var actor = ai.Monsters[0];
+            ai.Step(.1f);
+            Assert.False(actor.Engaged);
+            actor.transform.position = Vector3.forward * 37;
+            actor.Engage();
+            ai.Step(4);
+            Assert.True(actor.Engaged);
+            var gate = new GameObject("Gate");
+            gate.transform.SetParent(ai.transform);
+            gate.transform.position = new Vector3(0, 1, 89);
+            gate.AddComponent<BoxCollider>().size = new Vector3(100, 5, 1);
+            Physics.SyncTransforms();
+            ai.Step(3.4f);
+            Assert.True(actor.Engaged);
+            ai.Step(.2f);
+            Assert.False(actor.Engaged);
+            Assert.True(actor.ReturningHome);
+            ai.Step(16);
+            Assert.False(actor.ReturningHome);
+            Assert.Less(Vector3.Distance(actor.HomePosition, actor.transform.position), .6f);
         }
 
         [Test]
