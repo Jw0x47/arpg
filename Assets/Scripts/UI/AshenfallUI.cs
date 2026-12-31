@@ -62,7 +62,9 @@ namespace Ashenfall.UI
         {
             Disconnect();
             art?.Dispose();
-            if (floorPlan) Destroy(floorPlan);
+            passiveLinks?.Dispose();
+            MiniFloors?.Dispose();
+            LargeMapBuffer?.Dispose();
         }
 
         public void Show(PanelId panel)
@@ -91,6 +93,13 @@ namespace Ashenfall.UI
             else actions.PanelRequested(panel);
         }
 
+        static Matrix4x4 ScreenMatrix(int width,int height)
+        {
+            float scale=Mathf.Min(width/1280f,height/720f);
+            return Matrix4x4.TRS(new Vector3((width-scale*1280)/2,(height-scale*720)/2),
+                Quaternion.identity,Vector3.one*scale);
+        }
+
         void OnGUI()
         {
             if (d == null || Event.current.type == EventType.Layout) return;
@@ -98,12 +107,10 @@ namespace Ashenfall.UI
             type ??= new GUIStyle {
                 font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
                 clipping = TextClipping.Clip, richText = false };
-            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
-            if (scale <= 0) return;
+            if (Screen.width<=0 || Screen.height<=0) return;
             var previous = GUI.matrix;
             var color = GUI.color;
-            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - scale * 1280) / 2,
-                (Screen.height - scale * 720) / 2), Quaternion.identity, Vector3.one * scale);
+            GUI.matrix = ScreenMatrix(Screen.width,Screen.height);
             try
             {
                 if (Panel != PanelId.None)
@@ -121,6 +128,9 @@ namespace Ashenfall.UI
                         case PanelId.Vendor:
                         case PanelId.Gambling: Trade(); break;
                         case PanelId.MapDevice: MapDevice(); break;
+                        case PanelId.Bingo: Bingo(); break;
+                        case PanelId.BountyTable: Bounties(); break;
+                        case PanelId.VaultSummary: VaultSummary(); break;
                         default: Menu(); break;
                     }
                 }
@@ -130,8 +140,11 @@ namespace Ashenfall.UI
                 else if (d.Hero != null && Painting) Hud();
                 if (!string.IsNullOrEmpty(message) && Time.unscaledTime < messageUntil)
                 {
-                    Frame(330, 79, 620, 39, Ink, Gold);
-                    Label(341, 80, 598, 37, message, 16, White);
+                    bool map=OverlayMap && Panel==PanelId.None;
+                    float x=map?21:330, y=map?281:Panel==PanelId.None?101:79;
+                    float w=map?306:620, h=map?70:39;
+                    Frame(x,y,w,h,Ink,Gold);
+                    Label(x+11,y+1,w-22,h-2,message,16,White,Center,false,map);
                 }
             }
             finally { GUI.matrix = previous; GUI.color = color; }
@@ -174,13 +187,19 @@ namespace Ashenfall.UI
         }
         void Dot(float x,float y,float size,Color c) => Image(art.Disc,x-size/2,y-size/2,size,size,c);
 
-        static void Line(float x,float y,float u,float v,Color c,float weight=1)
+        int groupDepth;
+        void BeginGroup(Rect rect) { GUI.BeginGroup(rect); groupDepth++; }
+        void EndGroup() { GUI.EndGroup(); groupDepth--; }
+
+        void Line(float x,float y,float u,float v,Color c,float weight=1)
         {
             if (!Painting) return;
             var previous = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(v-y,u-x)*Mathf.Rad2Deg,new Vector2(x,y));
-            Fill(x,y-weight/2,new Vector2(u-x,v-y).magnitude,weight,c);
-            GUI.matrix = previous;
+            if (groupDepth!=0) throw new InvalidOperationException("Use UiCanvasBuffer inside clipped groups.");
+            float angle=Mathf.Atan2(v-y,u-x)*Mathf.Rad2Deg;
+            GUI.matrix=previous*Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.Euler(0,0,angle),Vector3.one);
+            try { Fill(0,-weight/2,new Vector2(u-x,v-y).magnitude,weight,c); }
+            finally { GUI.matrix=previous; }
         }
 
         void Diamond(float x,float y,float radius,Color c) =>
