@@ -10,15 +10,58 @@ namespace Ashenfall.UI
             "6 4 26 4 24 14 16 20 8 14 6 4/16 20 16 28/9 28 23 28",
             "4 6 16 2 28 6 24 23 16 30 8 23 4 6/8 10 14 14 10 16/24 10 18 14 22 16/13 22 19 22",
             "16 29 16 13/16 23 7 21 3 12 13 14 16 23/16 21 19 10 29 6 26 17 16 21/16 14 11 8 16 2 21 8 16 14",
-            "4 6 11 15 16 4 21 15 28 6 25 22 7 22 4 6/8 26 24 26"
+            "3 12 11 3 22 5 29 16 22 27 10 29 3 21 3 12/9 13 16 7 23 15 16 25 9 13/16 7 16 25/9 13 23 15"
         };
         static readonly Color[] RelicColors={Red,Gold,Teal,Blue};
-        static readonly string[] RelicNames={"Goblet","Idol","Spore","Crest"};
+        static readonly string[] RelicNames={"Goblet","Idol","Spore","Runic Geode"};
         static string Lines(int n) => n==1?"1 line":$"{n} lines";
         static string Clock(float seconds)
         {
             int t=Mathf.Max(0,Mathf.CeilToInt(seconds));
             return $"{t/60:00}:{t%60:00}";
+        }
+
+        PlunderFeedEntry latestPickup;
+        float pickupTime;
+
+        void PlunderFeed()
+        {
+            var feed=d.Vault.PlunderFeed;
+            if(feed.Count==0) { latestPickup=null; return; }
+            // Only a new row scrolls the stack. Coalescing an amount refreshes the fade.
+            if(latestPickup!=feed[feed.Count-1])
+            {
+                pickupTime=latestPickup==null?Time.time-.14f:Time.time;
+                latestPickup=feed[feed.Count-1];
+            }
+            float slide=Mathf.SmoothStep(25,0,(Time.time-pickupTime)/.14f);
+            BeginGroup(new Rect(21,410,248,150));
+            try { DrawPickups(feed,slide); }
+            finally { EndGroup(); }
+        }
+
+        void DrawPickups(List<PlunderFeedEntry> feed,float slide)
+        {
+            int row=0;
+            for(int i=feed.Count-1;i>=0 && row<6;i--)
+            {
+                var entry=feed[i];
+                if(entry.RemainingSeconds<=0) continue;
+                float fade=Mathf.Clamp01(entry.RemainingSeconds/.45f);
+                float y=127+slide-25*row++;
+                var color=A(entry.Color,fade);
+                string icon=entry.Label switch
+                {
+                    "Gold"=>UiArt.Circle, "XP" or "Plunder XP"=>UiArt.Star,
+                    "Potion" or "Potion charge"=>UiArt.Flask, "Scrap"=>UiArt.Hammer,
+                    "Essence"=>UiArt.Flame, _=>UiArt.Crystal
+                };
+                Fill(0,y,248,23,A(Ink,.82f*fade));
+                Fill(0,y,3,23,color);
+                Icon(icon,8,y+2,19,color);
+                Label(34,y,144,23,entry.Label,15,color,Left,true);
+                if(entry.Amount>0) Label(180,y,59,23,$"+{entry.Amount}",15,A(White,fade),Right,true);
+            }
         }
 
         void VaultHud()
@@ -42,8 +85,8 @@ namespace Ashenfall.UI
             string hint=v.ObjectiveComplete?"Extract at the Entry Portal" : layout.Objective switch
             {
                 VaultObjectiveKind.Monoliths=>"Ignite the monoliths",
-                VaultObjectiveKind.Braziers=>"Light and defend the braziers",
-                VaultObjectiveKind.GuardianHunt=>"Slay the Guardian in the Sanctum",
+                VaultObjectiveKind.Braziers=>"Stay within 9 m for 8s or clear guards",
+                VaultObjectiveKind.GuardianHunt=>"Slay the Guardian for three hoard chests",
                 VaultObjectiveKind.ElixirRush=>progress>=1?"Touch the Purple Lodestone":"Jackpot   /   "+Words(layout.ElixirJackpot),
                 _=>"Turn in relics at the Scavenger Altar"
             };
@@ -185,14 +228,14 @@ namespace Ashenfall.UI
                 Label(x,y,202,35,name,17,Grey,Left);
                 Label(x+202,y,82,35,n.ToString(),18,White,Right,true);
             }
-            Stat(327,233,"Kills",s.Kills); Stat(669,233,"Champions",s.Champions);
+            Stat(327,233,"Plunder XP",s.Experience); Stat(669,233,"Extraction bonus XP",s.ExtractionBonusXp);
             Stat(327,272,"Chests opened",s.ChestsOpened); Stat(669,272,"Cages shattered",s.SpawnersShattered);
-            Stat(327,311,"Gold",s.Gold); Stat(669,311,"Experience",s.Experience);
+            Stat(327,311,"Gold",s.Gold); Stat(669,311,"Bingo lines",s.BingoLines);
             Fill(327,362,626,1,Border);
             bool claim=s.CrateEarned && !s.CrateClaimed;
             Seal(640,430,46,UiArt.Star,s.CrateEarned?Gold:Grey);
             Label(327,491,626,36,s.CrateEarned?$"{s.CrateTier} Vault Crate"+(s.CrateClaimed?"   /   Claimed":""):"No crate earned",23,Gold,Center,true);
-            Label(327,530,626,27,$"Bingo lines   /   {s.BingoLines}",16,Teal);
+            Label(327,530,626,27,s.Extracted?"Extraction secured   •   +50% plunder XP":"Extraction bonus forfeited",16,s.Extracted?Teal:Red);
             if(Button(399,577,482,49,claim?"Claim crate":"Continue",true))
                 (claim?actions.Vault.ClaimCrate:actions.Vault.ContinueSummary)?.Invoke();
         }

@@ -9,7 +9,7 @@ namespace Ashenfall.Presentation
         Fire, Bolt, Spike, Nova, Beam, Sentinel, Leap, Blink, Whirl,
         Impact, Sear, Crack, Zap, Venom, Critical, Parry, Guard, Death, BossDeath,
         Common, Magic, Rare, Legendary, Set, Mythic, Shrine, Equip, Panel, Hurt,
-        Sonar, Coins, Ore, CageHum, Shatter, Updraft, Elixir, Lodestone, Crate
+        Sonar, Coins, Ore, CageHum, Shatter, Updraft, Elixir, Lodestone, Crate, PlunderPop
     }
 
     public enum MusicLayer { Sanctuary, ExplorationCombat, Boss }
@@ -76,6 +76,8 @@ namespace Ashenfall.Presentation
             Cue.Shrine => (220,440,1.5f,.04f,2.5f),
             Cue.Equip => (418,310,.26f,.44f,3),
             Cue.Panel => (548,473,.12f,.1f,1.5f),
+            Cue.Hurt => (171,42,.34f,.47f,2.29f),
+            Cue.PlunderPop => (657,654,.21f,.02f,4),
             Cue.Sonar => (1130,604,1.26f,.013f,2),
             Cue.Coins => (1480,1390,.43f,.09f,2.76f),
             Cue.Ore => (574,95,.52f,.57f,3.87f),
@@ -118,6 +120,17 @@ namespace Ashenfall.Presentation
                     tone = tone*.53f + .32f*Wave(phase*1.5f) + .15f*Wave(phase*2);
                 float attack = Mathf.Min(1,t*(noise>.65f ? 18 : 350));
                 float signal = Mathf.Lerp(tone,low*1.67f,noise) + raw*.22f*noise*Mathf.Max(0,1-t*50);
+                if (cue == Cue.Hurt)
+                {
+                    // A short pair of fractures over a saturated low thump.
+                    float crack = Mathf.Max(0,1-t*27) + Mathf.Max(0,1-Mathf.Abs(t-.056f)*76);
+                    signal = signal*1.6f + raw*crack*.57f;
+                }
+                if (cue == Cue.PlunderPop)
+                {
+                    // A marimba bar's upper modes die away faster than its fundamental.
+                    signal = .64f*Wave(phase) + (.28f*Wave(phase*4)+.09f*Wave(phase*9.9f)+.1f*raw)*Mathf.Exp(-62*t);
+                }
                 if (cue == Cue.Updraft) attack *= Mathf.Min(1, t * 3.6f);
                 if (cue == Cue.Sonar && t > .31f) signal += Wave(604*(t-.31f))*.45f;
                 if (cue == Cue.Coins || cue == Cue.Ore || cue == Cue.Shatter || cue == Cue.Crate)

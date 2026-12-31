@@ -51,7 +51,7 @@ namespace Ashenfall.UI
             Fill(790,157,210,1,Gold);
             Diamond(280,157,5,Gold);
             Diamond(1000,157,5,Gold);
-            Label(465,140,350,34,"T H E    E M B E R    C H R O N I C L E",14,Gold);
+            Label(465,140,350,34,"V A U L T    E X P E D I T I O N S",14,Gold);
             Card(99,201,328,376);
             Section(121,218,284,"CHARACTERS");
             for (int i=0;i<3;i++)
@@ -74,8 +74,8 @@ namespace Ashenfall.UI
             {
                 Section(473,218,684,"CHOOSE A CLASS");
                 string[] tags={"Strength   /   Guard","Intelligence   /   Spells","Dexterity   /   Precision"};
-                string[] moves={"Cleaving Strike\nShield Bash   •   Leap Slam","Fireball\nFrost Nova   •   Arcane Blink",
-                    "Phantom Arrow\nWhirling Blades   •   Venom Trap"};
+                string[] moves={"Vault Leap   •   Piercing Javelin\nFrost Nova","Ember Fireball   •   Frost Nova\nPhase Blink",
+                    "Piercing Javelin   •   Phase Blink\nChain Lightning"};
                 for (int i=0;i<3;i++)
                 {
                     int x=473+i*232;
@@ -107,7 +107,7 @@ namespace Ashenfall.UI
                 Section(473,218,684,fallen?"IN MEMORIAM":"CONTINUE JOURNEY");
                 Seal(815,340,61,Crests[(int)hero.Class],Classes[(int)hero.Class]);
                 Label(475,419,680,38,hero.Name+"   /   "+hero.Class,28,White);
-                Label(475,462,680,32,$"Level {hero.Level}     •     {Words(hero.Act)}     •     Seed {current.Seed}",18,Gold);
+                Label(475,462,680,32,$"Level {hero.Level}     •     Emberhold Sanctuary     •     Seed {current.Seed}",18,Gold);
                 if (Button(675,514,280,38,confirm=="delete"?"Confirm permanent deletion":"Delete character"))
                 {
                     if (confirm=="delete") { confirm=null; actions.Delete?.Invoke(save); }
@@ -143,15 +143,16 @@ namespace Ashenfall.UI
                 }
                 else
                 {
-                    string[] keys={"WASD   /   Mouse","Shift   /   Space","Left Alt   /   V","LMB   RMB   Q   E   R   F",
-                        "C","1   2   3   4   5","G   /   Z","Tab   /   B","H   /   Shift + H","I   /   K","P   /   J","Esc   /   F1"};
-                    string[] help={"Move   /   Look","Sprint   /   Jump or air-jump","Dash where you aim","Cast socketed skill",
-                        "Hold block, time a parry","Use flask","Interact   /   Cycle loot filter","Overlay map   /   Vault Bingo","Hunter Sense   /   Change filter",
-                        "Inventory   /   Skill gems","Passives   /   Journal & Vault entry","Pause or close   /   Options"};
+                    string[] keys={"WASD   /   Mouse","Shift   /   Space","Left Alt   /   V","LMB","RMB   /   C",
+                        "Q   E   F","R   /   1","G   /   Z","Tab   /   B","H   /   Shift + H","I   /   K","P   /   J","Esc   /   F1"};
+                    string[] help={"Move   /   Look","Sprint   /   Jump or air-jump","Dash where you aim","Attack or smash containers",
+                        "Guard, parry or draw a bow","Use vault abilities","Drink healing potion","Interact   /   Cycle loot filter",
+                        "Overlay map   /   Vault Bingo","Hunter Sense   /   Change filter","Inventory   /   Abilities and augments",
+                        "Passives   /   Vault Altar or Bingo","Pause or close   /   Options"};
                     for (int i=0;i<keys.Length;i++)
                     {
-                        Label(355,132+36*i,230,36,keys[i],17,Gold,Left,true);
-                        Label(588,132+36*i,337,36,help[i],17,White,Right);
+                        Label(355,132+34*i,230,34,keys[i],17,Gold,Left,true);
+                        Label(588,132+34*i,337,34,help[i],17,White,Right);
                     }
                 }
                 if (Button(355,580,570,48,"Back",true)) Request(d.State==GameState.Title?PanelId.None:PanelId.Pause);
@@ -165,7 +166,7 @@ namespace Ashenfall.UI
             {
                 bool memorial=dead && d.Hero.Hardcore;
                 Label(435,319,410,46,$"{d.Hero.Name}   /   Level {d.Hero.Level}   /   {d.Hero.Class}",19,Gold);
-                Label(435,370,410,50,memorial?"Hardcore   •   Remembered in the ashes":d.AreaName ?? Words(d.Hero.Act),18,Grey);
+                Label(435,370,410,50,memorial?"Hardcore   •   Remembered in the ashes":d.AreaName ?? "Emberhold Sanctuary",18,Grey);
                 if (!memorial && Button(460,445,360,54,won?"Continue":"Respawn",true))
                     (won ? actions.ContinueVictory : actions.Respawn)?.Invoke();
                 if (Button(460,516,360,54,"Return to title")) actions.ReturnToTitle?.Invoke();

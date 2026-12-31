@@ -12,9 +12,78 @@ namespace Ashenfall.UI
         bool crit;
         int kills, lane;
         static readonly Color[] Elements = { White, Ember, Blue, Gold, Hex(0xc896ff) };
-        static readonly Color[] Bottles = { Red, Blue, Teal, Grey, Hex(0xd694ff) };
-        static readonly string[] ShortSkills = { "Cleave","Slam","Cyclone","Bash","Thrust","Phantom","Rain","Throw","Trap",
-            "Fireball","Chain","Spike","Nova","Beam","Sentinel","Leap","Blink","Whirl" };
+        static readonly Color ImpactCrimson=Hex(0xe30930);
+        float hurtStart,hurtPeak,ghostLife,ghostStart;
+        Vector3 hurtSource;
+        public float HurtFlashAlpha => hurtPeak*Mathf.Clamp01(1-(Time.time-hurtStart)/.55f);
+        bool LowLife => d.Hero.Life>0 && d.Hero.Life<d.Stats.MaxLife*.38f;
+        float GhostLife => Mathf.Lerp(ghostLife,d.Hero.Life,(Time.time-ghostStart)/.75f);
+
+        void Hurt(PlayerDamagedEvent e)
+        {
+            float amount=e.DamageDealt+e.Absorbed;
+            if(amount<=0) return;
+            PreviewHurtFlash(3*amount/Mathf.Max(1,e.MaxLife),e.SourcePosition);
+            if(e.DamageDealt>0 && d.Hero!=null)
+            {
+                ghostLife=Mathf.Max(GhostLife,d.Hero.Life+e.DamageDealt);
+                ghostStart=Time.time;
+            }
+        }
+
+        public void PreviewHurtFlash(float intensity,Vector3 sourceWorldPos)
+        {
+            hurtPeak=Mathf.Max(HurtFlashAlpha,Mathf.Lerp(.38f,.82f,intensity));
+            hurtStart=Time.time;
+            hurtSource=sourceWorldPos;
+        }
+
+        // Use physical screen edges, including any margins outside the 16:9 HUD.
+        void Impact()
+        {
+            float flash=HurtFlashAlpha;
+            if(flash<=0 && !LowLife) return;
+            var previous=GUI.matrix;
+            GUI.matrix=Matrix4x4.identity;
+            try
+            {
+                float w=Screen.width,h=Screen.height;
+                if(LowLife) Image(art.Edge,0,0,w,h,A(ImpactCrimson,.22f+.14f*Mathf.Sin(Time.time*7)));
+                if(flash<=0) return;
+                Image(art.Edge,0,0,w,h,A(ImpactCrimson,flash));
+                var edge=A(ImpactCrimson,Mathf.Min(1,flash*2.5f));
+                Fill(0,0,w,6,edge); Fill(0,h-6,w,6,edge);
+                Fill(0,6,6,h-12,edge); Fill(w-6,6,6,h-12,edge);
+            }
+            finally { GUI.matrix=previous; }
+        }
+
+        // Draw on top so the enemy bar and belt cannot hide front or rear hits.
+        void ImpactDirection()
+        {
+            if(!d.Camera || HurtFlashAlpha<=0) return;
+            var previous=GUI.matrix;
+            try
+            {
+                var edge=A(ImpactCrimson,Mathf.Min(1,HurtFlashAlpha*2.5f));
+                float w=Screen.width,h=Screen.height;
+                var eye=d.Camera.transform;
+                Vector3 delta=hurtSource-eye.position;
+                float angle=Mathf.Atan2(delta.x,delta.z)-eye.eulerAngles.y*Mathf.Deg2Rad;
+                var dir=new Vector2(Mathf.Sin(angle),-Mathf.Cos(angle));
+                float radius=.5f/Mathf.Max(Mathf.Abs(dir.x)/w,Mathf.Abs(dir.y)/h);
+                float scale=Mathf.Min(w/1280,h/720);
+                var tip=new Vector2(w/2,h/2)+dir*(radius-14*scale);
+                GUI.matrix=Matrix4x4.TRS(tip,Quaternion.Euler(0,0,angle*Mathf.Rad2Deg),Vector3.one*scale);
+                Image(art.Above,-19,0,38,32,A(Red,edge.a));
+                for(int i=-10;i<10;i++)
+                {
+                    float x=i*10;
+                    Line(x,38+x*x*.0025f,x+10,38+(x+10)*(x+10)*.0025f,edge,12-Mathf.Abs(i+.5f));
+                }
+            }
+            finally { GUI.matrix=previous; }
+        }
 
         void Damage(DamageNumberEvent e)
         {
@@ -41,7 +110,7 @@ namespace Ashenfall.UI
 
         void Hud()
         {
-            var hero=d.Hero;
+            Impact();
             bool vault=d.Layout?.IsVault==true;
             if (!OverlayMap && d.Camera)
             {
@@ -55,14 +124,8 @@ namespace Ashenfall.UI
             {
                 Fill(21,23,292,76,A(Ink,.77f));
                 Fill(21,23,3,76,Gold);
-                Label(37,28,264,26,d.AreaName ?? Words(hero.Act),19,Gold,Left,true);
+                Label(37,28,264,26,d.AreaName ?? "Emberhold Sanctuary",19,Gold,Left,true);
                 Label(37,54,264,42,d.Objective,15,White,TextAnchor.UpperLeft,false,true);
-                if (d.State==GameState.Rift)
-                {
-                    Fill(21,99,292,24,Ink);
-                    Fill(21,99,292*Mathf.Clamp01(d.RiftProgress),24,Tint(Teal,.48f));
-                    Label(21,99,292,24,$"RIFT   {d.RiftProgress:P0}",14,White);
-                }
                 Label(23,129,310,36,d.Status,16,Teal,Left);
             }
             if (!OverlayMap && kills>=3 && Time.time<streak)
@@ -94,8 +157,10 @@ namespace Ashenfall.UI
                 Frame(447,477,386,38,Ink,Gold);
                 Label(456,477,368,38,"[ G ]    "+d.Prompt,17,White);
             }
+            PlunderFeed();
             Belt();
             if (OverlayMap && d.Camera) Map(true);
+            ImpactDirection();
         }
 
         void Belt()
@@ -103,38 +168,45 @@ namespace Ashenfall.UI
             var h=d.Hero;
             Fill(336,599,608,104,A(Ink,.87f));
             Fill(336,599,608,1,Gold);
-            for (int i=0;i<6;i++)
+            void Tile(int index,SkillSlot slot,string name,string icon,Color c)
             {
-                int x=429+i*72;
-                var gem=h.SkillBar[i];
-                var c=gem.HasSkill?Classes[(int)gem.Skill/6]:Grey;
-                Frame(x,589,62,65,gem.HasSkill?Tint(c):Ink,gem.HasSkill?Gold:Border);
-                if (gem.HasSkill)
+                int x=426+index*72,i=(int)slot;
+                Frame(x,584,68,93,Tint(c,.17f),Tint(c,.7f));
+                Icon(icon,x+16,608,36,c);
+                if(d.Cooldowns[i]>0 && slot!=SkillSlot.R && slot!=SkillSlot.RMB)
                 {
-                    Icon(UiArt.Skills[(int)gem.Skill],x+13,605,36,c);
-                    if (d.Cooldowns[i]>0)
-                    {
-                        Image(art.Sweep(d.Cooldowns[i]/Mathf.Max(.01f,d.CooldownDurations[i])),
-                            x+1,590,60,63,A(Ink,.8f));
-                        Fill(x+7,610,48,26,Ink);
-                        Label(x,605,62,36,Mathf.Max(.1f,d.Cooldowns[i]).ToString("0.0"),18,White,Center,true);
-                    }
-                    for (int j=0;j<3;j++) Diamond(x+19+j*12,646,4,j<gem.Supports.Count?Teal:Ink);
-                    Label(x-3,654,68,22,ShortSkills[(int)gem.Skill],14,White);
+                    Image(art.Sweep(d.Cooldowns[i]/Mathf.Max(.01f,d.CooldownDurations[i])),
+                        x+1,585,66,91,A(Ink,.8f));
+                    Fill(x+6,613,56,26,Ink);
+                    Label(x,613,68,26,Mathf.Max(.1f,d.Cooldowns[i]).ToString("0.0"),18,White,Center,true);
                 }
-                Label(x,587,62,22,((SkillSlot)i).ToString(),14,Gold,Center,true);
+                Label(x,585,68,22,slot.ToString(),15,Gold,Center,true);
+                Label(x+2,651,64,23,name,14,White);
             }
-            for (int i=0;i<5;i++)
+            bool bow=Weapon==WeaponType.Bow;
+            Tile(0,SkillSlot.LMB,"Weapon",UiArt.Gear(Slot.MainHand,Weapon),Gold);
+            Tile(1,SkillSlot.RMB,bow?"Draw":"Guard",bow?UiArt.Arrow:UiArt.Shield,White);
+            for(int i=0;i<AbilitySlots.Length;i++)
             {
-                int x=525+i*47;
-                var color=h.FlaskCharges[i]>0?Bottles[i]:Grey;
-                Frame(x,539,42,44,Ink,Tint(color,.6f));
-                Icon(UiArt.Flask,x+9,542,27,color);
-                Label(x-1,536,16,21,(i+1).ToString(),13,White);
-                int cap=d.FlaskCapacity[i]>0?d.FlaskCapacity[i]:3;
-                for(int j=0;j<cap;j++) Fill(x+5+32f*j/cap,573,32f/cap-2,4,j<h.FlaskCharges[i]?color:Tint(Grey));
+                var slot=AbilitySlots[i];
+                var gem=h.SkillBar[(int)slot];
+                string name=gem.Skill switch
+                {
+                    SkillId.LeapSlam=>"Leap", SkillId.FrostNova=>"Nova", SkillId.Fireball=>"Fireball",
+                    SkillId.SpectralThrow=>"Javelin", SkillId.ArcaneBlink=>"Blink", SkillId.ChainLightning=>"Chain", _=>"Empty"
+                };
+                Tile(2+i,slot,name,AbilityIcon(gem.Skill),AbilityColor(gem.Skill));
             }
-            Orb(352,h.Life,d.Stats.MaxLife,Red,"LIFE");
+            int charges=h.FlaskCharges[0];
+            Tile(5,SkillSlot.R,$"Potion {charges}/3",UiArt.Flask,charges>0?Red:Grey);
+            for(int i=0;i<3;i++) Diamond(806+i*14,647,5,i<charges?Red:Tint(Grey,.4f));
+            if(LowLife)
+            {
+                Frame(486,531,308,38,Tint(ImpactCrimson,.35f),Red);
+                Label(486,531,308,38,charges>0?"LOW LIFE  •  [ R ] DRINK POTION":"LOW LIFE  •  POTION EMPTY",17,White,Center,true);
+            }
+            float jolt=7*HurtFlashAlpha*Mathf.Sin((Time.time-hurtStart)*64);
+            Orb(352+jolt,h.Life,d.Stats.MaxLife,Red,"LIFE",true);
             Orb(928,h.Mana,d.Stats.MaxMana,Blue,"MANA");
             if (d.Stats.MaxWard>0) Label(282,542,140,27,$"Ward  {h.Ward:0}",16,Teal);
             Fill(426,682,428,6,Tint(Gold));
@@ -144,17 +216,25 @@ namespace Ashenfall.UI
             Fill(12,650,255,58,A(Ink,.76f));
             Fill(1013,650,255,58,A(Ink,.76f));
             Label(22,653,236,25,"Z    Loot    /    "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);
-            Label(22,679,239,25,"I    Gear       K    Gems",15,White,Left);
-            Label(1021,653,236,25,"P    Passives       J    Journal",15,White,Right);
+            Label(22,679,239,25,"I    Gear       K    Abilities",15,White,Left);
+            Label(1021,653,236,25,"P    Passives       J    "+(d.Layout?.IsVault==true?"Bingo":"Altar"),15,White,Right);
             Label(1021,679,236,25,"Esc    Menu       F1    Options",15,Grey,Right);
         }
 
-        void Orb(float cx,float value,float max,Color color,string name)
+        void Orb(float cx,float value,float max,Color color,string name,bool life=false)
         {
             float f=Mathf.Clamp01(value/Mathf.Max(1,max));
             Dot(cx,634,140,Border); Dot(cx,634,134,Ink);
-            Image(art.Ring,cx-65,569,130,130,Gold);
+            Image(art.Ring,cx-65,569,130,130,life && LowLife?Red:Gold);
+            if(life && LowLife) Image(art.Ring,cx-72,562,144,144,ImpactCrimson);
             Dot(cx,634,122,Tint(color,.13f));
+            if(life && GhostLife>value)
+            {
+                float ghost=Mathf.Clamp01(GhostLife/Mathf.Max(1,max));
+                GUI.color=A(White,.8f);
+                GUI.DrawTextureWithTexCoords(new Rect(cx-61,695-122*ghost,122,122*ghost),art.Disc,new Rect(0,0,1,ghost));
+                GUI.color=Color.white;
+            }
             if (f>0)
             {
                 GUI.color=Tint(color,.78f);
@@ -220,6 +300,7 @@ namespace Ashenfall.UI
             plates.Add(new Rect(330,0,620,182));
             plates.Add(new Rect(610,330,60,60));
             plates.Add(new Rect(440,470,400,52));
+            if(d.Vault.PlunderFeed.Count>0) plates.Add(new Rect(21,410,248,150));
             plates.Add(new Rect(277,531,730,189));
             int limit=plates.Count+12;
             foreach(var m in d.Markers)
@@ -240,7 +321,7 @@ namespace Ashenfall.UI
                 var (e,start,offset)=numbers[i];
                 float age=Time.time-start;
                 if (age>1.1f) { numbers.RemoveAt(i); continue; }
-                Vector2 p=new(640,484);
+                Vector2 p=new(640,449);
                 if (!e.OnPlayer && !Project(e.Position+Vector3.up*(.35f+age),out p)) continue;
                 p.x+=(offset-2)*27;
                 p.y-=age*50+offset%2*19;

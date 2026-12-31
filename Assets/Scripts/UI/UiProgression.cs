@@ -6,83 +6,92 @@ namespace Ashenfall.UI
 {
     public sealed partial class AshenfallUI
     {
-        int skillIndex,nodeId=-1,stone,tier=1;
+        int skillIndex=(int)SkillSlot.Q,nodeId=-1;
         Vector2 pan;
         float zoom=1;
         bool dragging;
         readonly Dictionary<int, Vector2> points=new();
 
-        public void SelectSkill(int slot) => skillIndex=Mathf.Clamp(slot,0,5);
+        static readonly SkillSlot[] AbilitySlots={SkillSlot.Q,SkillSlot.E,SkillSlot.F};
+        public void SelectSkill(int slot) => skillIndex=VaultAbilityCatalog.IsAbilitySlot((SkillSlot)slot)?slot:(int)SkillSlot.Q;
         public void SelectNode(int id) => nodeId=id;
 
-        void Gems()
+        WeaponType Weapon => d.Hero.Equipment[(int)Slot.MainHand]?.Weapon ?? WeaponType.None;
+        string AttackName => VaultAbilityCatalog.WeaponAttack(Weapon) switch
         {
-            Header("Skill gems");
-            var h=d.Hero;
-            Section(59,102,1161,"SKILL BAR     /     SELECT A SOCKET");
-            for(int i=0;i<6;i++)
+            SkillId.PhantomArrow=>"Arrow", SkillId.GlacialSpike=>"Arcane bolt", _=>"Cleave"
+        };
+        static string AbilityIcon(SkillId skill) =>
+            skill==SkillId.SpectralThrow?UiArt.Arrow:UiArt.Skills[(int)skill];
+
+        static Color AbilityColor(SkillId skill) => skill switch
+        {
+            SkillId.LeapSlam=>Gold, SkillId.Fireball=>Ember, SkillId.FrostNova=>Blue,
+            SkillId.SpectralThrow=>Teal, SkillId.ChainLightning=>Hex(0xb4d8ff), _=>Elements[4]
+        };
+
+        void Abilities()
+        {
+            Header("Vault Abilities");
+            bool bow=Weapon==WeaponType.Bow;
+            void WeaponSlot(int x,string key,string name,string icon,string detail)
             {
-                int x=59+i*195;
-                var gem=h.SkillBar[i];
-                bool active=skillIndex==i;
-                var c=gem.HasSkill?Classes[(int)gem.Skill/6]:Grey;
-                Frame(x,147,185,146,active?Tint(c,.16f):Ink,active?Gold:Over(x,147,185,146)?Teal:Border);
-                if(active) Fill(x,147,185,3,Gold);
-                Label(x+11,155,44,23,((SkillSlot)i).ToString(),15,Gold,Left,true);
-                if(gem.HasSkill)
-                {
-                    Image(art.Haze,x+32,134,120,120,A(c,.48f));
-                    Icon(UiArt.Skills[(int)gem.Skill],x+65,161,55,c);
-                }
-                else Icon(UiArt.Crystal,x+69,166,46,Tint(Grey,.42f));
-                Label(x+4,222,177,26,gem.HasSkill?Words(gem.Skill):"Empty socket",17,gem.HasSkill?White:Grey,Center,true);
-                Fill(x+58,268,68,2,Border);
-                for(int j=0;j<3;j++)
-                {
-                    Diamond(x+58+j*34,269,12,j<gem.Supports.Count?Teal:Border);
-                    Diamond(x+58+j*34,269,9,j<gem.Supports.Count?Tint(Teal,.54f):Ink);
-                }
-                if(Click(x,147,185,146)) SelectSkill(i);
+                Frame(x,108,200,104,Ink,Border);
+                Icon(icon,x+12,124,39,Grey);
+                Label(x+63,117,125,22,key,15,Gold,Left,true);
+                Label(x+63,139,125,26,name,18,White,Left,true);
+                Label(x+12,172,176,28,detail,15,Grey,Left);
             }
-            var current=h.SkillBar[skillIndex];
-            var slot=(SkillSlot)skillIndex;
-            Section(59,310,568,"ACTIVE GEMS    /    CLICK TO SOCKET");
-            Section(652,310,568,"SUPPORTS    /    CLICK TO LINK OR REMOVE");
-            string hint="Unlearned gems   +   20 gold at the Gemcutter";
-            for(int i=0;i<18;i++)
+            WeaponSlot(59,"LMB",AttackName,UiArt.Gear(Slot.MainHand,Weapon),(Weapon==WeaponType.None?"Unarmed":Words(Weapon))+"   /   0 mana");
+            WeaponSlot(269,"RMB  /  C",bow?"Power shot":"Guard",bow?UiArt.Arrow:UiArt.Shield,
+                bow?"Hold to zoom and draw":"Parry in the first 0.22s");
+            for(int i=0;i<AbilitySlots.Length;i++)
             {
-                int x=59+i%3*192,y=355+i/3*46;
-                var id=(SkillId)i;
-                bool known=h.Skills.Contains(id), active=current.HasSkill && current.Skill==id;
-                if(Button(x,y,184,40,"",active,known||actions.LearnSkill!=null))
+                int x=479+i*250,slot=(int)AbilitySlots[i];
+                var link=d.Hero.SkillBar[slot];
+                var ability=link.HasSkill?VaultAbilityCatalog.Get(link.Skill):null;
+                bool active=skillIndex==slot;
+                Frame(x,108,240,104,active?Tint(Gold,.16f):Ink,active?Gold:Over(x,108,240,104)?Teal:Border);
+                if(active) Fill(x,108,240,3,Gold);
+                Label(x+16,116,48,22,AbilitySlots[i].ToString(),16,Gold,Left,true);
+                if(ability!=null)
                 {
-                    if(known) actions.Socket?.Invoke(slot,id);
-                    else actions.LearnSkill?.Invoke(id);
-                    return;
+                    var c=AbilityColor(ability.Skill);
+                    Icon(AbilityIcon(ability.Skill),x+12,145,47,c);
+                    Label(x+69,131,162,32,ability.Name,18,White,Left,true);
+                    Label(x+69,164,162,26,link.Supports.Contains(ability.AugmentB)?ability.NameB:ability.NameA,16,c,Left);
                 }
-                Icon(UiArt.Skills[i],x+7,y+6,28,known?Classes[i/6]:Grey);
-                Label(x+40,y,139,40,(known?"":"+ ")+Words(id),15,known?White:Grey,Left);
-                if(Over(x,y,184,40)) hint=known?"Socket "+Words(id)+" on "+slot:"Learn "+Words(id)+"   •   20 gold";
+                else Label(x,139,240,40,"Choose an ability",16,Grey);
+                if(Click(x,108,240,104)) SelectSkill(slot);
             }
-            for(int i=0;i<12;i++)
+
+            var selected=(SkillSlot)skillIndex;
+            var current=d.Hero.SkillBar[skillIndex];
+            Section(59,224,1160,$"SELECT Q, E OR F ABOVE     /     CHOOSE AN AUGMENT BELOW TO EQUIP ON    [ {selected} ]");
+            for(int i=0;i<VaultAbilityCatalog.All.Count;i++)
             {
-                int x=652+i%2*288,y=355+i/2*46;
-                var id=(SupportGemId)i;
-                bool known=h.Supports.Contains(id), linked=current.Supports.Contains(id);
-                if(Button(x,y,280,40,"",linked,linked || (known?current.HasSkill:actions.LearnSupport!=null)))
+                var a=VaultAbilityCatalog.All[i];
+                int x=59+i%3*390,y=266+i/3*205;
+                var c=AbilityColor(a.Skill);
+                bool active=current.HasSkill && current.Skill==a.Skill;
+                Frame(x,y,379,192,Tint(c,active?.15f:.06f),active?Gold:Border);
+                Image(art.Haze,x-5,y-6,90,90,A(c,.54f));
+                Icon(AbilityIcon(a.Skill),x+16,y+18,47,c);
+                Label(x+77,y+7,286,29,a.Name,20,c,Left,true);
+                Label(x+77,y+36,286,42,a.Summary,15,White,Left,false,true);
+                void Augment(int left,SupportGemId id,string title,string description)
                 {
-                    if(linked) actions.Unlink?.Invoke(slot,id);
-                    else if(known) actions.Link?.Invoke(slot,id);
-                    else actions.LearnSupport?.Invoke(id);
-                    return;
+                    bool equipped=active && current.Supports.Contains(id);
+                    bool hover=Over(left,y+88,174,91);
+                    Frame(left,y+88,174,91,equipped?Tint(Gold,.23f):hover?Tint(c,.27f):Ink,equipped?Gold:hover?c:Tint(Grey,.4f));
+                    if(equipped) Fill(left,y+88,174,3,Gold);
+                    Label(left+4,y+94,166,27,title,16,equipped?Gold:White,Center,true);
+                    Label(left+8,y+121,158,52,description,14,equipped?White:Grey,Center,false,true);
+                    if(Click(left,y+88,174,91)) actions.Vault.EquipAbility?.Invoke(selected,a.Skill,id);
                 }
-                Diamond(x+20,y+20,9,linked?Teal:known?Gold:Tint(Grey,.45f));
-                if(!linked) Diamond(x+20,y+20,6,Ink);
-                Label(x+40,y,234,40,(known||linked?"":"+ ")+Words(id),16,linked?Teal:known?White:Grey,Left);
-                if(Over(x,y,280,40)) hint=(linked?"Unlink ":known?"Link ":"Learn for 20 gold   •   ")+Words(id);
+                Augment(x+11,a.AugmentA,a.NameA,a.SummaryA);
+                Augment(x+194,a.AugmentB,a.NameB,a.SummaryB);
             }
-            Label(59,637,568,31,hint,16,Gold,Left);
-            Label(652,637,568,31,$"{slot}   •   {current.Supports.Count} / 3 linked     •     {h.Gold} gold",16,Teal,Left);
         }
 
         void ResetView() { pan=Vector2.zero; zoom=1; dragging=false; }
@@ -238,79 +247,38 @@ namespace Ashenfall.UI
             }
         }
 
-        void Journal()
-        {
-            Header(Panel==PanelId.Waypoint?"Waypoint":"Quest journal");
-            var hero=d.Hero;
-            Section(61,112,549,"CURRENT OBJECTIVE");
-            Label(61,154,549,46,d.AreaName??Words(hero.Act),24,White,Left,true);
-            Label(61,204,549,70,d.Objective,19,Teal,TextAnchor.UpperLeft,false,true);
-            Section(61,282,549,"COMPLETED QUESTS");
-            var list=hero.CompletedQuests;
-            page=Mathf.Clamp(page,0,Mathf.Max(0,(list.Count-1)/8));
-            if(list.Count==0) Label(61,327,549,44,"No completed quests yet.",17,Grey,Left);
-            for(int i=0;i<8 && page*8+i<list.Count;i++)
-                Label(61,327+i*34,549,33,"•    "+Words(list[page*8+i]),18,White,Left);
-            if(Button(61,617,260,39,"Previous",false,page>0)) page--;
-            if(Button(350,617,260,39,"Next",false,(page+1)*8<list.Count)) page++;
-            if (d.Layout?.IsVault == true)
-            {
-                Section(654,112,562,"VAULT EXTRACTION");
-                Label(654,172,562,116,"Complete the objective for a crate. Return to the Entry Portal to extract. Leaving early forfeits the crate.",19,White,Left,false,true);
-                if (Button(654,310,562,60,"B    View Vault Bingo",true)) Request(PanelId.Bingo);
-                return;
-            }
-            Section(654,112,562,"WAYPOINT TRAVEL");
-            for(int i=0;i<4;i++)
-            {
-                var act=(ActId)i;
-                bool open=i==0||hero.Waypoints.Contains(act);
-                if(Button(654,171+i*96,562,77,(i==0?"Emberhold Sanctuary":$"Act {i}     /     {Words(act)}")+
-                    (open?"":"     •     Locked"),hero.Act==act,open)) actions.Travel?.Invoke(act);
-            }
-            if (hero.Act == ActId.Sanctuary)
-            {
-                if (Button(654,561,562,64,$"Enter Vault    /    Level {hero.Level}    /    Free",true)) actions.OpenVault?.Invoke();
-            }
-            else Label(654,575,562,52,"Use the Astral Map Device in Emberhold to open a Rift.",16,Gold);
-        }
+        static readonly Color[] BiomeColors={Teal,Blue,Ember,Hex(0xb7de74),Hex(0xc3abff)};
+        static readonly string[] ObjectiveHints={
+            "Light the scattered monoliths.", "Hold within 9 m for 8s or defeat the defenders.",
+            "Collect elixir and touch the purple lodestone.", "Bring four kinds of relics to the altar.",
+            "Defeat the Guardian to unlock the hoard."
+        };
 
-        void MapDevice()
+        void VaultAltar()
         {
-            Header("Astral Map Device");
-            var stones=d.Hero.Waystones;
-            Section(60,110,556,$"WAYSTONES   /   {stones.Count}");
-            page=Mathf.Clamp(page,0,Mathf.Max(0,(stones.Count-1)/8));
-            stone=Mathf.Clamp(stone,0,Mathf.Max(0,stones.Count-1));
-            for(int i=0;i<8 && page*8+i<stones.Count;i++)
+            if(d.Layout?.IsVault==true) { Bingo(); return; }
+            Header("Vault Altar");
+            var hero=d.Hero;
+            int theme=hero.SelectedVaultTheme,objective=hero.SelectedVaultObjective;
+            Section(59,110,560,"CRYSTAL   /   BIOME");
+            Section(659,110,560,"CRYSTAL   /   OBJECTIVE");
+            for(int i=-1;i<BiomeColors.Length;i++)
             {
-                int j=page*8+i;
-                var s=stones[j];
-                if(Button(60,164+i*56,556,48,$"Tier {s.Tier}     /     {s.Modifiers.Count} modifiers     /     +{s.ItemQuantityPercent:0}% quantity",j==stone))
-                    stone=j;
+                int y=155+(i+1)*64;
+                var c=i<0?Gold:BiomeColors[i];
+                if(Button(59,y,560,55,"",theme==i))
+                    actions.Vault.SelectCrystal?.Invoke(i,objective);
+                Icon(i<0?UiArt.Star:UiArt.Crystal,78,y+10,35,c);
+                Label(133,y,464,55,i<0?"Random biome":Words((VaultTheme)i),19,c,Left,true);
+                if(Button(659,y,560,55,"",objective==i))
+                    actions.Vault.SelectCrystal?.Invoke(theme,i);
+                Label(677,y+3,526,24,i<0?"Random objective":Words((VaultObjectiveKind)i),17,objective==i?Gold:White,Left,true);
+                Label(677,y+27,526,23,i<0?"Roll a new objective on entry.":ObjectiveHints[i],15,Grey,Left);
             }
-            if(Button(60,625,268,38,"Previous",false,page>0)) stone=--page*8;
-            if(Button(348,625,268,38,"Next",false,(page+1)*8<stones.Count)) stone=++page*8;
-            Seal(927,170,48,UiArt.Crystal,Teal);
-            Section(679,467,500,"CRAFT WAYSTONE");
-            if(Button(679,512,54,38,"-",false,tier>1)) tier--;
-            if(Button(1125,512,54,38,"+",false,tier<GameLimits.MaxTier)) tier++;
-            Label(733,512,392,38,$"Tier {tier}    •    {tier*3} scrap    {tier} dust    {tier-1} crystals",16,White);
-            if(Button(679,566,500,44,"Craft tier "+tier,true)) actions.CraftWaystone?.Invoke(tier);
-            Label(679,619,500,42,$"Scrap  {d.Hero.Scrap}     Dust  {d.Hero.ArcaneDust}     Crystals  {d.Hero.VeiledCrystals}",16,Gold);
-            if(stones.Count==0)
-            {
-                Label(640,326,558,42,"No waystones available",22,Grey);
-                return;
-            }
-            var selected=stones[stone];
-            Label(640,223,558,44,"Astral Rift    /    Tier "+selected.Tier,24,Gold);
-            Label(640,267,558,35,$"+{selected.ItemQuantityPercent:0}% quantity    •    +{selected.ItemRarityPercent:0}% rarity",17,White);
-            string text="";
-            foreach(var mod in selected.Modifiers) text+=(text==""?"":"    •    ")+Words(mod);
-            Label(680,302,490,83,text,17,Ember,Center,false,true);
-            if(Button(679,394,242,51,"Reroll   •   1 Chaos")) actions.RerollWaystone?.Invoke(stone);
-            if(Button(937,394,242,51,"Open Rift",true)) actions.OpenRift?.Invoke(stone);
+            Fill(59,553,1160,1,Border);
+            Label(59,577,692,33,"Extract for 50% bonus plunder XP.",20,Gold,Left,true);
+            Label(59,613,692,36,"Finish the objective for a crate. Bingo lines upgrade its tier.",17,White,Left);
+            if(Button(781,579,438,69,$"Enter Vault     /     Level {hero.Level}",true)) actions.OpenVault?.Invoke();
         }
     }
 }
