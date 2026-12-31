@@ -142,3 +142,63 @@
 3. **Standalone Builds**: `./tools/unity-lock.sh -batchmode -nographics -projectPath "$PWD" -executeMethod Ashenfall.Editor.ArpgProjectSetup.BuildAllStandalone -quit -logFile /tmp/arpg-build.log` producing `Builds/Linux64/Ashenfall.x86_64` and `Builds/Win64/Ashenfall.exe`.
 4. **Xvfb 3D Capture**: `./tools/xvfb-capture.sh Builds/Linux64/Ashenfall.x86_64 docs/screenshots` producing all 8 `1280x720` PNGs.
 5. **Clean Git + Remote Push**: `origin/main` on `https://github.com/Jw0x47/arpg` equals local `HEAD`, no missing `.meta` files, no `Builds/` or `Library/` committed.
+
+---
+
+## 5. v2 Overhaul Specification — Bug Fixes & Vault Hunters 3rd Edition (`VHSMP S4`) 3D Spatial Redesign
+
+### 5.1 Bug Fix 1 — Multi-Resolution UI Alignment (`Passive Constellation` & `Map`)
+- **Root Cause**: `AshenfallUI.OnGUI()` sets `GUI.matrix = Matrix4x4.TRS(offset, Quaternion.identity, Vector3.one * scale)`. Inside `GUI.BeginGroup(...)` (`Passives()` and `Map(bool large)`), `Line(...)` called `GUIUtility.RotateAroundPivot(...)`, which computes `GUIClip.Unclip(pivot)` in unscaled logical `1280×720` space and left-multiplies the scaled `GUI.matrix`, producing a `(1 - scale) * (I - R) * unclippedPivot` displacement whenever resolution != `1280×720` (e.g., `1600×900`, `1920×1080`, `2560×1440`) and rotating clipping rects.
+- **Required Fix**:
+  - Remove **every** `GUIUtility.RotateAroundPivot` call in `Assets/Scripts/UI/`.
+  - Add a software anti-aliased canvas buffer (`UiCanvasBuffer` in `Assets/Scripts/UI/UiArt.cs`) and rasterize:
+    - `Passives()` links directly into a `798×554` `Texture2D` (dirty-cached by pan, zoom, and allocation state) in exact group-local `(0..798, 0..554)` coordinates matching `points[node.Id]`.
+    - `Map(bool large)` rooms, tunnels, room-tier borders, elevation glyphs (`▲` above / `●` same / `▼` below), and the player directional chevron into dedicated `Texture2D` buffers (`MiniFloors` & `LargeMapBuffer`) with exact pixel alignment and rectangular clipping at every aspect ratio/resolution.
+  - For dynamic rotated primitives outside `BeginGroup` (`Title()` sun rays, `Reticle()` crosshair ticks & 360° threat arcs), track `groupDepth` and post-multiply `GUI.matrix = previous * Matrix4x4.TRS(new Vector3(x, y, 0), Quaternion.Euler(0, 0, angle), Vector3.one)`.
+  - Run `./tools/xvfb-capture.sh` at **`1600×900`** (`scale = 1.25`) so non-`1.0` scaling is always visually verified!
+
+### 5.2 Bug Fix 2 — Mid-Swing Alternate/Off-Hand Weapon Pop & 2H Weapon Handling
+- **Root Cause**: `FirstPersonViewModelRig.Animate(...)` computed `float rest = (1 - guard) * (1 - pulse) * (1 - recoil);` using `pulse` (the **right-hand** swing curve) to scale `left`'s resting downward offset (`-.13f * rest`), yanking the off-hand weapon/shield `+0.13m` into camera view halfway through every main-hand swing! In addition, `RefreshEquipment()` rendered `off` even with Two-Handed main weapons (`Bow`, `Greatsword`, `Warhammer`, `Staff`), attaching `off` onto the bowstring hand when holding a Bow, and deferred `Object.Destroy` without `SetActive(false)` first.
+- **Required Fix**:
+  - Remove `(1 - pulse)` and `(1 - recoil)` from `left`'s off-hand rest pose; `left` only rises during active `guard` (`C` block/parry), empty-hand two-handed spell cast, or explicit alternating off-hand slashes when dual-wielding (`1H MainHand` + `OffHand == WeaponType.Dagger`).
+  - Define `IsTwoHanded(WeaponType)` (`Greatsword`, `Warhammer`, `Staff`, `Bow`): hide `off` (`off.gameObject.SetActive(false)`) whenever `IsTwoHanded(MainHand)` is true, and prevent/auto-unequip incompatible off-hand items with 2H weapons.
+  - Immediately call `SetActive(false)` before `Armory.Free(...)` in `RefreshEquipment()`, and verify across `t = 0, 0.25, 0.5, 0.75, 1.0` that no alt weapon pops into view mid-swing.
+
+### 5.3 Vault Hunters 3rd Edition / Remastered 3D Spatial & Gameplay Loop
+1. **Non-Linear Compass Grid of Huge Multi-Tier Cubic 3D Vault Rooms (`Ashenfall.World`)**:
+   - Connected **2D N/S/E/W grid of rooms** (loops + branches + `N / E / S / W` compass plaques over archway tunnels) starting from the **Entry Extraction Portal Room**.
+   - Huge cubic 3D spaces (`36m–42m` wide, `-6m` sunken cellar to `+18m` overhead rafters):
+     - **4 Common Room Templates**: *Sunken Cistern & Rafters*, *Central Spire / World-Pillar Atrium*, *Split Canyon & Crisscross Sky-Bridges*, *Tiered Citadel Amphitheater*.
+     - **Challenge Rooms** (Crimson/Violet runic arches): *Forge Foundry*, *Frozen Gauntlet*, *Cursed Ossuary* — dense Champion spawners & high-tier Ornate/Gilded clusters.
+     - **Omega Rooms** (1–2 rare jackpot rooms per Vault, Radiant Gold/Emerald arches, zero ambient spawners): *Blacksmith's Sky-Forge* (6–8 Ornate/Gilded chests), *Living Canopy Sanctuary* (Living chests on upper branches), *Crystal Motherlode Cavern* (Vault Ore pillars & Coin Piles).
+     - **Embedded Side Dungeon Doors** (golden skull crest, tucked on rafters/crypts, unsealing high-danger Champion sub-chambers with 3–5 Ornate/Gilded/Altar chests) & **Patron God Altars** (*Ember / Rime / Storm / Void* micro-trials for Patron Blessings + Altar Treasure Chests).
+     - **Traversal**: Stairs, stepped parkour ledges, sky-bridges, and glowing **Arcane Updraft Jump Pads** launching players `+13m` up into rafters.
+2. **Localized 3D POIs, Destructible/Fizzling Spawners, 5 Specialized Chests, Coin Piles & Vault Ores (`Ashenfall.World` & `Ashenfall.AI`)**:
+   - **No ambient empty-corner spawns**: Each room places **5–8 3D POIs** across cellar (`-6m`), ground (`0m`), mezzanine (`+6.5m`), and rafters (`+13m`).
+   - Combat POIs house visible **3D Runic Cage Spawners** (`WorldTarget`, destructible!) that activate inside a `12m` 3D sphere, pulsing waves & VH-style **Crown Champions**. Players can shatter the Spawner directly for bonus Essence or finish its wave budget until it fizzles.
+   - **5 Specialized Vault Chests** (distinct 3D geometry/colors & targeted loot tables): `Wooden`, `Ornate` (gear/legendaries/chisels/chaos/exalted), `Gilded` (currency/gold/catalysts), `Living` (XP/essence/skill & support gem unlocks/passive shards), `Altar/Treasure` (guaranteed Legendary/Set/Mythic). Plus **Stacked Gold Coin Piles** and **Glowing Vault Ore Clusters**.
+3. **3D Aim-Directed Mobility, Air-Jump, Ledge-Mantle, Plunge Slams & Hunter Sense (`Ashenfall.Player` & `Ashenfall.Combat`)**:
+   - **3D Aim-Directed Dash (`LeftAlt` / `V`)** along full 3D `Camera.transform.forward` (with upward lift assist).
+   - **Air-Jump (`Space` mid-air)** (1 baseline, +1 with `TempestStep`/mobility) + **automatic smooth Ledge-Mantle** + zero fall damage.
+   - **3D `ArcaneBlink`** & **Plunge-Scaled `LeapSlam`** (up to `+75%` damage & `+45%` radius scaled by vertical drop distance).
+   - **Hunter Sense (`H` 10s pulse, `Shift+H` cycles filter: `All / Objectives / Ornate / Gilded / Living / Spawners`)**: reveals POIs, chests, spawners, dungeon doors, and objectives through walls/floors/ceilings with distance & `▲/▼` elevation arrows.
+4. **5 Dynamic Vault Objectives, Vault Timer, Extraction Loop, `3×3` Vault Bingo (`B`) & Bounty Table (`Ashenfall.Game`, `Ashenfall.World`, `Ashenfall.UI`)**:
+   - **Objectives**: `Monoliths` (ignite 3–5 across tiers), `Braziers` (ignite & defend multi-tier waves), `Elixir Rush` (randomized jackpot sources -> 100% -> touch spawned **Purple Lodestone**), `Scavenger Hunt` (HUD checklist turned in at **Scavenger Altar**), `Guardian/Boss Hunt` (multi-tier Boss Sanctum with perimeter ledges & updraft jump pads).
+   - **Vault Timer**: `15:00` countdown (+`01:30` Clockwork Hourglass Shrines; toggleable `Relaxed Vault Timer` in Options). Extract at Entry Portal / Lodestone for **Vault Run Summary Screen** & **Completion Vault Crate** (*Standard / Gilded / Omega*).
+   - **`3×3` Vault Bingo (`B` toggle)**: Seeded 3D vault challenge grid; completed Bingo lines upgrade Completion Crate tier.
+   - **Emberhold Bounty Table**: 3 claimable/rerollable Vault Bounties in Sanctuary.
+
+### 5.4 v2 Verification & 10-Screenshot `1600×900` Showcase Contract
+- **EditMode Tests**: `failed="0"`, `total >= 180` (covering new v2 Core DTOs, viewmodel/mobility math, dungeon grid/POI/spawner/objective generation, specialized chest tables, Bingo & Bounty progression).
+- **PlayMode Tests**: `failed="0"`, `total >= 45` (explicit multi-res UI alignment checks at `1280×720`, `1600×900`, `1920×1080`, mid-swing viewmodel off-hand visibility checks at `t = 0, 0.25, 0.5, 0.75, 1.0`, 3D Aim-Dash / Air-Jump / Updraft elevation, Spawner shatter, all 5 Vault Objectives, Hunter Sense, and Bingo Completion Crates).
+- **10 Rendered `1600×900` Screenshots via `./tools/xvfb-capture.sh`**:
+  1. `01-title-class-select.png` (`1600×900`)
+  2. `02-emberhold-sanctuary-bounty.png` (showing Bounty Table & Hub)
+  3. `03-vault-common-vertical-poi.png` (huge multi-tier room with rafters, updraft pad, spawner & specialized chests)
+  4. `04-vault-hunter-sense-beacons.png` (through-wall `H` beacons with `▲/▼` elevation & distances)
+  5. `05-vault-mid-swing-viewmodel.png` (exact `t = 0.5` melee swing proving NO off-hand weapon pop!)
+  6. `06-vault-omega-or-challenge-room.png` (dramatic Omega or Challenge room cluster)
+  7. `07-vault-boss-sanctum-tiers.png` (elevated boss sanctum + boss fight)
+  8. `08-vault-tab-compass-map-1600x900.png` (crisp pixel-aligned holographic `Tab` compass map & Bingo HUD)
+  9. `09-passive-constellation-1600x900.png` (crisp pixel-aligned Passive Constellation Web at `1600×900`!)
+  10. `10-inventory-or-bingo-card-1600x900.png` (`B` `3×3` Vault Bingo Card / Vault Run Summary or Inventory at `1600×900`)

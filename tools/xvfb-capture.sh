@@ -3,12 +3,14 @@
 set -euo pipefail
 
 if [ "$#" -lt 2 ]; then
-    echo "Usage: $0 <path-to-Ashenfall.x86_64> <output-dir>" >&2
+    echo "Usage: $0 <path-to-Ashenfall.x86_64> <output-dir> [width] [height]" >&2
     exit 2
 fi
 
 PLAYER="$(realpath "$1")"
 OUT_DIR="$(realpath -m "$2")"
+WIDTH="${3:-1600}"
+HEIGHT="${4:-900}"
 mkdir -p "$OUT_DIR"
 
 if [ ! -x "$PLAYER" ]; then
@@ -43,7 +45,7 @@ AUTH_RECORD="$(xauth -f "$XAUTHORITY" nlist :0 | sed 's/^..../ffff/')"
 xauth -f "$XAUTHORITY" nmerge - <<< "$AUTH_RECORD"
 unset AUTH_RECORD
 
-Xvfb -displayfd 3 -auth "$XAUTHORITY" -screen 0 1280x720x24 -nolisten tcp +extension GLX 3>"$DISPLAY_FILE" >"$OUT_DIR/xvfb.log" 2>&1 &
+Xvfb -displayfd 3 -auth "$XAUTHORITY" -screen 0 "${WIDTH}x${HEIGHT}x24" -nolisten tcp +extension GLX 3>"$DISPLAY_FILE" >"$OUT_DIR/xvfb.log" 2>&1 &
 XVFB_PID=$!
 
 for _ in $(seq 1 50); do
@@ -71,8 +73,8 @@ echo "Launching $PLAYER on DISPLAY=$DISPLAY -> $OUT_DIR"
 LIBGL_ALWAYS_SOFTWARE=1 "$PLAYER" \
     -force-glcore \
     -screen-fullscreen 0 \
-    -screen-width 1280 \
-    -screen-height 720 \
+    -screen-width "$WIDTH" \
+    -screen-height "$HEIGHT" \
     -visual-showcase "$OUT_DIR" \
     -logFile "$OUT_DIR/player.log" >"$OUT_DIR/stdout.log" 2>&1 &
 PLAYER_PID=$!
