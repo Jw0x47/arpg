@@ -27,12 +27,19 @@ namespace Ashenfall.Tests.PlayMode
             previous = Environment.GetEnvironmentVariable(SaveVariable);
             directory = Path.Combine(Path.GetTempPath(), "ashenfall-play-" + Guid.NewGuid().ToString("N"));
             Environment.SetEnvironmentVariable(SaveVariable, directory);
+            yield return LoadScene();
+            Assert.IsTrue(Game.Data.Saves.All(s => s == null));
+        }
+
+        // Keep the isolated save directory but discard the entire live session.
+        protected IEnumerator LoadScene()
+        {
+            if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
             yield return SceneManager.LoadSceneAsync("Main", LoadSceneMode.Additive);
             scene = SceneManager.GetSceneByName("Main");
             Game = scene.GetRootGameObjects().Single(o => o.GetComponent<GameBootstrapper>())
                 .GetComponent<GameBootstrapper>().Director;
             Assert.AreEqual(GameState.Title, Game.State);
-            Assert.IsTrue(Game.Data.Saves.All(s => s == null));
         }
 
         [UnityTearDown]

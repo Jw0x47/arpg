@@ -267,6 +267,45 @@ namespace Ashenfall.Tests
         }
 
         [Test]
+        public void ShieldRestPoseIgnoresSwingEvenWithMovingCamera()
+        {
+            var rig = root.AddComponent<FirstPersonCameraRig>();
+            hero.Equipment[(int)Slot.MainHand] = new ItemData { Id = "Axe", Weapon = WeaponType.Axe };
+            hero.Equipment[(int)Slot.OffHand] = new ItemData { Id = "Shield", Weapon = WeaponType.TowerShield };
+            rig.Initialize(hero, stats, bus, new OptionsData());
+            rig.SetLook(130, -42);
+            var view = rig.View;
+            view.SampleSwing(0);
+            var rest = view.OffHandLocalPos;
+            Assert.True(view.IsOffHandVisible);
+            Assert.AreEqual(-.46f, rest.y, .0001);
+            for (int step = 1; step <= 20; ++step)
+            {
+                rig.SetLook(130 + step, -42 + step);
+                view.SampleSwing(step / 20f);
+                Assert.AreEqual(rest, view.OffHandLocalPos);
+            }
+            view.ReleaseSwingSample();
+        }
+
+        [Test]
+        public void DashOnEitherSideOfHorizonIsContinuousAcrossTimeSteps()
+        {
+            foreach (int hz in new[] { 30, 60, 144 })
+            foreach (float degrees in new[] { -1f, 0f, 1f })
+            {
+                var direction = Quaternion.Euler(-degrees, 0, 0) * Vector3.forward;
+                var start = engine.transform.position;
+                Assert.True(engine.TryDash(direction));
+                for (int i = 0; i < hz && engine.Dashing; ++i) engine.Tick(1f / hz);
+                var delta = engine.transform.position - start;
+                Assert.AreEqual(4.6f * direction.z, delta.z, .001);
+                Assert.AreEqual(4.6f * direction.y, delta.y, .001);
+                engine.Tick(2);
+            }
+        }
+
+        [Test]
         public void RigBuildsEquipmentAndClampsAngles()
         {
             var rig = root.AddComponent<FirstPersonCameraRig>();
