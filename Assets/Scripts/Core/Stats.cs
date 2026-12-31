@@ -81,7 +81,7 @@ namespace Ashenfall.Core
 
         public static StatBlock Baseline => new StatBlock
         {
-            MaxLife = 100, MaxMana = 50, Damage = 10,
+            MaxLife = 100, MaxMana = 50, Damage = 10, LifeRegen = .35f,
             ResistanceCap = 75, CritChance = 5, CritMultiplier = 1.5f
         };
 

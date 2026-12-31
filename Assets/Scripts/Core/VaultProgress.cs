@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Ashenfall.Core
 {
@@ -59,6 +60,15 @@ namespace Ashenfall.Core
         public int BingoLines;
         public CompletionCrateTier CrateTier;
         public bool CrateEarned, CrateClaimed;
+        public int ExtractionBonusXp;
+    }
+
+    public sealed class PlunderFeedEntry
+    {
+        public string Label;
+        public int Amount;
+        public Color Color = Color.white;
+        public float RemainingSeconds = 2.4f;
     }
 
     // Game owns this transient view. The layout holds goals, the hero holds bounties
@@ -72,12 +82,15 @@ namespace Ashenfall.Core
         public List<HunterBeaconData> Beacons = new();
         public BingoCardState Bingo;
         public VaultRunSummaryData Summary;
+        public List<PlunderFeedEntry> PlunderFeed = new();
     }
 
     // Game validates requests against the current session. Bounties use zero-based
     // indices on CharacterState.Bounties. Open panels via the usual PanelRequested.
     public sealed class VaultUiActions
     {
+        public Action<SkillSlot, SkillId, SupportGemId> EquipAbility;
+        public Action<int, int> SelectCrystal; // Theme, objective. -1 rolls that selection.
         public Action HunterPulse, CycleHunterFilter;
         public Action<int> ClaimBounty, RerollBounty;
         public Action ClaimCrate, ContinueSummary;
