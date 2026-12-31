@@ -35,6 +35,7 @@ namespace Ashenfall.AI
         public IReadOnlyList<EliteAffix> Affixes => Data.Affixes;
         public MonsterActor Summoner { get; internal set; }
         public bool IsBoss => Data.Rank == MonsterRank.Boss;
+        public Transform Crown { get; internal set; }
         public bool Engaged { get; private set; }
         public int Phase => !IsBoss || Life > MaxLife * .67f ? 1 : Life > MaxLife * .34f ? 2 : 3;
         public bool Shattered { get; private set; }
@@ -45,7 +46,7 @@ namespace Ashenfall.AI
             BossId.Vaelith => "Vaelith, Archon of Rime",
             BossId.Ignaroth => "Ignaroth, the Shattered Titan",
             _ => "Astral Rift Guardian"
-        } : Data.Archetype switch
+        } : Crown ? "Crown Champion • " + Data.Archetype : Data.Archetype switch
         {
             MonsterArchetype.TreasureGoblin => "Treasure Goblin",
             MonsterArchetype.ShieldKnight => "Shield Knight",
@@ -214,6 +215,7 @@ namespace Ashenfall.AI
             Life = 0;
             corpseTime = 1.35f;
             body.enabled = false;
+            if (Crown) Crown.gameObject.SetActive(false);
             if (aura != null) aura.enabled = false;
             Shattered = Affected(Ailment.Freeze);
             if (Shattered)

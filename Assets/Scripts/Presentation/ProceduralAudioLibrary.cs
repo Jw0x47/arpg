@@ -8,7 +8,8 @@ namespace Ashenfall.Presentation
         Cut, Slam, Cyclone, Bash, Thrust, Arrow, Volley, Throw, Trap,
         Fire, Bolt, Spike, Nova, Beam, Sentinel, Leap, Blink, Whirl,
         Impact, Sear, Crack, Zap, Venom, Critical, Parry, Guard, Death, BossDeath,
-        Common, Magic, Rare, Legendary, Set, Mythic, Shrine, Equip, Panel, Hurt
+        Common, Magic, Rare, Legendary, Set, Mythic, Shrine, Equip, Panel, Hurt,
+        Sonar, Coins, Ore, CageHum, Shatter, Updraft, Elixir, Lodestone, Crate
     }
 
     public enum MusicLayer { Sanctuary, ExplorationCombat, Boss }
@@ -75,11 +76,31 @@ namespace Ashenfall.Presentation
             Cue.Shrine => (220,440,1.5f,.04f,2.5f),
             Cue.Equip => (418,310,.26f,.44f,3),
             Cue.Panel => (548,473,.12f,.1f,1.5f),
+            Cue.Sonar => (1130,604,1.26f,.013f,2),
+            Cue.Coins => (1480,1390,.43f,.09f,2.76f),
+            Cue.Ore => (574,95,.52f,.57f,3.87f),
+            Cue.Shatter => (422,43,.94f,.46f,3.12f),
+            Cue.Updraft => (168,1160,1.09f,.84f,2.41f),
+            Cue.Elixir => (394,1430,.48f,.045f,1.99f),
+            Cue.Lodestone => (176,531,1.83f,.036f,1.5f),
+            Cue.Crate => (251,41,1.45f,.38f,2.27f),
             _ => (120,68,.37f,.28f,1.44f)
         };
 
         public static AudioClip Sound(Cue cue)
         {
+            if (cue == Cue.CageHum)
+            {
+                // Whole cycles in a one-second loop, gently beating against the fifth.
+                var hum = new float[Rate];
+                for (int i = 0; i < hum.Length; i++)
+                {
+                    float t = i / (float)Rate;
+                    hum[i] = (.44f * Wave(88*t) + .22f * Wave(132*t) + .14f * Wave(179*t))
+                        * (.73f + .27f * Wave(2*t));
+                }
+                return Clip(cue.ToString(),hum);
+            }
             var (start,end,duration,noise,partial) = Voice(cue);
             var data = new float[(int)(duration * Rate)];
             var rng = new System.Random(302 + (int)cue);
@@ -97,6 +118,16 @@ namespace Ashenfall.Presentation
                     tone = tone*.53f + .32f*Wave(phase*1.5f) + .15f*Wave(phase*2);
                 float attack = Mathf.Min(1,t*(noise>.65f ? 18 : 350));
                 float signal = Mathf.Lerp(tone,low*1.67f,noise) + raw*.22f*noise*Mathf.Max(0,1-t*50);
+                if (cue == Cue.Updraft) attack *= Mathf.Min(1, t * 3.6f);
+                if (cue == Cue.Sonar && t > .31f) signal += Wave(604*(t-.31f))*.45f;
+                if (cue == Cue.Coins || cue == Cue.Ore || cue == Cue.Shatter || cue == Cue.Crate)
+                {
+                    // Short staggered transients above the initial impact.
+                    float strike = t * (cue == Cue.Coins ? 19 : 12);
+                    float decay = 1 - (strike - (int)strike);
+                    float hz = (cue == Cue.Coins ? 1810 : 920) + (int)strike % 4 * 283;
+                    signal = signal*.68f + .33f*decay*decay*Wave(t*hz);
+                }
                 data[i] = Mathf.Clamp(signal*attack*tail*tail,-.94f,.94f);
             }
             return Clip(cue.ToString(),data);

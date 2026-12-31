@@ -13,6 +13,11 @@ namespace Ashenfall.Presentation
         readonly float[] gains = new float[Channels];
         readonly float[] cooldown = new float[System.Enum.GetValues(typeof(Cue)).Length];
         IGameEventBus bus;
+        VaultFeedback feedback;
+        readonly AudioSource[] hums = new AudioSource[6];
+        readonly int[] cages = new int[6];
+        int nextHum;
+        bool paused;
         int cursor;
         float musicGain = .6f, effectsGain = 1, combatUntil;
         bool dungeon, boss;
@@ -23,7 +28,12 @@ namespace Ashenfall.Presentation
         {
             if (bus != null)
             {
+                feedback.Release();
+                feedback = null;
+                bus.Unsubscribe<SpawnerEvent>(Cage);
+                bus.Unsubscribe<VaultCompletedEvent>(Complete);
                 bus.Unsubscribe<StateChangedEvent>(State);
+                ClearVault();
                 bus.Unsubscribe<HitEvent>(Hit);
                 bus.Unsubscribe<MonsterKilledEvent>(Kill);
                 bus.Unsubscribe<SkillCastEvent>(Cast);
@@ -35,6 +45,9 @@ namespace Ashenfall.Presentation
             bus = events;
             if (bus == null) return;
             if (!voices[0]) Setup();
+            feedback = new VaultFeedback(bus, VaultSound);
+            bus.Subscribe<SpawnerEvent>(Cage);
+            bus.Subscribe<VaultCompletedEvent>(Complete);
             bus.Subscribe<StateChangedEvent>(State);
             bus.Subscribe<HitEvent>(Hit);
             bus.Subscribe<MonsterKilledEvent>(Kill);
@@ -48,8 +61,22 @@ namespace Ashenfall.Presentation
         void OnDestroy()
         {
             Bind(null);
-            foreach (var clip in clips) if (clip) Destroy(clip);
-            foreach (var stem in stems) if (stem && stem.clip) Destroy(stem.clip);
+            foreach (var voice in voices) if (voice) Free(voice.gameObject);
+            foreach (var hum in hums) if (hum) Free(hum.gameObject);
+            foreach (var clip in clips) Free(clip);
+            foreach (var stem in stems)
+            {
+                if (!stem) continue;
+                Free(stem.clip);
+                Free(stem.gameObject);
+            }
+        }
+
+        static void Free(Object resource)
+        {
+            if (!resource) return;
+            if (Application.isPlaying) Destroy(resource);
+            else DestroyImmediate(resource);
         }
 
         AudioSource Source(string label)
@@ -69,6 +96,16 @@ namespace Ashenfall.Presentation
         {
             for (int i = 0; i < voices.Length; i++) voices[i] = Source("Voice " + i);
             for (int i = 0; i < clips.Length; i++) clips[i] = ProceduralAudioLibrary.Sound((Cue)i);
+            for (int i = 0; i < hums.Length; i++)
+            {
+                var hum = hums[i] = Source("Runic hum " + i);
+                hum.clip = clips[(int)Cue.CageHum];
+                hum.loop = true;
+                hum.volume = effectsGain*.39f;
+                hum.spatialBlend = 1;
+                hum.maxDistance = 18;
+                cages[i] = -1;
+            }
             for (int i = 0; i < stems.Length; i++)
             {
                 var source = stems[i] = Source(((MusicLayer)i).ToString());
@@ -85,6 +122,7 @@ namespace Ashenfall.Presentation
         {
             musicGain = Mathf.Clamp01(options.MasterVolume * options.MusicVolume);
             effectsGain = Mathf.Clamp01(options.MasterVolume * options.EffectsVolume);
+            foreach (var hum in hums) if (hum) hum.volume = effectsGain*.39f;
             for (int i = 0; i < voices.Length; i++)
                 if (voices[i]) voices[i].volume = effectsGain * gains[i];
         }
@@ -111,8 +149,62 @@ namespace Ashenfall.Presentation
             combatUntil = 0;
         }
 
+        void VaultSound(VaultEffectEvent e)
+        {
+            if (!paused || e.Cue == Cue.Crate) Play(e.Cue, e.Position, .76f);
+        }
+
+        void Cage(SpawnerEvent e)
+        {
+            if (!isActiveAndEnabled || e.SpawnerIndex < 0) return;
+            int index = System.Array.IndexOf(cages, e.SpawnerIndex);
+            if (e.Kind is SpawnerEventKind.Activated or SpawnerEventKind.Wave)
+            {
+                if (index >= 0) return;
+                index = System.Array.IndexOf(cages, -1);
+                if (index < 0) index = nextHum++ % hums.Length;
+                cages[index] = e.SpawnerIndex;
+                var hum = hums[index];
+                hum.Stop();
+                hum.transform.position = e.Position + Vector3.up;
+                hum.Play();
+                if (paused) hum.Pause();
+            }
+            else if (index >= 0)
+            {
+                hums[index].Stop();
+                cages[index] = -1;
+            }
+        }
+
+        void Complete(VaultCompletedEvent _) => ClearVault();
+
+        void ClearVault()
+        {
+            paused = false;
+            System.Array.Fill(cages, -1);
+            foreach (var hum in hums) if (hum) hum.Stop();
+            foreach (var voice in voices)
+                if (voice && voice.clip && System.Array.IndexOf(clips, voice.clip) >= (int)Cue.Sonar)
+                    voice.Stop();
+        }
+
         void State(StateChangedEvent e)
         {
+            if (e.Current is GameState.Loading or GameState.Title or GameState.Sanctuary or GameState.Dead or GameState.Victory)
+                ClearVault();
+            bool pause = e.Current == GameState.Paused;
+            if (pause != paused)
+            {
+                paused = pause;
+                foreach (var hum in hums)
+                    if (pause) hum.Pause(); else hum.UnPause();
+                foreach (var voice in voices)
+                {
+                    if (!voice.clip || System.Array.IndexOf(clips, voice.clip) < (int)Cue.Sonar) continue;
+                    if (pause) voice.Pause(); else voice.UnPause();
+                }
+            }
             if (e.Current is GameState.Paused or GameState.Loading || e.Previous == GameState.Paused && e.Current is GameState.Dungeon or GameState.Rift)
                 return;
             SetDungeon(e.Current is GameState.Dungeon or GameState.Rift);
