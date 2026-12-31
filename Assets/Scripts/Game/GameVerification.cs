@@ -206,9 +206,10 @@ namespace Ashenfall.Game
             int previousDrops = World.Loot.Count;
             Defeat(boss);
             Require(State == GameState.Victory && ContinueVictory(), "victory");
-            var drop = World.Loot.Skip(previousDrops).OrderByDescending(l => l.Item.Rarity).First();
+            var rewards = World.Loot.Skip(previousDrops).OrderByDescending(l => l.Item.Rarity);
             if (boss.Data.Boss == BossId.AstralRiftGuardian)
-                Require(drop.Item.Rarity >= Rarity.Legendary, "guardian treasure");
+                Require(rewards.Any(l => l.Item.Rarity is Rarity.Legendary or Rarity.Mythic), "guardian treasure");
+            var drop = rewards.First();
             foreach (var loot in World.Loot) loot.Land();
             int count = Hero.Inventory.Count;
             Use(drop.Interaction);
