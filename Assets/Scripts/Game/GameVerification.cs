@@ -6,6 +6,7 @@ using Ashenfall.AI;
 using Ashenfall.Core;
 using Ashenfall.Items;
 using Ashenfall.Progression;
+using Ashenfall.Presentation;
 using Ashenfall.World;
 using UnityEngine;
 
@@ -183,6 +184,7 @@ namespace Ashenfall.Game
             Require(FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length == 1 &&
                 FindObjectsByType<WorldRuntime>(FindObjectsSortMode.None).Length == 1, "session teardown");
             Debug.Log("Six floors, three wardens, three act bosses, two rifts, five boss pickups, stash and memorial verified.");
+            foreach (var frame in VerifyVaults()) yield return frame;
         }
 
         void FatalBlow()
@@ -218,126 +220,300 @@ namespace Ashenfall.Game
             Require(State == GameState.Sanctuary, "return");
         }
 
+        WorldObject VaultProp(VaultInteractionKind kind) =>
+            World.Objects.First(obj => obj.Available && obj.VaultKind == kind);
+
+        WorldObject Chest(VaultChestKind kind) => World.Objects.First(obj => obj.Available &&
+            obj.VaultKind == VaultInteractionKind.Chest && Layout.Chests[obj.VaultIndex].Kind == kind);
+
+        void ClearDefenders()
+        {
+            foreach (var mob in Monsters.Monsters.Where(m => !m.IsBoss && m.IsAlive).ToArray()) Defeat(mob);
+        }
+
+        IEnumerable VerifyVaults()
+        {
+            Require(NewGame(2, Class.Vanguard, false, 0), "vault hero");
+            Use(WorldObjectKind.BountyTable);
+            Require(UI.Panel == PanelId.BountyTable && Hero.Bounties.Count == 3, "bounty table");
+            for (int i = 0; i < 100 && !Hero.Bounties.Any(b => b.Kind == VaultProgressKind.Objectives); ++i)
+                Require(RerollBounty(0), "reroll");
+            int bounty = Hero.Bounties.FindIndex(b => b.Kind == VaultProgressKind.Objectives);
+            Require(bounty >= 0 && !ClaimBounty(bounty), "unearned bounty");
+            ShowPanel(PanelId.None);
+            foreach (VaultObjectiveKind kind in Enum.GetValues(typeof(VaultObjectiveKind)))
+            {
+                int level = Hero.Level;
+                Require(OpenVault(0, kind) && Layout.IsVault && Monsters.Level == level && !Travel(ActId.Sanctuary),
+                    "vault entry " + kind);
+                Require(Vault.RemainingSeconds == 900 && Vault.Bingo.Tiles.Length == 9, "vault HUD");
+                ShowPanel(PanelId.Bingo);
+                TickVault(1);
+                Require(UI.Panel == PanelId.Bingo && Vault.RemainingSeconds == 900, "Bingo pause");
+                ShowPanel(PanelId.None);
+                Data.Options.RelaxedVaultTimer = true;
+                TickVault(1);
+                Require(Vault.RemainingSeconds == 900, "relaxed timer");
+                Data.Options.RelaxedVaultTimer = false;
+                TickVault(1);
+                Use(VaultProp(VaultInteractionKind.Hourglass));
+                Require(Vault.RemainingSeconds == 989, "hourglass");
+                Actions.Vault.HunterPulse();
+                Require(Vault.Beacons.Count > 0, "hunter");
+                Actions.Vault.CycleHunterFilter();
+                Require(Vault.Beacons.Count > 0 && Vault.Beacons.All(b => b.Kind != VaultInteractionKind.Chest), "hunter filter");
+                Hero.HunterFilter = HunterFilter.All;
+                switch (kind)
+                {
+                    case VaultObjectiveKind.Monoliths:
+                        Use(VaultProp(VaultInteractionKind.DungeonDoor));
+                        Use(Chest(VaultChestKind.Ornate));
+                        Use(Chest(VaultChestKind.Ornate));
+                        FrameView(World.VaultView(3));
+                        TickVault(.01f);
+                        FrameView(World.OmegaShowcase);
+                        TickVault(.01f);
+                        Use(VaultProp(VaultInteractionKind.PatronAltar));
+                        ClearDefenders();
+                        Require(blessings.DamagePercent > 0, "blessing");
+                        Use(Chest(VaultChestKind.Altar));
+                        Require(World.Loot.Last().Item.Rarity >= Rarity.Legendary &&
+                            World.Loot.Last().Item.Level == level, "altar reward");
+                        int essence = Hero.Currency[(int)CurrencyOrbId.Essence];
+                        World.Targets.First(t => t.Kind == TargetKind.Spawner).TakeDamage(new CombatHitInfo { Damage = 100 });
+                        Require(Hero.Currency[(int)CurrencyOrbId.Essence] == essence + 1, "shatter");
+                        foreach (var obj in World.Objects.Where(o => o.VaultKind == VaultInteractionKind.Monolith).ToArray())
+                            Use(obj);
+                        break;
+                    case VaultObjectiveKind.Braziers:
+                        for (int i = 0; i < Vault.ObjectiveGoal; ++i)
+                        {
+                            Use(VaultProp(VaultInteractionKind.Brazier));
+                            ClearDefenders();
+                            Require(Vault.ObjectiveProgress == i, "defend second wave");
+                            ClearDefenders();
+                            Require(Vault.ObjectiveProgress == i + 1, "brazier defended");
+                        }
+                        break;
+                    case VaultObjectiveKind.ElixirRush:
+                        Use(VaultProp(VaultInteractionKind.CoinPile));
+                        Use(VaultProp(VaultInteractionKind.VaultOre));
+                        foreach (var obj in World.Objects.Where(o => o.Available && o.VaultKind == VaultInteractionKind.Chest).ToArray())
+                        {
+                            obj.Interact(Rig.gameObject);
+                            if (World.LodestoneEnabled) break;
+                        }
+                        Require(World.LodestoneEnabled && !Vault.ObjectiveComplete, "lodestone revealed");
+                        Rig.Motor.Teleport(VaultProp(VaultInteractionKind.Lodestone).transform.position);
+                        World.TickVault(.01f);
+                        break;
+                    case VaultObjectiveKind.ScavengerHunt:
+                        Use(VaultProp(VaultInteractionKind.ScavengerAltar));
+                        Require(!Vault.ObjectiveComplete, "turn-in requires relics");
+                        int skills = Hero.Skills.Count, supports = Hero.Supports.Count;
+                        for (int i = 0; i < 2; ++i)
+                        {
+                            Use(Chest(VaultChestKind.Ornate));
+                            Use(Chest(VaultChestKind.Gilded));
+                            Use(Chest(VaultChestKind.Living));
+                            Use(VaultProp(VaultInteractionKind.PatronAltar));
+                            ClearDefenders();
+                        }
+                        Require(Hero.Skills.Count > skills && Hero.Supports.Count > supports, "Living unlocks");
+                        Use(VaultProp(VaultInteractionKind.ScavengerAltar));
+                        break;
+                    case VaultObjectiveKind.GuardianHunt:
+                        Use(VaultProp(VaultInteractionKind.DungeonDoor));
+                        Use(Chest(VaultChestKind.Ornate));
+                        Use(Chest(VaultChestKind.Ornate));
+                        Defeat(Monsters.Monsters.Single(m => m.IsBoss));
+                        Require(State == GameState.Rift && Hero.DefeatedBosses.Count == 0 &&
+                            Hero.Waystones.Count == 0, "independent guardian");
+                        break;
+                }
+                Require(Vault.ObjectiveComplete, "objective " + kind);
+                if (kind == VaultObjectiveKind.Monoliths)
+                    while (Hero.Inventory.Count < GameLimits.BagSize) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
+                if (kind != VaultObjectiveKind.ElixirRush) Use(VaultProp(VaultInteractionKind.ExtractionPortal));
+                ShowPanel(PanelId.None);
+                Require(UI.Panel == PanelId.VaultSummary && !ContinueSummary() && !Travel(ActId.Sanctuary) &&
+                    !Rig.HunterEnabled && Vault.Summary.CrateEarned, "summary lock");
+                if (kind == VaultObjectiveKind.Monoliths)
+                {
+                    ShowTitle(); // Simulate a player process closing at the summary.
+                    Require(Continue(2) && UI.Panel == PanelId.VaultSummary, "restore unclaimed crate");
+                }
+                if (kind == VaultObjectiveKind.Monoliths) Require(Vault.Summary.CrateTier == CompletionCrateTier.Omega, "Omega lines");
+                if (kind == VaultObjectiveKind.GuardianHunt) Require(Vault.Summary.CrateTier == CompletionCrateTier.Gilded, "Gilded line");
+                if (kind == VaultObjectiveKind.Braziers) Require(Vault.Summary.CrateTier == CompletionCrateTier.Standard, "Standard crate");
+                int effectsPlayed = 0;
+                void Crate(VaultEffectEvent e) { if (e.Cue == Cue.Crate) effectsPlayed++; }
+                Events.Subscribe<VaultEffectEvent>(Crate);
+                Require(ClaimCrate() && !ClaimCrate() && effectsPlayed == 1, "single claim");
+                Events.Unsubscribe<VaultEffectEvent>(Crate);
+                Require(ContinueSummary() && State == GameState.Sanctuary && blessings.DamagePercent == 0, "return");
+                if (kind == VaultObjectiveKind.Monoliths)
+                {
+                    Require(ReturnToTitle() && Continue(2) && Hero.PendingItems.Count == 1 && !ClaimCrate(), "full bag recovery");
+                    string reward = Hero.PendingItems.Single().Id;
+                    ShowPanel(PanelId.Vendor);
+                    Actions.Sell(0);
+                    yield return null;
+                    Require(Hero.PendingItems.Count == 0 && Hero.Inventory.Count(i => i.Id == reward) == 1, "delivery");
+                    Hero.Inventory.Clear();
+                    ShowPanel(PanelId.BountyTable);
+                    Require(ClaimBounty(bounty) && !ClaimBounty(bounty), "claim bounty once");
+                    Require(ReturnToTitle() && Continue(2) && Hero.Bounties[bounty].Claimed, "bounty save");
+                }
+                yield return null;
+            }
+            ShowPanel(PanelId.Quests);
+            Actions.OpenVault();
+            TickVault(901);
+            Require(Vault.Summary.TimedOut && !ClaimCrate() && ContinueSummary(), "vault timeout");
+            Require(OpenVault(), "death run");
+            Combat.TakeDamage(new CombatHitInfo { Faction = Faction.Enemy, Damage = 100000, Flags = HitFlags.DamageOverTime });
+            Require(!Vault.Summary.Extracted && !ClaimCrate() && ContinueSummary() && Respawn(), "vault death");
+            // Reproduce a pre-vault loadout with no bag or stash slots for a displaced shield.
+            var shield = Hero.Equipment[(int)Slot.OffHand];
+            Hero.Equipment[(int)Slot.MainHand] = items.Legendary(1, LegendaryPower.MagmaWaveOnSlam);
+            while (Hero.Inventory.Count < GameLimits.BagSize) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
+            foreach (var tab in Data.Stash.Tabs)
+                while (tab.Items.Count < GameLimits.BagSize) tab.Items.Add(items.Generate(1, Rarity.Common));
+            Actions.ApplyOptions(new OptionsData { RelaxedVaultTimer = true });
+            Require(storage.SaveStash(Data.Stash) && ReturnToTitle() && Continue(2), "load old equipment");
+            Require(ItemData.IsEmpty(Hero.Equipment[(int)Slot.OffHand]) && Hero.PendingItems.Single().Id == shield.Id &&
+                Data.Options.RelaxedVaultTimer && Hero.VaultRoll == 7, "normalize legacy equipment");
+            ShowPanel(PanelId.Vendor);
+            Actions.Sell(0);
+            yield return null;
+            Require(Hero.PendingItems.Count == 0 && Hero.Inventory.Last().Id == shield.Id &&
+                !InventoryService.TryEquip(Hero, Hero.Inventory.Count - 1), "no shield with two-handed weapon");
+            Require(ReturnToTitle() && Continue(2) && Hero.Inventory.Count(i => i.Id == shield.Id) == 1, "shield persisted once");
+            Debug.Log("All five vault objectives, three crate tiers, timer, Hunter, bounties, interrupted claim, full bags and legacy shield recovery verified.");
+        }
+
+        void FrameView(Pose pose)
+        {
+            Rig.Motor.Teleport(pose.position - Data.Camera.transform.localPosition);
+            var angles = pose.rotation.eulerAngles;
+            Rig.SetLook(angles.y, Mathf.DeltaAngle(0, angles.x));
+            Physics.SyncTransforms();
+        }
+
         IEnumerator Showcase(string directory)
         {
             Directory.CreateDirectory(directory);
-            Screen.SetResolution(1280, 720, false);
             Time.captureFramerate = 30;
             var end = new WaitForEndOfFrame();
             yield return null;
             UI.SelectClass(Class.Vanguard);
             yield return end;
             Capture(directory, "01-title-class-select");
-            Require(NewGame(0, Class.Vanguard, false, 701), "showcase hero");
+            Require(NewGame(0, Class.Vanguard, false, 0), "showcase hero");
             Data.Options.FieldOfView = Data.Camera.fieldOfView = 82;
-            Rig.Motor.Teleport(Layout.PlayerSpawn + Vector3.forward * 2.4f);
-            Rig.SetLook(0, 6);
+            Aim(new Vector3(-1.4f, 0, -3.5f), new Vector3(-1.75f, 1.75f, 1));
             yield return null;
             yield return end;
-            Capture(directory, "02-emberhold-sanctuary-hub");
+            Capture(directory, "02-emberhold-sanctuary-bounty");
 
-            Require(ReturnToTitle() && NewGame(2, Class.Shadowblade, false, 701), "shadowblade");
-            Require(Travel(ActId.SunkenCatacombs), "catacombs");
-            var hall = Layout.Rooms[1].Center;
-            var elite = Monsters.Monsters.First(m => m.Data.Rank == MonsterRank.Champion);
-            Aim(hall + new Vector3(-1.7f, 0, -7.3f), elite.transform.position + Vector3.up * elite.Height * .6f);
+            Require(OpenVault(0, VaultObjectiveKind.GuardianHunt), "showcase vault");
+            // Frame the pad and cage together just before the first wave.
+            World.Paused = true;
+            var common = Layout.Rooms[1].Center;
+            Aim(common + new Vector3(0, 0, -13), common + new Vector3(10, 2.15f, -5));
             yield return null;
-            Require(CastPrimary(), "phantom arrow");
-            for (int i = 0; i < 6; i++) yield return null;
-            Require(elite.Life < elite.MaxLife, "arrow hit");
             yield return end;
-            Capture(directory, "03-act1-catacombs-combat");
+            Capture(directory, "03-vault-common-vertical-poi");
 
-            Require(ReturnToTitle() && NewGame(1, Class.Spellweaver, false, 404), "spellweaver");
-            Data.Options.FieldOfView = Data.Camera.fieldOfView = 75;
-            ProgressionService.DefeatBoss(Hero, BossId.Malakor);
-            Require(Travel(ActId.FrostspireBastion), "frostspire");
-            var stairs = Layout.Connections[1];
-            var direction = (stairs.End - stairs.Start).normalized;
-            Aim(stairs.Start - Vector3.right * Mathf.Sign(direction.x) * 3.4f,
-                stairs.End + Vector3.up * 2.9f);
+            World.Paused = false;
+            Aim(common + new Vector3(0, 0, -17), common + Vector3.up * 4);
+            Require(Rig.TryHunterPulse(), "hunter sense");
             yield return null;
-            Require(CastPrimary(), "fireball");
-            for (int i = 0; i < 6; i++) yield return null;
-            Require(Combat.ProjectileCount >= 3, "multiple projectiles in flight");
             yield return end;
-            Capture(directory, "04-act2-frostspire-multishot");
+            Require(Vault.Beacons.Count > 0, "beacons");
+            Capture(directory, "04-vault-hunter-sense-beacons");
+            Rig.HunterEnabled = false;
+            Rig.HunterEnabled = true;
 
-            ProgressionService.DefeatBoss(Hero, BossId.Vaelith);
-            Hero.Inventory.Add(items.Legendary(16, LegendaryPower.ChainLightningOnCrit));
-            InventoryService.TryEquip(Hero, Hero.Inventory.Count - 1, Events);
-            Require(Travel(ActId.CinderforgeCaldera), "cinderforge");
-            Use(WorldObjectKind.Exit);
-            Defeat(Monsters.Monsters.First(m => m.Data.Rank == MonsterRank.Rare));
+            var cage = Layout.Spawners.First(s => s.RoomIndex == 1);
+            Aim(cage.Position + new Vector3(-1, 0, -4.6f), cage.Position + Vector3.up * 1.4f);
+            var view = Rig.View;
+            view.SampleSwing(0);
+            var rest = view.OffHandLocalPos;
+            view.SampleSwing(.5f);
+            UI.Notify("Melee swing   t = 0.50     •     Shield at rest");
+            yield return null;
+            yield return end;
+            Require(view.IsOffHandVisible && view.CurrentSwingPhase == .5f && view.OffHandLocalPos == rest, "stable offhand");
+            Debug.Log($"Melee t={view.CurrentSwingPhase:F2} shield rest={rest} sampled={view.OffHandLocalPos}");
+            Capture(directory, "05-vault-mid-swing-viewmodel");
+            view.ReleaseSwingSample();
             UI.Bind(Data, Actions, Events);
+
+            FrameView(World.OmegaShowcase);
+            yield return null;
+            yield return end;
+            Capture(directory, "06-vault-omega-or-challenge-room");
+
+            FrameView(World.BossShowcase);
             var boss = Monsters.Monsters.Single(m => m.IsBoss);
-            Aim(Layout.BossSpawn + Vector3.back * 9.6f, Layout.BossSpawn + Vector3.up * 2.4f);
             boss.Engage();
             for (int i = 0; i < 8; i++) yield return null;
             yield return end;
             Require(boss.IsAlive && Data.Target?.Rank == MonsterRank.Boss, "live boss");
-            Capture(directory, "05-act3-cinderforge-boss");
+            Capture(directory, "07-vault-boss-sanctum-tiers");
 
-            Travel(ActId.Sanctuary);
-            Hero.Inventory.Clear();
-            PrepareBuild();
-            ShowPanel(PanelId.Inventory);
-            UI.SelectItem(0);
+            // The seed-zero diagonal visits Omega and Challenge and opens two Ornate chests.
+            Use(Chest(VaultChestKind.Ornate));
+            Use(Chest(VaultChestKind.Ornate));
+            FrameView(World.VaultView(3));
             yield return null;
             yield return end;
-            Capture(directory, "06-inventory-paperdoll-tooltips");
-            ShowPanel(PanelId.Gems);
-            UI.SelectSkill(0);
+            Require(Vault.Bingo.CompletedLines >= 1, "Bingo diagonal");
+            UI.Bind(Data, Actions, Events);
+            FrameView(World.Showcase);
+            UI.OverlayMap = true;
             yield return null;
             yield return end;
-            Capture(directory, "07-skill-gems-support-links");
+            Require(UI.MapProjectionCheck(Screen.width, Screen.height), "map projection");
+            Capture(directory, "08-vault-tab-compass-map-1600x900");
+            UI.OverlayMap = false;
+
+            ProgressionService.GainXP(Hero, 14500);
+            RefreshStats();
             ShowPanel(PanelId.Passives);
+            foreach (var id in new[] { 0, 1, 2, 3, 4, 8, 9, 12, 13, 14, 16, 17, 20, 24, 28, 29, 32, 40, 44 })
+            {
+                Actions.Allocate(id);
+                Require(Data.Nodes[id].Allocated, "allocate " + id);
+            }
             UI.SelectNode(40);
             yield return null;
             yield return end;
-            Capture(directory, "08-passive-constellation-web");
-        }
+            Require(UI.PassiveLinkBoundsCheck(Screen.width, Screen.height), "passive links");
+            Capture(directory, "09-passive-constellation-1600x900");
 
-        void PrepareBuild()
-        {
-            ProgressionService.GainXP(Hero, 14500);
-            Hero.Gold = 1740;
-            for (int i = 0; i < GameLimits.EquipmentSlots; i++)
-                Hero.Equipment[i] = items.Generate(24, i % 3 == 0 ? Rarity.Legendary : Rarity.Rare, (Slot)i);
-            Hero.Equipment[0] = items.Legendary(24, LegendaryPower.ChainLightningOnCrit);
-            Hero.Inventory.Add(items.Legendary(27, LegendaryPower.ExtraBoneSentinel, true));
-            for (int i = 0; i < 24; i++) Hero.Inventory.Add(items.Generate(25, (Rarity)(i % 5)));
-            foreach (var id in new[] { 0, 1, 2, 3, 4, 8, 9, 12, 13, 14, 16, 17, 20, 24, 28, 29, 32, 40, 44 })
-                Require(PassiveTree.TryAllocate(Hero, id), "allocate " + id);
-            RefreshStats();
-            ShowPanel(PanelId.Gems);
-            foreach (var id in new[] { SkillId.ChainLightning, SkillId.GlacialSpike, SkillId.RaiseBoneSentinel })
-            {
-                InventoryService.BuyGem(Hero, id);
-                Socket((SkillSlot)(Hero.Skills.Count - 1), id);
-            }
-            foreach (var id in new[] { SupportGemId.Chain, SupportGemId.AddedFireDamage, SupportGemId.GreaterArea,
-                SupportGemId.AddedColdDamage, SupportGemId.FasterAttacksCasting, SupportGemId.Pierce })
-                InventoryService.BuyGem(Hero, id);
-            Actions.Link(SkillSlot.LMB, SupportGemId.Chain);
-            Actions.Link(SkillSlot.LMB, SupportGemId.AddedFireDamage);
-            Actions.Link(SkillSlot.RMB, SupportGemId.GreaterArea);
-            Actions.Link(SkillSlot.RMB, SupportGemId.AddedColdDamage);
-            Actions.Link(SkillSlot.E, SupportGemId.Chain);
-            Actions.Link(SkillSlot.R, SupportGemId.Pierce);
-            Actions.Link(SkillSlot.F, SupportGemId.FasterAttacksCasting);
-            Combat.RestoreFull();
+            ShowPanel(PanelId.None);
+            Use(Chest(VaultChestKind.Gilded));
+            Use(Chest(VaultChestKind.Gilded));
+            Use(VaultProp(VaultInteractionKind.DungeonDoor));
+            Use(Chest(VaultChestKind.Altar));
+            ClearDefenders();
             UI.Bind(Data, Actions, Events);
+            ShowPanel(PanelId.Bingo);
+            yield return null;
+            yield return end;
+            Capture(directory, "10-inventory-or-bingo-card-1600x900");
         }
 
         static void Capture(string directory, string name)
         {
-            Require(Screen.width == 1280 && Screen.height == 720, "resolution");
-            var frame = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-            frame.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            var frame = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            frame.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0);
             File.WriteAllBytes(Path.Combine(directory, name + ".png"), frame.EncodeToPNG());
             Destroy(frame);
-            Debug.Log("Captured " + name);
+            Debug.Log($"Captured {name} at {Screen.width}x{Screen.height}");
         }
     }
 }

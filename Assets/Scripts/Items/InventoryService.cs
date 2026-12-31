@@ -9,9 +9,35 @@ namespace Ashenfall.Items
         public static bool TryAdd(CharacterState hero, ItemData item)
         {
             if (ItemData.IsEmpty(item) || hero.Inventory.Count >= GameLimits.BagSize ||
-                hero.Inventory.Exists(i => i.Id == item.Id) ||
+                hero.Inventory.Exists(i => i.Id == item.Id) || hero.PendingItems.Exists(i => i.Id == item.Id) ||
                 Array.Exists(hero.Equipment, i => !ItemData.IsEmpty(i) && i.Id == item.Id)) return false;
             hero.Inventory.Add(item);
+            return true;
+        }
+
+        static bool BothHands(CharacterState hero)
+        {
+            var main = hero.Equipment[(int)Slot.MainHand];
+            return !ItemData.IsEmpty(main) && main.Weapon.IsTwoHanded();
+        }
+
+        // Also normalize old saves before the first stat calculation. Reserve gear in
+        // the character document when both the occupied main slot and bag are full.
+        public static void ResolveHands(CharacterState hero)
+        {
+            var off = hero.Equipment[(int)Slot.OffHand];
+            if (!BothHands(hero) || ItemData.IsEmpty(off)) return;
+            hero.Equipment[(int)Slot.OffHand] = null;
+            if (hero.Inventory.Count < GameLimits.BagSize) hero.Inventory.Add(off);
+            else hero.PendingItems.Add(off);
+        }
+
+        public static bool DeliverPending(CharacterState hero)
+        {
+            int count = Math.Min(GameLimits.BagSize - hero.Inventory.Count, hero.PendingItems.Count);
+            if (count <= 0) return false;
+            hero.Inventory.AddRange(hero.PendingItems.GetRange(0, count));
+            hero.PendingItems.RemoveRange(0, count);
             return true;
         }
 
@@ -29,10 +55,12 @@ namespace Ashenfall.Items
                 if (ItemData.IsEmpty(hero.Equipment[(int)other])) slot = other;
             }
             if ((uint)slot >= GameLimits.EquipmentSlots || (slot != item.Slot && !(Ring(slot) && Ring(item.Slot)))) return false;
+            if (slot == Slot.OffHand && (BothHands(hero) || item.Weapon.IsTwoHanded())) return false;
             var previous = hero.Equipment[(int)slot];
             hero.Equipment[(int)slot] = item;
             if (ItemData.IsEmpty(previous)) hero.Inventory.RemoveAt(index);
             else hero.Inventory[index] = previous;
+            if (slot == Slot.MainHand) ResolveHands(hero);
             bus?.Publish(new EquipmentChangedEvent { Character = hero, Slot = slot });
             return true;
         }

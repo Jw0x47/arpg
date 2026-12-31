@@ -16,7 +16,7 @@ namespace Ashenfall.Game
 
         void RefreshStats()
         {
-            Combat.SetStats(ProgressionService.ResolveStats(Hero));
+            Combat.SetStats(ProgressionService.ResolveStats(Hero, blessings));
             Data.Stats = Combat.Stats;
             Data.Nodes.Clear();
             foreach (var node in PassiveTree.Nodes)
@@ -41,8 +41,8 @@ namespace Ashenfall.Game
 
         void Reward(Vector3 point, MonsterRank rank)
         {
-            var stone = Layout.Waystone;
-            bool guardian = stone != null && rank == MonsterRank.Boss;
+            var stone = Layout.IsVault ? null : Layout.Waystone;
+            bool guardian = (Layout.IsVault || stone != null) && rank == MonsterRank.Boss;
             int level = stone != null ? GameLimits.MaxLevel + stone.Tier : Monsters.Level;
             float rarity = Combat.Stats.ItemRarityPercent + (World.FortuneActive ? 100 : 0) + (stone?.ItemRarityPercent ?? 0);
             int count = rank switch { MonsterRank.Boss => 4, MonsterRank.Rare => 2, _ => 1 };
@@ -62,8 +62,10 @@ namespace Ashenfall.Game
                 MonsterRank.Boss => 12, MonsterRank.Rare => 5, MonsterRank.Champion => 2, _ => 1
             };
             int before = Hero.ParagonLevel;
-            Hero.Gold += weight * (rolls.Range(3, 8) + e.Level);
-            int levels = ProgressionService.GainXP(Hero, weight * (22 + 5 * e.Level));
+            int gold = weight * (rolls.Range(3, 8) + e.Level);
+            int xp = weight * (22 + 5 * e.Level);
+            Hero.Gold += gold;
+            int levels = ProgressionService.GainXP(Hero, xp);
             if (levels > 0 || before != Hero.ParagonLevel)
             {
                 RefreshStats();
@@ -72,6 +74,11 @@ namespace Ashenfall.Game
 
             if (treasure) Reward(e.Position, MonsterRank.Rare);
             if (rank != MonsterRank.Normal || treasure || rolls.Chance(.34f)) Reward(e.Position, rank);
+            if (Layout.IsVault)
+            {
+                VaultKill(e, gold, xp);
+                return;
+            }
             if (rank != MonsterRank.Boss) return;
 
             victory = true;
@@ -85,20 +92,26 @@ namespace Ashenfall.Game
 
         void LateUpdate()
         {
+            if (Hero != null && InventoryService.DeliverPending(Hero)) UI.Notify("Reserved equipment delivered to your bag.");
             if (!Playing) return;
             if (!Combat.IsAlive || Rig.transform.position.y < -15) Die();
-            else RefreshHud();
+            else
+            {
+                if (Layout.IsVault) TickVault(Time.deltaTime);
+                if (Playing) RefreshHud();
+            }
         }
 
         string Objective()
         {
+            if (Layout.IsVault) return VaultHint();
             if (victory) return "Claim your spoils and return through the portal.";
             if (Hero.Act == ActId.Sanctuary)
             {
                 if (Hero.Waypoints.Contains(ActId.AstralRift)) return "Use the Astral Map Device to open a Rift.";
                 if (Hero.Waypoints.Contains(ActId.CinderforgeCaldera)) return "Take the waypoint to Cinderforge Caldera.";
                 if (Hero.Waypoints.Contains(ActId.FrostspireBastion)) return "Take the waypoint to Frostspire Bastion.";
-                return "Find the campaign waypoint or press J to enter the Catacombs.";
+                return "Visit the Bounty Table or take the waypoint to the Catacombs.";
             }
             if (Layout.Waystone != null)
                 return World.GateOpen ? "Defeat the Astral Rift Guardian." : "Hunt monsters to awaken the Guardian.";
@@ -119,12 +132,15 @@ namespace Ashenfall.Game
             var eye = Data.Camera.transform;
             Data.Stats = Combat.Stats;
             Data.Objective = Objective();
+            if (Layout.IsVault) RefreshHunter();
             Data.ExperienceFraction = (float)Hero.Experience / ProgressionService.RequiredXP(Hero);
             Data.RiftProgress = World.RiftProgress;
             Data.Prompt = World.Focus(eye)?.Prompt;
             Data.Status = Combat.Frozen ? "Frozen" : Combat.Parrying ? "Parry" :
                 Combat.Blocking ? "Guarding" : World.FortuneActive ? "Fortune" :
-                Hero.PassivePoints > 0 ? "P   •   Passive points available" : null;
+                Hero.PendingItems.Count > 0 ? $"{Hero.PendingItems.Count} reserved • Free bag space" :
+                Hero.PassivePoints > 0 ? "P   •   Passive points available" :
+                Hero.Act == ActId.Sanctuary ? "J   Enter Vault    /    G   Bounty Table" : null;
             for (int i = 0; i < GameLimits.SkillSlots; i++)
             {
                 var slot = (SkillSlot)i;
@@ -166,11 +182,15 @@ namespace Ashenfall.Game
             foreach (var obj in World.Objects)
             {
                 if (!obj.Available || obj.Kind == WorldObjectKind.Loot) continue;
+                // Keep far vendor labels off the foreground bounty board. Their map icons remain visible.
+                bool label = Hero.Act == ActId.Sanctuary && (obj.LabelPosition - eye.position).sqrMagnitude <= 121;
                 Data.Markers.Add(new UiMarker
                 {
                     Position = obj.LabelPosition,
-                    Label = obj.Kind == WorldObjectKind.Npc ? obj.name : Hero.Act == ActId.Sanctuary ? obj.Prompt : null,
-                    Symbol = obj.Kind switch
+                    Label = label ? (obj.Kind == WorldObjectKind.Npc ? obj.name : obj.Prompt) : null,
+                    Symbol = obj.VaultKind is VaultInteractionKind.Monolith or VaultInteractionKind.Brazier or
+                        VaultInteractionKind.ScavengerAltar or VaultInteractionKind.Lodestone ? MapSymbol.Waypoint :
+                        obj.Kind switch
                     {
                         WorldObjectKind.Shrine => MapSymbol.Shrine,
                         WorldObjectKind.Waypoint or WorldObjectKind.MapDevice => MapSymbol.Waypoint,

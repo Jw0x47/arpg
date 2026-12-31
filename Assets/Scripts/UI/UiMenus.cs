@@ -147,7 +147,7 @@ namespace Ashenfall.UI
                         "C","1   2   3   4   5","G   /   Z","Tab   /   B","H   /   Shift + H","I   /   K","P   /   J","Esc   /   F1"};
                     string[] help={"Move   /   Look","Sprint   /   Jump or air-jump","Dash where you aim","Cast socketed skill",
                         "Hold block, time a parry","Use flask","Interact   /   Cycle loot filter","Overlay map   /   Vault Bingo","Hunter Sense   /   Change filter",
-                        "Inventory   /   Skill gems","Passives   /   Journal","Pause or close   /   Options"};
+                        "Inventory   /   Skill gems","Passives   /   Journal & Vault entry","Pause or close   /   Options"};
                     for (int i=0;i<keys.Length;i++)
                     {
                         Label(355,132+36*i,230,36,keys[i],17,Gold,Left,true);
@@ -175,7 +175,7 @@ namespace Ashenfall.UI
             if (Button(460,380,360,44,"Save game")) actions.Save?.Invoke();
             if (Button(460,434,360,44,"Options")) Request(PanelId.Options);
             if (Button(460,488,360,44,"Controls")) Request(PanelId.Controls);
-            if (Button(460,542,360,44,"Return to title")) actions.ReturnToTitle?.Invoke();
+            if (Button(460,542,360,44,d.Layout?.IsVault==true?"Abandon vault & return to title":"Return to title")) actions.ReturnToTitle?.Invoke();
         }
 
         float Slider(float y,string name,float value,float min,float max)

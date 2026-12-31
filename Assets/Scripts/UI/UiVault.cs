@@ -142,16 +142,18 @@ namespace Ashenfall.UI
                 Fill(x+21,y+122,220,4,Tint(Grey));
                 Fill(x+21,y+122,220*Mathf.Clamp01((float)tile.Progress/Mathf.Max(1,tile.Target)),4,c);
             }
-            Label(237,600,806,37,"Complete rows, columns or diagonals to upgrade your vault crate.",17,Gold);
+            Label(237,600,806,37,"Complete the objective and extract.   0 lines   Standard   /   1   Gilded   /   2+   Omega",17,Gold);
         }
 
         void Bounties()
         {
             var list=d.Hero.Bounties;
-            Card(128,122,1024,476);
+            Card(128,90,1024,552);
             Label(164,142,630,46,"Emberhold   /   Bounty Table",26,White,Left,true);
             Label(770,142,182,46,$"{d.Hero.Gold} gold",18,Gold,Right);
             if(Button(976,149,140,35,"Esc   Close")) Request(PanelId.None);
+            if (Button(163,572,954,49,$"Enter Vault    /    Level {d.Hero.Level}    /    Free",true))
+            { actions.OpenVault?.Invoke(); return; }
             for(int i=0;i<Mathf.Min(list.Count,GameLimits.BountySlots);i++)
             {
                 int y=207+i*120;

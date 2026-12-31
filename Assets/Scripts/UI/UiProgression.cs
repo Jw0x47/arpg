@@ -253,6 +253,13 @@ namespace Ashenfall.UI
                 Label(61,327+i*34,549,33,"•    "+Words(list[page*8+i]),18,White,Left);
             if(Button(61,617,260,39,"Previous",false,page>0)) page--;
             if(Button(350,617,260,39,"Next",false,(page+1)*8<list.Count)) page++;
+            if (d.Layout?.IsVault == true)
+            {
+                Section(654,112,562,"VAULT EXTRACTION");
+                Label(654,172,562,116,"Complete the objective for a crate. Return to the Entry Portal to extract. Leaving early forfeits the crate.",19,White,Left,false,true);
+                if (Button(654,310,562,60,"B    View Vault Bingo",true)) Request(PanelId.Bingo);
+                return;
+            }
             Section(654,112,562,"WAYPOINT TRAVEL");
             for(int i=0;i<4;i++)
             {
@@ -261,7 +268,11 @@ namespace Ashenfall.UI
                 if(Button(654,171+i*96,562,77,(i==0?"Emberhold Sanctuary":$"Act {i}     /     {Words(act)}")+
                     (open?"":"     •     Locked"),hero.Act==act,open)) actions.Travel?.Invoke(act);
             }
-            Label(654,575,562,52,"Use the Astral Map Device in Emberhold to open a Rift.",16,Gold);
+            if (hero.Act == ActId.Sanctuary)
+            {
+                if (Button(654,561,562,64,$"Enter Vault    /    Level {hero.Level}    /    Free",true)) actions.OpenVault?.Invoke();
+            }
+            else Label(654,575,562,52,"Use the Astral Map Device in Emberhold to open a Rift.",16,Gold);
         }
 
         void MapDevice()

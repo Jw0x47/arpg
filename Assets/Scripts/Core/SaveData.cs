@@ -101,6 +101,10 @@ namespace Ashenfall.Core
         public List<BountyData> Bounties = new();
         public int BountyRoll;
         public HunterFilter HunterFilter;
+        public int VaultRoll;
+        // Persist an earned crate until claim, and overflow gear until the bag has room.
+        public VaultRunSummaryData PendingVaultSummary;
+        public List<ItemData> PendingItems = new();
 
         public CharacterState()
         {

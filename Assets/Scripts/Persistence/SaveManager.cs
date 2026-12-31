@@ -144,6 +144,18 @@ namespace Ashenfall.Persistence
                 !UniqueIds(c.Skills, 18) || !UniqueIds(c.Supports, 12) || !UniqueIds(c.Keystones, 6) ||
                 !UniqueIds(c.Waypoints, 5) || !UniqueIds(c.DefeatedBosses, 4)) return false;
 
+            // Missing on v1 characters. Unity can also create a blank inline object for null.
+            c.PendingItems ??= new List<ItemData>();
+            c.Bounties ??= new List<BountyData>();
+            if (c.PendingVaultSummary is { CrateEarned: false }) c.PendingVaultSummary = null;
+            if (c.PendingVaultSummary is { } s && (!s.Extracted || !s.ObjectiveComplete || s.TimedOut ||
+                s.CrateClaimed || (uint)s.Objective > (uint)VaultObjectiveKind.GuardianHunt ||
+                (uint)s.CrateTier > (uint)CompletionCrateTier.Omega)) return false;
+            if ((uint)c.HunterFilter > (uint)HunterFilter.Spawners || c.Bounties.Count > GameLimits.BountySlots ||
+                c.Bounties.Exists(b => b == null || (uint)b.Kind > (uint)VaultProgressKind.OmegaRooms ||
+                    b.Target < 1 || b.Progress < 0 || b.Progress > b.Target || b.RewardGold < 0 ||
+                    b.RewardExperience < 0)) return false;
+
             var nodes = new HashSet<int>();
             foreach (int id in c.PassiveNodes)
                 if ((uint)id >= GameLimits.PassiveNodes || !nodes.Add(id)) return false;
@@ -156,7 +168,8 @@ namespace Ashenfall.Persistence
             var ids = new HashSet<string>();
             foreach (var item in c.Equipment)
                 if (!ItemData.IsEmpty(item) && !ValidItem(item, ids)) return false;
-            return c.Inventory.TrueForAll(item => ValidItem(item, ids));
+            return c.Inventory.TrueForAll(item => ValidItem(item, ids)) &&
+                c.PendingItems.TrueForAll(item => ValidItem(item, ids));
         }
 
         static bool ValidStash(SharedStashData stash)

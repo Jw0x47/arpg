@@ -68,7 +68,7 @@ namespace Ashenfall.UI
         public Action<int, Class, bool, int?> Create;
         public Action<int> Load, Delete;
         public Action<OptionsData> ApplyOptions;
-        public Action Respawn, ReturnToTitle, ContinueVictory, Quit, Save;
+        public Action OpenVault, Respawn, ReturnToTitle, ContinueVictory, Quit, Save;
         public Action<int> Equip, Salvage, Buy, Sell, OpenRift, RerollWaystone, CraftWaystone;
         public Action<Slot> Unequip, Gamble;
         public Action<int, CurrencyOrbId, EssenceType> Craft;

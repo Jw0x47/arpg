@@ -47,12 +47,18 @@ namespace Ashenfall.Items
         {
             if (rarity is Rarity.Legendary or Rarity.Mythic)
             {
-                int start = rng.Range(0, ItemCatalog.Relics.Count);
-                for (int i = 0; i < ItemCatalog.Relics.Count; i++)
-                {
-                    var relic = ItemCatalog.Relics[(start + i) % ItemCatalog.Relics.Count];
-                    if (!slot.HasValue || relic.Slot == slot) return Legendary(level, relic.Power, rarity == Rarity.Mythic);
-                }
+                // Sample uniformly among eligible relics. Scanning from a random catalog
+                // offset heavily favored the first two-handed weapon after a long gap.
+                if (!slot.HasValue)
+                    return Legendary(level, ItemCatalog.Relics[rng.Range(0, ItemCatalog.Relics.Count)].Power, rarity == Rarity.Mythic);
+                int count = 0;
+                foreach (var relic in ItemCatalog.Relics)
+                    if (relic.Slot == slot) count++;
+                if (count == 0) throw new ArgumentOutOfRangeException(nameof(slot));
+                int pick = rng.Range(0, count);
+                foreach (var relic in ItemCatalog.Relics)
+                    if (relic.Slot == slot && pick-- == 0)
+                        return Legendary(level, relic.Power, rarity == Rarity.Mythic);
                 throw new ArgumentOutOfRangeException(nameof(slot));
             }
             if (rarity == Rarity.Set)
@@ -127,8 +133,10 @@ namespace Ashenfall.Items
         {
             var main = hero.Class switch { Class.Vanguard => WeaponType.Axe, Class.Spellweaver => WeaponType.Staff, _ => WeaponType.Bow };
             hero.Equipment[(int)Slot.MainHand] ??= BaseItem(1, Slot.MainHand, main);
-            if (hero.Class == Class.Vanguard) hero.Equipment[(int)Slot.OffHand] ??= BaseItem(1, Slot.OffHand, WeaponType.HeaterShield);
+            if (hero.Class == Class.Vanguard && !hero.Equipment[(int)Slot.MainHand].Weapon.IsTwoHanded())
+                hero.Equipment[(int)Slot.OffHand] ??= BaseItem(1, Slot.OffHand, WeaponType.HeaterShield);
             hero.Equipment[(int)Slot.Chest] ??= BaseItem(1, Slot.Chest);
+            InventoryService.ResolveHands(hero);
         }
 
         void Reroll(ItemData item, Rarity rarity, StatId? guaranteed = null)
