@@ -1,0 +1,261 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using Ashenfall.Core;
+using UnityEngine;
+
+namespace Ashenfall.UI
+{
+    public sealed partial class AshenfallUI : MonoBehaviour
+    {
+        UiData d;
+        UiActions actions;
+        UiArt art;
+        IGameEventBus bus;
+        GUIStyle type, seedStyle;
+        static readonly Dictionary<string,string> names = new();
+        static readonly Color
+            Ink = Hex(0x090e16), PanelColor = Hex(0x172231), Border = Hex(0x715535),
+            Gold = Hex(0xf2c779), White = Hex(0xfff3db), Grey = Hex(0xadbbca),
+            Ember = Hex(0xff8850), Teal = Hex(0x6de1cf), Red = Hex(0xff6058), Blue = Hex(0x71bcff);
+        static readonly Color[] Rarities = {White, Blue, Gold, Ember, Hex(0x65ed91), Hex(0xff466b)};
+        const TextAnchor Center = TextAnchor.MiddleCenter, Left = TextAnchor.MiddleLeft, Right = TextAnchor.MiddleRight;
+        string message;
+        float messageUntil;
+
+        public PanelId Panel { get; private set; }
+        public bool OverlayMap { get; set; }
+        public bool BlocksGameplay => Panel != PanelId.None || d == null ||
+            d.State is not (GameState.Sanctuary or GameState.Dungeon or GameState.Rift);
+
+        public void Bind(UiData data, UiActions handlers, IGameEventBus events = null)
+        {
+            Disconnect();
+            d = data;
+            actions = handlers;
+            bus = events;
+            bus?.Subscribe<DamageNumberEvent>(Damage);
+            bus?.Subscribe<ThreatIndicatorEvent>(Threat);
+            bus?.Subscribe<MonsterKilledEvent>(Kill);
+            bus?.Subscribe<SkillCastEvent>(Cast);
+            bus?.Subscribe<HitEvent>(Hit);
+            Show(PanelId.None);
+            OverlayMap = false;
+            message = null;
+        }
+
+        void Disconnect()
+        {
+            bus?.Unsubscribe<DamageNumberEvent>(Damage);
+            bus?.Unsubscribe<ThreatIndicatorEvent>(Threat);
+            bus?.Unsubscribe<MonsterKilledEvent>(Kill);
+            bus?.Unsubscribe<SkillCastEvent>(Cast);
+            bus?.Unsubscribe<HitEvent>(Hit);
+            bus = null;
+            numbers.Clear();
+            threats.Clear();
+            streak = hitUntil = castUntil = 0;
+            kills = 0;
+        }
+
+        void OnDestroy()
+        {
+            Disconnect();
+            art?.Dispose();
+            if (floorPlan) Destroy(floorPlan);
+        }
+
+        public void Show(PanelId panel)
+        {
+            Panel = panel;
+            confirm = null;
+            if (panel != PanelId.None) OverlayMap = false;
+            if (panel == PanelId.Passives) ResetView();
+            if (panel == PanelId.Gems) skillIndex = 0;
+            bagIndex = 0;
+            pinned = false;
+            equipped = -1;
+            otherIndex = -1;
+            page = 0;
+        }
+
+        public void Notify(string text)
+        {
+            message = text;
+            messageUntil = Time.unscaledTime + 3;
+        }
+
+        void Request(PanelId panel)
+        {
+            if (actions.PanelRequested == null) Show(panel);
+            else actions.PanelRequested(panel);
+        }
+
+        void OnGUI()
+        {
+            if (d == null || Event.current.type == EventType.Layout) return;
+            art ??= new UiArt();
+            type ??= new GUIStyle {
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                clipping = TextClipping.Clip, richText = false };
+            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+            if (scale <= 0) return;
+            var previous = GUI.matrix;
+            var color = GUI.color;
+            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - scale * 1280) / 2,
+                (Screen.height - scale * 720) / 2), Quaternion.identity, Vector3.one * scale);
+            try
+            {
+                if (Panel != PanelId.None)
+                {
+                    Fill(-Screen.width, -Screen.height, 1280 + Screen.width*2, 720 + Screen.height*2, A(Ink,.68f));
+                    switch (Panel)
+                    {
+                        case PanelId.Inventory: Inventory(); break;
+                        case PanelId.Gems: Gems(); break;
+                        case PanelId.Passives: Passives(); break;
+                        case PanelId.Waypoint:
+                        case PanelId.Quests: Journal(); break;
+                        case PanelId.Crafting:
+                        case PanelId.Stash:
+                        case PanelId.Vendor:
+                        case PanelId.Gambling: Trade(); break;
+                        case PanelId.MapDevice: MapDevice(); break;
+                        default: Menu(); break;
+                    }
+                }
+                else if (d.State == GameState.Title) Title();
+                else if (d.State == GameState.Loading) Label(0,315,1280,70,"ENTERING   ASHENFALL",28,Gold);
+                else if (d.State is GameState.Dead or GameState.Victory or GameState.Paused) Menu();
+                else if (d.Hero != null && Painting) Hud();
+                if (!string.IsNullOrEmpty(message) && Time.unscaledTime < messageUntil)
+                {
+                    Frame(330, 79, 620, 39, Ink, Gold);
+                    Label(341, 80, 598, 37, message, 16, White);
+                }
+            }
+            finally { GUI.matrix = previous; GUI.color = color; }
+        }
+
+        static Color Hex(int c) => new Color32((byte)(c >> 16),(byte)(c >> 8),(byte)c,255);
+        static Color A(Color c, float alpha) { c.a = alpha; return c; }
+        static Color Tint(Color c, float f = .22f) => Color.Lerp(Ink,c,f);
+        static string Words(object value)
+        {
+            string s = value?.ToString() ?? "";
+            if (!names.TryGetValue(s, out string result))
+                names[s] = result = Regex.Replace(s,"([a-z])([A-Z])","$1 $2").Replace(" Percent"," %");
+            return result;
+        }
+
+        static bool Painting => Event.current.type == EventType.Repaint;
+        static bool Over(float x,float y,float w,float h) => new Rect(x,y,w,h).Contains(Event.current.mousePosition);
+        static bool Click(float x,float y,float w,float h)
+        {
+            if (Event.current.type != EventType.MouseDown || Event.current.button != 0 || !Over(x,y,w,h)) return false;
+            Event.current.Use();
+            GUI.FocusControl(null);
+            return true;
+        }
+
+        static void Image(Texture2D t,float x,float y,float w,float h,Color c)
+        {
+            if (!Painting || w <= 0 || h <= 0) return;
+            GUI.color = c;
+            GUI.DrawTexture(new Rect(x,y,w,h),t);
+            GUI.color = Color.white;
+        }
+
+        static void Fill(float x,float y,float w,float h,Color color) =>
+            Image(Texture2D.whiteTexture,x,y,w,h,color);
+        void Icon(string path,float x,float y,float size,Color c)
+        {
+            if (Painting) Image(art.Icon(path),x,y,size,size,c);
+        }
+        void Dot(float x,float y,float size,Color c) => Image(art.Disc,x-size/2,y-size/2,size,size,c);
+
+        static void Line(float x,float y,float u,float v,Color c,float weight=1)
+        {
+            if (!Painting) return;
+            var previous = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(v-y,u-x)*Mathf.Rad2Deg,new Vector2(x,y));
+            Fill(x,y-weight/2,new Vector2(u-x,v-y).magnitude,weight,c);
+            GUI.matrix = previous;
+        }
+
+        void Diamond(float x,float y,float radius,Color c) =>
+            Image(art.Jewel,x-radius,y-radius,radius*2,radius*2,c);
+
+        void Frame(float x,float y,float w,float h,Color bg,Color edge)
+        {
+            Fill(x,y,w,h,edge);
+            Image(art.Slate,x+1,y+1,w-2,h-2,bg);
+        }
+
+        void Card(float x,float y,float w,float h)
+        {
+            Fill(x+3,y+6,w,h,A(Color.black,.45f));
+            Frame(x,y,w,h,PanelColor,Border);
+            foreach (float px in new[] {x,x+w})
+            foreach (float py in new[] {y,y+h})
+            {
+                Diamond(px,py,4,Gold);
+                Fill(px==x?px:px-24,py,24,1,Gold);
+                Fill(px,py==y?py:py-14,1,14,Gold);
+            }
+        }
+
+        void Label(float x,float y,float w,float h,string text,int size,Color c,
+            TextAnchor alignment=Center,bool bold=false,bool wrap=false)
+        {
+            if (!Painting || string.IsNullOrEmpty(text)) return;
+            type.alignment = alignment;
+            type.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            type.wordWrap = wrap;
+            type.fontSize = size;
+            var content = new GUIContent(text);
+            if (!wrap)
+            {
+                float width = type.CalcSize(content).x;
+                if (width > w) type.fontSize = Mathf.Max(11,Mathf.FloorToInt(size*w/width));
+            }
+            var rect = new Rect(x+1,y+1,w,h);
+            type.normal.textColor = A(Color.black,c.a*.85f);
+            GUI.Label(rect,content,type);
+            rect.x--; rect.y--;
+            type.normal.textColor = c;
+            GUI.Label(rect,content,type);
+        }
+
+        bool Button(float x,float y,float w,float h,string text,bool selected=false,bool enabled=true)
+        {
+            bool hover = enabled && Over(x,y,w,h);
+            Color accent = selected ? Gold : Teal;
+            Frame(x,y,w,h,hover ? Tint(accent,.38f) : selected ? Tint(Gold,.24f) : Ink,
+                hover || selected ? accent : enabled ? Border : Tint(Grey));
+            if (selected) Fill(x,y,3,h,Gold);
+            Label(x+6,y,w-12,h,text,16,!enabled ? Grey : selected ? Gold : White, Center, selected);
+            return enabled && Click(x,y,w,h);
+        }
+
+        void Section(float x,float y,float width,string caption)
+        {
+            Diamond(x+5,y+13,4,Gold);
+            Label(x+17,y,width-17,26,caption,14,Gold,Left,true);
+            Fill(x,y+29,width,1,Border);
+        }
+
+        void Header(string title)
+        {
+            Card(34,28,1212,664);
+            Icon(UiArt.Star,52,41,38,Gold);
+            Label(105,37,380,44,title,26,White,Left,true);
+            PanelId[] ids = { PanelId.Inventory, PanelId.Gems, PanelId.Passives, PanelId.Quests };
+            string[] tabs = { "I   Gear", "K   Gems", "P   Passives", "J   Journal" };
+            for (int i=0;i<4;i++)
+                if (Button(590+i*130,43,122,34,tabs[i],Panel==ids[i])) Request(ids[i]);
+            if (Button(1110,43,114,34,"Esc   Close")) Request(PanelId.None);
+            Fill(54,90,1170,1,Border);
+        }
+    }
+}

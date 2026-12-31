@@ -1,0 +1,269 @@
+using System;
+using System.Collections.Generic;
+using Ashenfall.Core;
+using UnityEngine;
+
+namespace Ashenfall.UI
+{
+    public sealed partial class AshenfallUI
+    {
+        bool pinned;
+        int bagIndex, equipped=-1, otherIndex=-1, page, tab;
+        Slot gamble;
+        EssenceType essence;
+        static readonly StatId[] Stats=(StatId[])Enum.GetValues(typeof(StatId));
+        static readonly Vector2[] Slots={
+            new(14,93),new(255,93),new(134,0),new(134,70),new(14,0),new(255,0),
+            new(134,140),new(134,210),new(14,186),new(255,186)
+        };
+
+        public void SelectItem(int index)
+        {
+            bagIndex=index;
+            pinned=true;
+            equipped=otherIndex=-1;
+            confirm=null;
+        }
+
+        static ItemData Item(IReadOnlyList<ItemData> list,int index) =>
+            list!=null && index>=0 && index<list.Count ? list[index] : null;
+
+        void Inventory()
+        {
+            Header("Inventory");
+            var h=d.Hero;
+            Section(59,102,339,$"{h.Name}    /    {h.Class}    /    Lv {h.Level}");
+            Image(art.Ring,101,162,252,252,Tint(Gold));
+            Image(art.Ring,119,180,216,216,Tint(Gold));
+            for (int i=0;i<10;i++)
+            {
+                var slot=(Slot)i;
+                float x=59+Slots[i].x,y=145+Slots[i].y;
+                var item=h.Equipment[i];
+                bool empty=ItemData.IsEmpty(item);
+                Color c=empty?Grey:Rarities[(int)item.Rarity];
+                bool hover=Over(x,y,70,64);
+                Frame(x,y,70,64,empty?Ink:Tint(c),hover||equipped==i?Teal:empty?Border:c);
+                Icon(UiArt.Gear(slot,empty?WeaponType.None:item.Weapon),x+16,y+4,38,empty?Tint(Grey,.55f):c);
+                Label(x+3,y+42,64,20,Words(slot),14,empty?Grey:White);
+                if (!empty && Click(x,y,70,64))
+                    { equipped=i; pinned=true; }
+            }
+            Bag(421,102);
+            ItemData selected=equipped>=0?h.Equipment[equipped]:Item(h.Inventory,bagIndex);
+            Details(59,437,375,selected,equipped>=0?"EQUIPPED":"IN BAG");
+            ItemData comparison=!ItemData.IsEmpty(selected) && equipped<0?h.Equipment[(int)selected.Slot]:null;
+            Details(445,437,400,comparison,"EQUIPPED");
+            Section(871,102,349,"CHARACTER STATS");
+            int start=page*17;
+            for(int i=start;i<Math.Min(start+17,Stats.Length);i++)
+            {
+                int y=144+(i-start)*26;
+                if ((i-start)%2==0) Fill(871,y,349,26,A(Ink,.48f));
+                Label(884,y,222,26,Words(Stats[i]),15,Grey,Left);
+                Label(1098,y,109,26,StatValue(d.Stats,Stats[i]),16,White,Right,true);
+            }
+            for (int i=0;i<2;i++)
+                if (Button(871+i*179,598,170,31,i==0?"Core & defenses":"Offense & utility",page==i)) page=i;
+            if (Button(871,639,349,36,equipped>=0?"Unequip item":"Equip selected item",true,!ItemData.IsEmpty(selected)))
+            {
+                if (equipped>=0) actions.Unequip?.Invoke((Slot)equipped);
+                else actions.Equip?.Invoke(bagIndex);
+                SelectItem(0);
+            }
+        }
+
+        void Bag(int x,int y)
+        {
+            var h=d.Hero;
+            Section(x,y,424,$"INVENTORY     {h.Inventory.Count} / 60                    {h.Gold:N0} GOLD");
+            Grid(x,y+43,h.Inventory,0,false);
+            Label(x,y+298,424,29,$"Scrap  {h.Scrap}      •      Dust  {h.ArcaneDust}      •      Crystals  {h.VeiledCrystals}",16,Gold);
+        }
+
+        void Grid(int x,int y,List<ItemData> items,int start,bool other)
+        {
+            for(int i=0;i<60;i++)
+            {
+                int j=start+i;
+                float u=x+i%10*42.5f,v=y+i/10*42;
+                var item=Item(items,j);
+                if (ItemData.IsEmpty(item)) { Frame(u,v,39,39,Ink,Tint(Grey)); continue; }
+                bool hover=Over(u,v,39,39);
+                bool selected=other?otherIndex==j:equipped<0 && bagIndex==j;
+                Color c=Rarities[(int)item.Rarity];
+                Frame(u,v,39,39,Tint(c,hover?.4f:.16f),selected?Teal:c);
+                Icon(UiArt.Gear(item.Slot,item.Weapon),u+4,v+4,31,c);
+                if (selected) { Fill(u,v+36,39,3,Teal); Diamond(u+20,v,4,Teal); }
+                // Hover to preview in inventory. Trades require an explicit selection.
+                if (Click(u,v,39,39) || (Panel==PanelId.Inventory && hover && Event.current.type==EventType.Repaint))
+                {
+                    if (other) otherIndex=j;
+                    else if (Panel!=PanelId.Inventory || Event.current.type==EventType.Used) SelectItem(j);
+                    else if (!pinned) { bagIndex=j; equipped=-1; }
+                }
+            }
+        }
+
+        void Details(int x,int y,int width,ItemData item,string source)
+        {
+            if (ItemData.IsEmpty(item))
+            {
+                Frame(x,y,width,237,Ink,Border);
+                Label(x,y,width,237,source=="EQUIPPED"?"No comparison":"Select an item",16,Grey);
+                return;
+            }
+            Color c=Rarities[(int)item.Rarity];
+            Frame(x,y,width,237,Ink,c);
+            Fill(x+1,y+1,width-2,55,Tint(c,.13f));
+            Icon(UiArt.Gear(item.Slot,item.Weapon),x+9,y+9,38,c);
+            Label(x+54,y+3,width-65,27,item.Name,18,c,Left,true);
+            Label(x+54,y+29,width-65,24,$"{source}   /   {item.Rarity}   •   {Words(item.Slot)}   •   Lv {item.Level}   •   {item.Sockets} sockets",14,Grey,Left);
+            string basics="";
+            foreach(var id in Stats)
+                if (Read(item.BaseStats,id)!=0)
+                    basics+=(basics==""?"":"     ")+Words(id)+"  "+StatValue(item.BaseStats,id);
+            Label(x+13,y+58,width-26,23,basics,15,White,Left,true);
+            int rows=(item.Affixes.Count+1)/2;
+            for (int i=0;i<item.Affixes.Count;i++)
+            {
+                var a=item.Affixes[i];
+                float w=(width-24)*.5f;
+                Label(x+12+(i%2)*w,y+83+i/2*21,w-5,21,$"{a.Value:+0.##;-0.##;0}  {Words(a.Stat)}",14,Teal,Left);
+            }
+            int top=y+84+rows*21;
+            foreach(var power in item.Powers)
+            {
+                Label(x+13,top,width-26,24,d.PowerDescription?.Invoke(power)??Words(power),15,c,Left,true);
+                top+=24;
+            }
+            string lore=string.IsNullOrEmpty(item.SetId)?item.Lore:item.SetId+"   "+item.Lore;
+            Label(x+13,top,width-26,y+231-top,lore,13,Grey,TextAnchor.MiddleLeft,false,true);
+        }
+
+        void Trade()
+        {
+            bool stash=Panel==PanelId.Stash, vendor=Panel==PanelId.Vendor, crafting=Panel==PanelId.Crafting;
+            Header(stash?"Shared stash":vendor?"Quartermaster":crafting?"Forge-Master Brom":"Vesper   /   Gamble");
+            var h=d.Hero;
+            Bag(59,102);
+            var item=Item(h.Inventory,bagIndex);
+            bool valid=!ItemData.IsEmpty(item);
+            Details(59,437,424,item,"IN BAG");
+            if (stash || vendor)
+            {
+                var items=stash?d.Stash.Tabs[tab].Items:d.Stock;
+                if(stash)
+                {
+                    for(int i=0;i<3;i++)
+                        if(Button(515+i*143,102,136,32,"Tab "+(i+1),tab==i))
+                        { tab=i; page=0; otherIndex=-1; return; }
+                }
+                else Section(515,102,424,"SUPPLIES");
+                page=Mathf.Clamp(page,0,Mathf.Max(0,(items.Count-1)/60));
+                Grid(515,145,items,page*60,true);
+                if (Button(515,401,110,29,"Previous",false,page>0)) { page--; otherIndex=-1; }
+                if (Button(829,401,110,29,"Next",false,items.Count>(page+1)*60)) { page++; otherIndex=-1; }
+                Label(625,401,204,29,$"{items.Count} items   /   Page {page+1}",16,Gold);
+                var other=Item(items,otherIndex);
+                Details(515,437,424,other,stash?"STASH":"STOCK");
+                Section(966,102,254,stash?"TRANSFER":"TRADE");
+                if (Button(966,158,254,50,stash?"Deposit from bag":"Sell"+Price(item,d.SellPrice),false,valid))
+                {
+                    if(stash) actions.Deposit?.Invoke(tab,bagIndex);
+                    else actions.Sell?.Invoke(bagIndex);
+                    bagIndex=-1;
+                }
+                if (Button(966,222,254,50,stash?"Withdraw to bag":"Buy"+Price(other,d.BuyPrice),true,!ItemData.IsEmpty(other)))
+                {
+                    if(stash) actions.Withdraw?.Invoke(tab,otherIndex);
+                    else actions.Buy?.Invoke(otherIndex);
+                    otherIndex=-1;
+                }
+                Label(966,281,254,76,"Select an item in either grid to inspect it before trading.",16,Grey,Left,false,true);
+                ItemData preview=ItemData.IsEmpty(other)?item:other;
+                Details(966,437,254,ItemData.IsEmpty(preview)?null:h.Equipment[(int)preview.Slot],"EQUIPPED");
+                return;
+            }
+            Section(522,102,685,crafting?"CURRENCY   /   SELECT AN ORB TO APPLY":"MYSTERY EQUIPMENT");
+            if(crafting)
+            {
+                for(int i=0;i<7;i++)
+                {
+                    int x=522+i%2*350,y=152+i/2*69;
+                    if (Button(x,y,332,54,Words((CurrencyOrbId)i)+"    × "+h.Currency[i],false,valid && h.Currency[i]>0))
+                    { confirm=null; actions.Craft?.Invoke(bagIndex,(CurrencyOrbId)i,essence); }
+                }
+                for(int i=0;i<3;i++)
+                    if (Button(872+i*112,359,108,54,((EssenceType)i).ToString(),(int)essence==i)) essence=(EssenceType)i;
+                Section(522,448,685,"SALVAGE");
+                Label(522,497,685,44,"Destroy the selected item to recover crafting materials.",18,Grey,Left);
+                if(Button(522,562,685,61,confirm==item?.Id && valid?"Confirm destruction of "+item.Name:"Salvage selected item",false,valid))
+                {
+                    if(confirm==item.Id) { actions.Salvage?.Invoke(bagIndex); SelectItem(-1); }
+                    else confirm=item.Id;
+                }
+                return;
+            }
+            for(int i=0;i<10;i++)
+            {
+                int x=522+i%5*139,y=151+i/5*150;
+                if(Button(x,y,129,135,"",(int)gamble==i)) gamble=(Slot)i;
+                Icon(UiArt.Gear((Slot)i),x+32,y+13,66,Gold);
+                Label(x,y+86,129,32,Words((Slot)i),16,White);
+            }
+            Label(522,465,685,48,"Choose a slot and receive a random item.",18,Grey);
+            if(Button(522,550,685,56,"Gamble   /   "+Words(gamble)+(d.GamblePrice==null?"":$"    •    {d.GamblePrice(gamble)} gold"),true))
+                actions.Gamble?.Invoke(gamble);
+        }
+
+        static string Price(ItemData item,Func<ItemData,int> price) =>
+            ItemData.IsEmpty(item)||price==null?"":$"   /   {price(item)} gold";
+
+        static string StatValue(StatBlock block,StatId id)
+        {
+            string suffix=id==StatId.CritMultiplier?"x":
+                id.ToString().EndsWith("Percent") || id is StatId.CritChance or StatId.BlockChance or StatId.LifeLeech ||
+                (id>=StatId.FireResistance && id<=StatId.ResistanceCap)?"%":"";
+            return Read(block,id).ToString("0.##")+suffix;
+        }
+
+        static float Read(StatBlock s,StatId id) => id switch
+        {
+            StatId.Strength => s.Strength,
+            StatId.Dexterity => s.Dexterity,
+            StatId.Intelligence => s.Intelligence,
+            StatId.MaxLife => s.MaxLife,
+            StatId.MaxMana => s.MaxMana,
+            StatId.MaxWard => s.MaxWard,
+            StatId.Armor => s.Armor,
+            StatId.Evasion => s.Evasion,
+            StatId.BlockChance => s.BlockChance,
+            StatId.FireResistance => s.FireResistance,
+            StatId.ColdResistance => s.ColdResistance,
+            StatId.LightningResistance => s.LightningResistance,
+            StatId.ChaosResistance => s.ChaosResistance,
+            StatId.ResistanceCap => s.ResistanceCap,
+            StatId.Damage => s.Damage,
+            StatId.MeleePhysicalPercent => s.MeleePhysicalPercent,
+            StatId.SpellDamagePercent => s.SpellDamagePercent,
+            StatId.DamagePercent => s.DamagePercent,
+            StatId.AttackSpeedPercent => s.AttackSpeedPercent,
+            StatId.CastSpeedPercent => s.CastSpeedPercent,
+            StatId.MoveSpeedPercent => s.MoveSpeedPercent,
+            StatId.CritChance => s.CritChance,
+            StatId.CritMultiplier => s.CritMultiplier,
+            StatId.LifeLeech => s.LifeLeech,
+            StatId.LifeRegen => s.LifeRegen,
+            StatId.ManaRegen => s.ManaRegen,
+            StatId.FireDamage => s.FireDamage,
+            StatId.ColdDamage => s.ColdDamage,
+            StatId.LightningDamage => s.LightningDamage,
+            StatId.ChaosDamage => s.ChaosDamage,
+            StatId.AreaPercent => s.AreaPercent,
+            StatId.CooldownRecoveryPercent => s.CooldownRecoveryPercent,
+            StatId.ItemRarityPercent => s.ItemRarityPercent,
+            _ => 0
+        };
+    }
+}
