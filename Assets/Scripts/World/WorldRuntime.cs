@@ -125,12 +125,15 @@ namespace Ashenfall.World
             foreach (var obj in objects)
             {
                 if (!obj || !obj.Available) continue;
-                var delta = obj.transform.position + up * Mathf.Min(obj.LabelHeight * .65f, 1.55f) - eye.position;
+                var aim = obj.Kind == WorldObjectKind.Loot ? obj.LabelPosition :
+                    obj.transform.position + up * Mathf.Min(obj.LabelHeight * .65f, 1.55f);
+                var delta = aim - eye.position;
                 float range = delta.magnitude;
                 if (range > distance) continue;
                 float dot = Dot(eye.forward, delta.normalized);
                 if (dot < (range < 2 ? .05f : .66f)) continue;
-                float weight = dot - range * .08f;
+                // For clustered boss drops, precise aim wins over proximity.
+                float weight = dot >= .995f ? dot : dot - range * .08f;
                 if (weight <= score) continue;
                 if (Physics.Raycast(eye.position, delta, out var hit, range, ~0, QueryTriggerInteraction.Ignore)
                     && hit.transform != obj.transform && hit.transform != hooks.Player) continue;

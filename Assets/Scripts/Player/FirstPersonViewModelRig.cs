@@ -89,6 +89,9 @@ namespace Ashenfall.Player
             bool bow = MainHand == WeaponType.Bow;
             main = Armory.Joint(bow ? left : right, MainHand.ToString());
             off = Armory.Joint(bow ? right : left, OffHand.ToString());
+            // Keep the striking edge clear of the crosshair and the NPC labels at rest.
+            if (!bow) main.localScale = Vector3.one * .87f;
+            off.localScale = Vector3.one * .84f;
             forge.Weapon(main, MainHand);
             forge.Weapon(off, OffHand);
             cord.enabled = bow;
@@ -126,11 +129,11 @@ namespace Ashenfall.Player
             bool bow = MainHand == WeaponType.Bow;
             float breathe = .008f * Mathf.Sin(Time.time * 2);
             var sway = new Vector3(.024f * bob * Mathf.Cos(stride), breathe + .017f * bob * Mathf.Sin(2*stride),0);
-            right.localPosition = sway + new Vector3(.369f - .41f * sweep - .11f * guard,
-                -.259f + .13f * pulse + .066f * recoil, .625f + .22f * thrust - .1f * recoil);
-            right.localRotation = Quaternion.Euler(32 + pulse * 47 - recoil * 21, -12, 9 + 65 * sweep + guard * 48);
-            left.localPosition = sway + new Vector3(-.453f + .29f * guard + .08f * spell,
-                -.276f + guard * .133f + .076f * spell, .715f - .074f * flash + .14f * spell);
+            right.localPosition = sway + new Vector3(.515f - .39f * sweep - .11f * guard,
+                -.303f + .13f * pulse + .066f * recoil, .69f + .22f * thrust - .1f * recoil);
+            right.localRotation = Quaternion.Euler(32 + pulse * 47 - recoil * 21, -8, 1 + 65 * sweep + guard * 48);
+            left.localPosition = sway + new Vector3(-.566f + .37f * guard + .08f * spell,
+                -.33f + guard * .133f + .076f * spell, .715f - .074f * flash + .14f * spell);
             left.localRotation = Quaternion.Euler(-7 + flash * 12, 10 - guard * 8, -11 + guard * 15);
             if (bow)
             {

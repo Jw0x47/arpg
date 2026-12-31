@@ -118,7 +118,8 @@ namespace Ashenfall.UI
             Fill(x+1,y+1,width-2,55,Tint(c,.13f));
             Icon(UiArt.Gear(item.Slot,item.Weapon),x+9,y+9,38,c);
             Label(x+54,y+3,width-65,27,item.Name,18,c,Left,true);
-            Label(x+54,y+29,width-65,24,$"{source}   /   {item.Rarity}   •   {Words(item.Slot)}   •   Lv {item.Level}   •   {item.Sockets} sockets",14,Grey,Left);
+            Label(x+54,y+29,width-65,24,$"{source} / {item.Rarity} • {Words(item.Slot)} • Lv {item.Level}" +
+                (item.Sockets == 0 ? "" : $" • {item.Sockets} sockets"),14,Grey,Left);
             string basics="";
             foreach(var id in Stats)
                 if (Read(item.BaseStats,id)!=0)

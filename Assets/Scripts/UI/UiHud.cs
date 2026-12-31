@@ -133,6 +133,8 @@ namespace Ashenfall.UI
             Fill(426,682,428*Mathf.Clamp01(d.ExperienceFraction),6,Gold);
             Label(425,690,430,26,$"Lv {h.Level}    •    {d.ExperienceFraction:P0} XP"+
                 (h.ParagonLevel>0?$"    •    Paragon {h.ParagonLevel}":""),14,White);
+            Fill(12,650,255,58,A(Ink,.76f));
+            Fill(1013,650,255,58,A(Ink,.76f));
             Label(22,653,236,25,"Z    Loot    /    "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);
             Label(22,679,239,25,"I    Gear       K    Gems",15,White,Left);
             Label(1021,653,236,25,"P    Passives       J    Journal",15,White,Right);
