@@ -82,7 +82,7 @@ namespace Ashenfall.Player
 
         void OnHit(HitEvent e)
         {
-            if (e.Target == Combat && !e.Result.Evaded)
+            if (ReferenceEquals(e.Target, Combat) && !e.Result.Evaded)
                 Shake(e.Hit.Direction, e.Result.Blocked ? .22f : Mathf.Clamp(.24f + e.Result.DamageDealt / Combat.MaxLife, 0, .8f));
             if (e.Hit.Source != gameObject || e.Result.DamageDealt <= 0 ||
                 (e.Hit.Flags & (HitFlags.Melee | HitFlags.Critical | HitFlags.LegendaryProc)) !=

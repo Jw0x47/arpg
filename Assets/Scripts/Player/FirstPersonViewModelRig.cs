@@ -112,7 +112,7 @@ namespace Ashenfall.Player
 
         void OnHit(HitEvent e)
         {
-            if (e.Target == engine && e.Result.Blocked) flash = e.Result.Parried ? 1 : .45f;
+            if (ReferenceEquals(e.Target, engine) && e.Result.Blocked) flash = e.Result.Parried ? 1 : .45f;
         }
 
         public void Animate(float dt, float stride, float bob, float draw)
