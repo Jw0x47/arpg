@@ -115,6 +115,18 @@ namespace Ashenfall.Tests.EditMode
         }
 
         [Test]
+        public void BingoAndBountiesNeverRequireKillOrWaveGrinds()
+        {
+            var forbidden = new[] { VaultProgressKind.Kills, VaultProgressKind.Champions,
+                VaultProgressKind.Guardians, VaultProgressKind.SpawnersFizzled };
+            for (int seed = 0; seed < 256; seed++)
+            {
+                Assert.False(VaultChallenges.GenerateBingo(seed).Tiles.Any(t => forbidden.Contains(t.Kind)));
+                CollectionAssert.DoesNotContain(forbidden, VaultChallenges.RollBounty(seed, seed, new()).Kind);
+            }
+        }
+
+        [Test]
         public void IndependentBingoCellsSurviveJsonAndReplay()
         {
             var card = VaultChallenges.GenerateBingo(28);

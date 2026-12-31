@@ -36,14 +36,9 @@ namespace Ashenfall.Game
         DeterministicRng rolls;
         Camera titleCamera;
         VfxPoolDirector effects;
-        bool automated, victory, memorialSaved, optionsChanged;
-        bool Playing => State is GameState.Sanctuary or GameState.Dungeon or GameState.Rift;
-        GameState AreaState => Layout.Act switch
-        {
-            ActId.Sanctuary => GameState.Sanctuary,
-            ActId.AstralRift => GameState.Rift,
-            _ => GameState.Dungeon
-        };
+        bool automated, memorialSaved, optionsChanged;
+        bool Playing => State is GameState.Sanctuary or GameState.Rift;
+        GameState AreaState => Layout.IsVault ? GameState.Rift : GameState.Sanctuary;
 
         internal void Initialize(SaveManager saves, bool demo)
         {
@@ -74,7 +69,6 @@ namespace Ashenfall.Game
             effects.Bind(Events);
             UI.Bind(Data, Actions, Events);
             Events.Subscribe<PanelRequestedEvent>(PanelRequested);
-            Events.Subscribe<TravelRequestedEvent>(ExitUsed);
             Events.Subscribe<MonsterKilledEvent>(Killed);
             Events.Subscribe<EquipmentChangedEvent>(EquipmentChanged);
             Events.Subscribe<HitEvent>(Hit);
@@ -88,7 +82,6 @@ namespace Ashenfall.Game
         {
             if (Events == null) return;
             Events.Unsubscribe<PanelRequestedEvent>(PanelRequested);
-            Events.Unsubscribe<TravelRequestedEvent>(ExitUsed);
             Events.Unsubscribe<MonsterKilledEvent>(Killed);
             Events.Unsubscribe<EquipmentChangedEvent>(EquipmentChanged);
             Events.Unsubscribe<HitEvent>(Hit);
@@ -207,6 +200,7 @@ namespace Ashenfall.Game
             Data.Hero = save.Character;
             Data.Options = save.Options;
             InventoryService.ResolveHands(Hero);
+            MigrateKit();
             EnsureBounties();
             Sound.ApplyOptions(Data.Options);
             Data.Stash = storage.LoadStash();
@@ -220,10 +214,7 @@ namespace Ashenfall.Game
             Data.Camera.gameObject.AddComponent<AudioListener>();
             Data.Camera.clearFlags = CameraClearFlags.SolidColor;
             RefreshStats();
-            // Campaign saves resume at the floor entrance. Consumed rifts are single expeditions.
-            if (!Combat.IsAlive || Hero.Act == ActId.AstralRift || !Hero.Waypoints.Contains(Hero.Act))
-                Enter(ActId.Sanctuary);
-            else Enter(Hero.Act, Mathf.Clamp(Hero.Floor, 1, 2));
+            Enter();
             RestoreSummary();
             if (stashError) UI.Notify("Shared stash could not be read. Transfers unavailable.");
         }
@@ -242,7 +233,6 @@ namespace Ashenfall.Game
             Data.Markers.Clear();
             Data.Stock.Clear();
             Data.RiftProgress = Data.ExperienceFraction = 0;
-            victory = false;
         }
 
         static void BuildNpc(Transform parent, string name) => ArticulatedModelBuilder.Npc(parent, name);
@@ -253,77 +243,48 @@ namespace Ashenfall.Game
             actor.BindAnimation(model.Attack, model.Flinch, model.Die);
         }
 
-        void Enter(ActId act, int floor = 1, WaystoneData stone = null, DungeonLayoutData vault = null)
+        void Enter(DungeonLayoutData vault = null)
         {
             SetState(GameState.Loading);
             ClearArea();
             UI.Bind(Data, Actions, Events);
-            Data.Layout = vault ?? DungeonGenerator3D.Generate(act, floor, Current.Seed, stone);
-            Hero.Act = act;
+            Data.Layout = vault ?? DungeonGenerator3D.Generate(ActId.Sanctuary, 1, Current.Seed);
+            Hero.Act = Layout.Act;
             Hero.Floor = Layout.Floor;
             if (Layout.IsVault) BeginVault();
-            if (act == ActId.Sanctuary)
+            else
             {
                 Combat.RestoreFull();
                 Data.Stock = items.VendorStock(Hero.Level);
             }
-            Combat.RecoveryMultiplier = stone?.Modifiers.Contains(WaystoneModifier.ReducedRecovery) == true ? .5f : 1;
             Rig.Motor.Teleport(Layout.PlayerSpawn);
             Rig.SetLook(0, 0);
             Monsters.Initialize(Layout, Combat, Events, BuildMonster, Layout.IsVault ? Hero.Level : 0);
             World = WorldRuntime.Build(Layout, Events, new WorldHooks
             {
                 Player = Rig.transform, Npc = BuildNpc, Spawn = spawn => Monsters.Spawn(spawn),
-                Pickup = Pickup, Reward = Reward, Notify = UI.Notify,
+                Pickup = Pickup, CanAutoPickup = () => Running && Hero.Inventory.Count < GameLimits.BagSize, Notify = UI.Notify,
                 PatronCompleted = PatronCompleted, BrazierCompleted = BrazierCompleted
             });
             World.SetFilter(Hero.LootFilter);
             Data.Camera.backgroundColor = World.Background;
             Monsters.SpawnLayout();
             Physics.SyncTransforms();
-            Data.AreaName = Layout.IsVault ? $"Vault  /  Level {Monsters.Level}" : act switch
-            {
-                ActId.Sanctuary => "Emberhold Sanctuary",
-                ActId.SunkenCatacombs => "Sunken Catacombs  /  " + floor,
-                ActId.FrostspireBastion => "Frostspire Bastion  /  " + floor,
-                ActId.CinderforgeCaldera => "Cinderforge Caldera  /  " + floor,
-                _ => "Astral Rift  /  Tier " + stone.Tier
-            };
+            Data.AreaName = Layout.IsVault ? $"{ThemeDisplayName(Layout.Theme)}  •  Lv {Monsters.Level}" : "Emberhold Sanctuary";
             Resume();
             RefreshHud();
         }
 
         public bool Travel(ActId act)
         {
-            if ((!Playing && State != GameState.Paused) || !Combat.IsAlive || Layout.IsVault ||
-                UI.Panel == PanelId.VaultSummary ||
-                (uint)act >= (uint)ActId.AstralRift || act != ActId.Sanctuary && !Hero.Waypoints.Contains(act))
-                return false;
-            Enter(act);
+            if (act != ActId.Sanctuary || (!Playing && State != GameState.Paused) ||
+                !Combat.IsAlive || Layout.IsVault || UI.Panel == PanelId.VaultSummary) return false;
+            Enter();
             Save();
             return true;
         }
 
-        public bool OpenRift(int index)
-        {
-            if (!AtDevice() || (uint)index >= Hero.Waystones.Count) return false;
-            var stone = Hero.Waystones[index];
-            Hero.Waystones.RemoveAt(index);
-            Enter(ActId.AstralRift, 1, stone);
-            Save();
-            return true;
-        }
-
-        void ExitUsed(TravelRequestedEvent e)
-        {
-            if (!Playing || !Combat.IsAlive) return;
-            if (e.Act == ActId.Sanctuary && victory) Travel(e.Act);
-            else if (e.Act == Hero.Act && e.Floor == 2 && Hero.Floor == 1 && State == GameState.Dungeon)
-            {
-                Enter(e.Act, 2);
-                Save();
-            }
-        }
+        public bool OpenRift(int index) => false;
 
         void Hit(HitEvent e)
         {
@@ -346,16 +307,8 @@ namespace Ashenfall.Game
         public bool Respawn()
         {
             if (State != GameState.Dead || Hero.Hardcore) return false;
-            Enter(ActId.Sanctuary);
+            Enter();
             Save();
-            return true;
-        }
-
-        public bool ContinueVictory()
-        {
-            if (State != GameState.Victory) return false;
-            Resume();
-            UI.Notify("Collect your spoils, then use the exit to return to Emberhold.");
             return true;
         }
 

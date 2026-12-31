@@ -123,8 +123,8 @@ namespace Ashenfall.Tests.PlayMode
             {
                 case KeystoneId.BloodPact:
                     float life = Hero.Life, mana = Hero.Mana;
-                    Cast(target);
-                    Assert.AreEqual(life - Game.Combat.Preview(SkillSlot.LMB).Cost, Hero.Life);
+                    Cast(target, SkillSlot.Q);
+                    Assert.AreEqual(life - Game.Combat.Preview(SkillSlot.Q).Cost, Hero.Life);
                     Assert.AreEqual(mana, Hero.Mana);
                     break;
                 case KeystoneId.IronBulwark:
@@ -150,7 +150,7 @@ namespace Ashenfall.Tests.PlayMode
                     Game.Events.Subscribe<HitEvent>(e =>
                     {
                         if ((e.Hit.Flags & HitFlags.LegendaryProc) != 0) return;
-                        var slot = e.Hit.Skill == SkillId.Fireball ? SkillSlot.LMB : SkillSlot.RMB;
+                        var slot = e.Hit.Skill == SkillId.Fireball ? SkillSlot.Q : SkillSlot.LMB;
                         ratio = e.Hit.Damage / Game.Combat.Preview(slot).Damage;
                         if ((e.Hit.Flags & HitFlags.Critical) != 0) ratio /= after.CritMultiplier;
                     });
@@ -160,7 +160,8 @@ namespace Ashenfall.Tests.PlayMode
                     Cast(target);
                     Game.Combat.Tick(.6f);
                     Assert.AreEqual(.8f, ratio, .001);
-                    Cast(target, SkillSlot.RMB);
+                    Cast(target, SkillSlot.Q);
+                    Game.Combat.Tick(.6f);
                     Assert.AreEqual(1.4f, ratio, .001);
                     break;
             }

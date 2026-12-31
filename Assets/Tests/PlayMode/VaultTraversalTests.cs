@@ -136,7 +136,7 @@ namespace Ashenfall.Tests.PlayMode
             var start = Feet;
             Game.Rig.SetLook(33, -65);
             var heading = Eye.forward;
-            Assert.True(Game.Combat.TryCast(SkillSlot.Q, Eye.position, heading));
+            Assert.True(Game.Combat.TryCast(SkillSlot.F, Eye.position, heading));
             Assert.True(Game.Combat.Phasing);
             FinishTravel();
             Assert.Greater(Feet.y - start.y, 7);
@@ -152,7 +152,7 @@ namespace Ashenfall.Tests.PlayMode
             var far = Game.World.Targets[1];
             var origin = Game.Layout.PlayerSpawn;
             near.transform.position = origin + Vector3.right * 2;
-            far.transform.position = origin + Vector3.left * 5.7f;
+            far.transform.position = origin + Vector3.left * 7.1f;
             Motor.Teleport(origin + Vector3.up * height);
             Physics.SyncTransforms();
             Assert.True(Game.Combat.TryCast(SkillSlot.Q, Eye.position, Vector3.down));

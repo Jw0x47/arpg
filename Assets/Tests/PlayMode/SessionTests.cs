@@ -20,7 +20,7 @@ namespace Ashenfall.Tests.PlayMode
             var oldWorld = Game.World;
             var oldBus = Game.Events;
             var dummy = Game.World.Targets[1];
-            Cast(dummy.transform.position + Vector3.up);
+            Cast(dummy.transform.position + Vector3.up, SkillSlot.Q);
             Game.ShowPanel(PanelId.Gems);
             Assert.IsTrue(Game.Combat.Paused && Game.World.Paused && Game.Monsters.Paused);
             Assert.IsFalse(Game.Rig.InputEnabled);
@@ -28,10 +28,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.Zero(Time.timeScale);
             Assert.Zero(dummy.Dps);
             Assert.AreEqual(3, Game.Combat.ProjectileCount);
-            Game.Actions.LearnSkill(SkillId.PhantomArrow);
-            Game.Actions.LearnSupport(SupportGemId.Chain);
-            Game.Actions.Socket(SkillSlot.F, SkillId.PhantomArrow);
-            Game.Actions.Link(SkillSlot.F, SupportGemId.Chain);
+            Game.Actions.Vault.EquipAbility(SkillSlot.F, SkillId.ChainLightning, SupportGemId.FasterAttacksCasting);
             Game.ShowPanel(PanelId.None);
             yield return new WaitForSeconds(.5f);
             Assert.Greater(dummy.Dps, 0);
@@ -47,9 +44,9 @@ namespace Ashenfall.Tests.PlayMode
             Assert.AreEqual(103, Eye.GetComponent<Camera>().fieldOfView, .1);
             Assert.IsTrue(Game.Data.Options.InvertY);
             Assert.AreEqual(LootFilterLevel.MagicPlus, Game.World.Filter);
-            Assert.AreEqual(SkillId.PhantomArrow, Hero.SkillBar[5].Skill);
-            Assert.AreEqual(SupportGemId.Chain, Hero.SkillBar[5].Supports.Single());
-            Assert.AreEqual(60, Hero.Gold);
+            Assert.AreEqual(SkillId.ChainLightning, Hero.SkillBar[5].Skill);
+            Assert.AreEqual(SupportGemId.FasterAttacksCasting, Hero.SkillBar[5].Supports.Single());
+            Assert.AreEqual(100, Hero.Gold);
             Assert.Zero(Game.Combat.ProjectileCount);
             Assert.AreEqual(1, Object.FindObjectsByType<WorldRuntime>(FindObjectsSortMode.None).Length);
             Assert.AreEqual(1, Object.FindObjectsByType<FirstPersonCameraRig>(FindObjectsSortMode.None).Length);
@@ -60,7 +57,6 @@ namespace Ashenfall.Tests.PlayMode
         public void HardcoreMemorialSurvivesReloadAndRequiresDeletion()
         {
             StartHero(Class.Shadowblade, true, 2);
-            Assert.IsTrue(Game.Travel(ActId.SunkenCatacombs));
             Assert.IsTrue(Damage(10000).Killed);
             Assert.AreEqual(GameState.Dead, Game.State);
             Assert.IsFalse(Game.Respawn());
@@ -78,8 +74,8 @@ namespace Ashenfall.Tests.PlayMode
         public void NormalDeathRestoresAtHub(bool resumeFromTitle)
         {
             StartHero(Class.Vanguard);
-            Assert.IsTrue(Game.Travel(ActId.SunkenCatacombs));
-            Game.Combat.UseFlask(FlaskId.Granite);
+            Damage(40);
+            Assert.True(Game.Combat.UseFlask(FlaskId.Crimson));
             Assert.IsTrue(Damage(10000).Killed);
             Assert.AreEqual(GameState.Dead, Game.State);
             Assert.IsFalse(Game.Travel(ActId.Sanctuary));
@@ -93,7 +89,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.IsTrue(Game.Combat.IsAlive);
             Assert.AreEqual(Game.Combat.MaxLife, Hero.Life);
             Assert.IsTrue(Hero.FlaskCharges.All(c => c == 3));
-            Assert.Zero(Game.Combat.FlaskTime(FlaskId.Granite));
+            Assert.Zero(Game.Combat.FlaskTime(FlaskId.Crimson));
         }
 
         [Test]
@@ -133,9 +129,10 @@ namespace Ashenfall.Tests.PlayMode
         public IEnumerator ChestDropLandsCanBeFilteredAndCollectedOnlyOnce()
         {
             StartHero(Class.Vanguard);
-            Assert.IsTrue(Game.Travel(ActId.SunkenCatacombs));
+            Assert.True(Game.OpenVault(0));
             Game.Monsters.AutoTick = false;
-            Use(WorldObjectKind.Chest);
+            Use(Game.World.Objects.First(o => o.VaultKind == VaultInteractionKind.Chest && o.Available));
+            Game.Rig.Motor.Teleport(Game.Layout.PlayerSpawn);
             var loot = Game.World.Loot.Single();
             Assert.IsFalse(loot.Landed);
             yield return new WaitForSeconds(.8f);

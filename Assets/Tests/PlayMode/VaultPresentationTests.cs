@@ -141,8 +141,8 @@ namespace Ashenfall.Tests.PlayMode
             Assert.Greater(view.OffHandLocalPos.y, rest.y + .2f);
             Game.Combat.SetBlocking(false);
             view.Animate(.12f, 0, 0, 0);
-            Hero.SkillBar[0].Skill = SkillId.Fireball;
-            Cast(Eye.position + Eye.forward * 8);
+            VaultAbilityCatalog.TryEquip(Hero, SkillSlot.Q, SkillId.Fireball, SupportGemId.GreaterArea);
+            Cast(Eye.position + Eye.forward * 8, SkillSlot.Q);
             view.Animate(.5f / 3.7f, 0, 0, 0);
             view.Animate(0, 0, 0, 0);
             Assert.True(view.IsOffHandVisible);

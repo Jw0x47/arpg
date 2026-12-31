@@ -34,60 +34,28 @@ namespace Ashenfall.Game
         {
             if (!Playing) return false;
             bool added = InventoryService.TryAdd(Hero, item);
-            UI.Notify(added ? "Collected  •  " + item.Name : "Bag full. Visit the stash or a merchant.");
-            if (added && victory) Save();
+            if (added) Feed(item.Name, 1, item.Rarity >= Rarity.Legendary ? new Color(1,.55f,.2f) : Color.white);
+            else UI.Notify("Bag full. Visit the stash or a merchant.");
             return added;
-        }
-
-        void Reward(Vector3 point, MonsterRank rank)
-        {
-            var stone = Layout.IsVault ? null : Layout.Waystone;
-            bool guardian = (Layout.IsVault || stone != null) && rank == MonsterRank.Boss;
-            int level = stone != null ? GameLimits.MaxLevel + stone.Tier : Monsters.Level;
-            float rarity = Combat.Stats.ItemRarityPercent + (World.FortuneActive ? 100 : 0) + (stone?.ItemRarityPercent ?? 0);
-            int count = rank switch { MonsterRank.Boss => 4, MonsterRank.Rare => 2, _ => 1 };
-            float extra = count * (stone?.ItemQuantityPercent ?? 0) * .01f;
-            count += Mathf.FloorToInt(extra) + (rolls.Chance(extra % 1) ? 1 : 0);
-            for (int i = 0; i < count; i++)
-                World.Drop(items.RollDrop(level, rank, rarity, guardian && i == 0), point);
         }
 
         void Killed(MonsterKilledEvent e)
         {
-            if (!Playing || e.Monster == null || !Combat.IsAlive) return;
-            var rank = e.Monster.Rank;
-            bool treasure = e.Monster.Archetype == MonsterArchetype.TreasureGoblin;
-            int weight = treasure ? 5 : rank switch
+            if (!Running || e.Monster == null) return;
+            run.Kills++;
+            if (e.Monster.Rank is MonsterRank.Champion or MonsterRank.Rare) run.Champions++;
+            if (e.Monster.Archetype == MonsterArchetype.TreasureGoblin)
             {
-                MonsterRank.Boss => 12, MonsterRank.Rare => 5, MonsterRank.Champion => 2, _ => 1
-            };
-            int before = Hero.ParagonLevel;
-            int gold = weight * (rolls.Range(3, 8) + e.Level);
-            int xp = weight * (22 + 5 * e.Level);
-            Hero.Gold += gold;
-            int levels = ProgressionService.GainXP(Hero, xp);
-            if (levels > 0 || before != Hero.ParagonLevel)
-            {
-                RefreshStats();
-                UI.Notify(levels > 0 ? $"Level {Hero.Level}  •  Spend passive points with P" : $"Mastery {Hero.ParagonLevel}");
+                VaultGold(rolls.Range(35, 66) + 2 * Monsters.Level);
+                Hero.VeiledCrystals += 2;
+                Feed("Veiled Crystals", 2, Color.cyan);
             }
-
-            if (treasure) Reward(e.Position, MonsterRank.Rare);
-            if (rank != MonsterRank.Normal || treasure || rolls.Chance(.34f)) Reward(e.Position, rank);
-            if (Layout.IsVault)
+            else if (e.Monster.Rank == MonsterRank.Boss && Layout.Objective == VaultObjectiveKind.GuardianHunt)
             {
-                VaultKill(e, gold, xp);
-                return;
+                World.UnsealGuardianHoard();
+                ProgressObjective(1);
+                UI.Notify("Guardian defeated  •  Three Guardian Hoard chests unsealed");
             }
-            if (rank != MonsterRank.Boss) return;
-
-            victory = true;
-            ProgressionService.DefeatBoss(Hero, e.Monster.Boss);
-            if (e.Monster.Boss == BossId.AstralRiftGuardian)
-                Hero.Waystones.Add(items.Waystone(Layout.Waystone.Tier + 1));
-            RefreshStats();
-            Pause(GameState.Victory);
-            Save();
         }
 
         void LateUpdate()
@@ -102,28 +70,7 @@ namespace Ashenfall.Game
             }
         }
 
-        string Objective()
-        {
-            if (Layout.IsVault) return VaultHint();
-            if (victory) return "Claim your spoils and return through the portal.";
-            if (Hero.Act == ActId.Sanctuary)
-            {
-                if (Hero.Waypoints.Contains(ActId.AstralRift)) return "Use the Astral Map Device to open a Rift.";
-                if (Hero.Waypoints.Contains(ActId.CinderforgeCaldera)) return "Take the waypoint to Cinderforge Caldera.";
-                if (Hero.Waypoints.Contains(ActId.FrostspireBastion)) return "Take the waypoint to Frostspire Bastion.";
-                return "Visit the Bounty Table or take the waypoint to the Catacombs.";
-            }
-            if (Layout.Waystone != null)
-                return World.GateOpen ? "Defeat the Astral Rift Guardian." : "Hunt monsters to awaken the Guardian.";
-            if (Hero.Floor == 1) return "Cross the upper bridge and descend to floor 2.";
-            if (!World.GateOpen) return "Defeat the rare warden to open the gate.";
-            return Hero.Act switch
-            {
-                ActId.SunkenCatacombs => "Slay Malakor, the Bone Sovereign.",
-                ActId.FrostspireBastion => "Defeat Vaelith, Archon of Rime.",
-                _ => "Destroy Ignaroth, the Shattered Titan."
-            };
-        }
+        string Objective() => Layout.IsVault ? VaultHint() : "Use the Vault Portal or choose a crystal at the Vault Altar.";
 
         readonly UiEnemy target = new();
 
@@ -140,7 +87,7 @@ namespace Ashenfall.Game
                 Combat.Blocking ? "Guarding" : World.FortuneActive ? "Fortune" :
                 Hero.PendingItems.Count > 0 ? $"{Hero.PendingItems.Count} reserved • Free bag space" :
                 Hero.PassivePoints > 0 ? "P   •   Passive points available" :
-                Hero.Act == ActId.Sanctuary ? "J   Enter Vault    /    G   Bounty Table" : null;
+                Hero.Act == ActId.Sanctuary ? "J   Vault Altar    /    G   Interact" : null;
             for (int i = 0; i < GameLimits.SkillSlots; i++)
             {
                 var slot = (SkillSlot)i;

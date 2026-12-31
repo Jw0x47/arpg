@@ -119,8 +119,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.False(Run.ObjectiveComplete);
             for (int i = 0; i < Map.ScavengerNeeds[(int)ScavengerItemId.ChampionCrest]; ++i)
             {
-                Use(Prop(PatronAltar));
-                foreach (var enemy in Defenders()) Defeat(enemy);
+                Use(Prop(VaultOre));
             }
             CollectionAssert.AreEqual(Map.ScavengerNeeds, Run.ScavengerCounts);
             Assert.AreEqual(Run.ObjectiveGoal, Run.ObjectiveProgress);
@@ -134,7 +133,10 @@ namespace Ashenfall.Tests.PlayMode
         public void VaultGuardianDoesNotAwardCampaignVictoryOrWaystones()
         {
             Enter(GuardianHunt);
-            var boss = Game.Monsters.Monsters.Single();
+            var boss = Game.Monsters.Monsters.Single(m => m.IsBoss);
+            var hoard = Game.World.Objects.Where(o => o.VaultKind == Chest && Map.Chests[o.VaultIndex].GuardianLocked).ToArray();
+            Assert.AreEqual(3, hoard.Length);
+            Assert.True(hoard.All(o => !o.Available));
             Assert.AreEqual(BossId.AstralRiftGuardian, boss.Data.Boss);
             Assert.AreEqual(Map.BossSpawn, boss.transform.position);
             Assert.GreaterOrEqual(Map.Updrafts.Count(p => Map.Rooms[p.RoomIndex].Tier == VaultRoomTier.Boss), 2);
@@ -145,15 +147,18 @@ namespace Ashenfall.Tests.PlayMode
             Assert.IsEmpty(Hero.DefeatedBosses);
             Assert.IsEmpty(Hero.Waystones);
             Assert.False(Hero.Waypoints.Contains(ActId.AstralRift));
-            Assert.True(Game.World.Loot.Any(l => l.Star));
+            Assert.IsEmpty(Game.World.Loot);
+            Assert.Zero(Hero.Experience);
+            Assert.True(hoard.All(o => o.Available));
+            foreach (var chest in hoard) Use(chest);
+            Assert.AreEqual(3, Game.World.Loot.Count(l => l.Item.Rarity >= Rarity.Legendary));
             Game.Actions.Vault.CycleHunterFilter();
             Assert.False(Run.Beacons.Any(b => b.Kind == Guardian));
             Extract();
             Assert.True(Game.ClaimCrate());
             Assert.True(Game.ContinueSummary());
-            Assert.True(Game.Travel(ActId.SunkenCatacombs));
+            Assert.False(Game.Travel(ActId.SunkenCatacombs));
             Assert.False(Map.IsVault);
-            Assert.False(Game.OpenVault());
             Assert.IsNull(Run.Summary);
             Assert.False(Game.Rig.HunterEnabled);
         }
@@ -161,17 +166,17 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(0, CompletionCrateTier.Standard, Rarity.Rare)]
         [TestCase(1, CompletionCrateTier.Gilded, Rarity.Legendary)]
         [TestCase(2, CompletionCrateTier.Omega, Rarity.Mythic)]
-        public void SeedZeroBingoLinesAwardExactlyOneCrateWithMatchingQualityAndCurrency(
+        public void SeededBingoLinesAwardExactlyOneCrateWithMatchingQualityAndCurrency(
             int lines, CompletionCrateTier tier, Rarity rarity)
         {
-            Enter();
+            Enter(seed: 5229);
             var changes = new List<int>();
             int completions = 0, cues = 0;
             Game.Events.Subscribe<BingoUpdatedEvent>(e => changes.Add(e.Card.CompletedLines));
             Game.Events.Subscribe<VaultCompletedEvent>(e => { Assert.AreSame(Run.Summary, e.Summary); ++completions; });
             Game.Events.Subscribe<VaultEffectEvent>(e => { if (e.Cue == Cue.Crate) ++cues; });
-            // Seed zero has Ornate, objective, skull gate across the first row
-            // and Ornate, Challenge, Omega along the first diagonal.
+            // Seed 5229 has Ornate, objective, skull gate across the last row
+            // and Ornate, Challenge, Omega along the other diagonal.
             if (lines > 0)
             {
                 Use(Prop(DungeonDoor));

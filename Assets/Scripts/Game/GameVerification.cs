@@ -72,7 +72,8 @@ namespace Ashenfall.Game
         // Use the same line of sight and distance constraints as the G key.
         void Use(WorldObject obj)
         {
-            Aim(obj.transform.position - Vector3.forward * 2.3f, obj.LabelPosition);
+            Aim(obj.transform.position - Vector3.forward * 2.3f, obj.Kind == WorldObjectKind.Loot ?
+                obj.LabelPosition : Vector3.Lerp(obj.transform.position, obj.LabelPosition, .65f));
             Require(World.Focus(Data.Camera.transform) == obj && Interact(), "Interact with " + obj.Prompt);
         }
 
@@ -85,24 +86,20 @@ namespace Ashenfall.Game
             Require(State == GameState.Sanctuary && World.Targets.Count == 3, "sanctuary");
             var dummy = World.Targets[1];
             Aim(Layout.PlayerSpawn, dummy.Transform.position + Vector3.up);
-            Require(CastPrimary() && Combat.ProjectileCount >= 3, "multishot");
+            Require(Combat.TryCast(SkillSlot.Q, Data.Camera.transform.position, Data.Camera.transform.forward) && Combat.ProjectileCount >= 3, "multishot");
             Combat.Tick(.4f);
             Require(dummy.Dps > 0, "training DPS");
             Use(World.Objects.First(obj => obj.name == "Lyra"));
             Require(UI.Panel == PanelId.Gems && Combat.Paused && Monsters.Paused && World.Paused, "gemcutter");
-            Actions.LearnSkill(SkillId.ChainLightning);
-            Actions.LearnSupport(SupportGemId.Chain);
-            Actions.Socket(SkillSlot.E, SkillId.ChainLightning);
-            Actions.Link(SkillSlot.E, SupportGemId.Chain);
-            Require(Hero.SkillBar[3].Supports.Contains(SupportGemId.Chain) && Hero.Gold == 60, "gem purchase");
+            Actions.Vault.EquipAbility(SkillSlot.E, SkillId.ChainLightning, SupportGemId.Chain);
+            Require(Hero.SkillBar[3].Supports.Contains(SupportGemId.Chain) && Hero.Gold == 100, "free augment");
             ShowPanel(PanelId.None);
             Use(World.Objects.First(obj => obj.name == "Quartermaster"));
             Actions.Buy(Data.Stock.FindIndex(item => item.Rarity == Rarity.Magic));
-            Require(Hero.Inventory.Count == 1 && Hero.Gold < 60, "vendor");
+            Require(Hero.Inventory.Count == 1 && Hero.Gold < 100, "vendor");
             Actions.Sell(0);
             Require(Hero.Inventory.Count == 0, "sell");
             ShowPanel(PanelId.None);
-            // Sell the starter coat to fund a roll after the two gem purchases.
             ShowPanel(PanelId.Inventory);
             Actions.Unequip(Slot.Chest);
             Require(Hero.Inventory.Count == 1, "unequip");
@@ -120,53 +117,21 @@ namespace Ashenfall.Game
             Actions.Salvage(0);
             Require(Hero.Inventory.Count == 0 && Hero.Scrap > 0, "salvage");
             ShowPanel(PanelId.None);
-            Use(WorldObjectKind.Waypoint);
-            Actions.Travel(ActId.SunkenCatacombs);
-            Require(Save() && ReturnToTitle() && Continue(0) && Current.Seed == 701 &&
-                Hero.SkillBar[3].Skill == SkillId.ChainLightning, "continue");
-
-            var pack = Monsters.Monsters.First(m => m.Data.Rank == MonsterRank.Champion);
-            Aim(pack.transform.position + Vector3.back * 5, pack.transform.position + Vector3.up * pack.Height * .5f);
-            for (int shot = 0; shot < 15 && pack.IsAlive; shot++)
-            {
-                Require(CastPrimary(), "attack champion");
-                Combat.Tick(.65f);
-            }
-            Require(!pack.IsAlive && Hero.Experience > 0 && World.Loot.Count > 0, "kill with skill");
-            for (int act = 1; act <= 3; act++)
-            {
-                if (act > 1) Require(Travel((ActId)act), "waypoint " + act);
-                Require(Hero.Floor == 1 && Hero.Act == (ActId)act && State == GameState.Dungeon, "entrance");
-                Use(WorldObjectKind.Exit);
-                Require(Hero.Floor == 2 && !World.GateOpen, "sealed floor");
-                yield return null;
-                Defeat(Monsters.Monsters.First(m => m.Data.Rank == MonsterRank.Rare));
-                Require(World.GateOpen, "rare warden");
-                VerifyBoss();
-                Require(Hero.DefeatedBosses.Count == act, "boss progress");
-                yield return null;
-            }
-            for (int tier = 1; tier <= 2; tier++)
-            {
-                Use(WorldObjectKind.MapDevice);
-                if (tier == 1) Actions.RerollWaystone(0);
-                Require(OpenRift(0) && State == GameState.Rift && Layout.Waystone.Tier == tier &&
-                    World.RiftProgress == 0 && !World.GateOpen, "open rift");
-                foreach (var enemy in Monsters.Monsters.ToArray())
-                {
-                    Defeat(enemy);
-                    if (World.GateOpen) break;
-                }
-                Require(World.RiftProgress == 1 && World.GateOpen, "summon guardian");
-                VerifyBoss();
-                Require(Hero.Waystones.Single().Tier == tier + 1 && Hero.DefeatedBosses.Count == 4, "guardian reward");
-                yield return null;
-            }
-            ShowPanel(PanelId.Passives);
-            var life = Combat.MaxLife;
-            Actions.Allocate(1);
-            Require(Combat.MaxLife > life && Data.Nodes[1].Allocated, "passive");
+            Use(WorldObjectKind.MapDevice);
+            Actions.Vault.SelectCrystal((int)VaultTheme.FrostspireCaverns, (int)VaultObjectiveKind.Monoliths);
             ShowPanel(PanelId.None);
+            Require(ReturnToTitle() && Continue(0) && Current.Seed == 701 &&
+                Hero.SkillBar[3].Skill == SkillId.ChainLightning && !Travel(ActId.SunkenCatacombs), "continue");
+            Use(WorldObjectKind.Waypoint);
+            Require(Layout.IsVault && Layout.Theme == VaultTheme.FrostspireCaverns &&
+                Layout.Objective == VaultObjectiveKind.Monoliths, "portal selection");
+            Use(Chest(VaultChestKind.Wooden));
+            var loot = World.Loot.Single();
+            loot.Land();
+            Use(loot.Interaction);
+            Use(VaultProp(VaultInteractionKind.ExtractionPortal));
+            Require(Vault.Summary.Kills == 0 && Vault.Summary.ExtractionBonusXp == 14 &&
+                Hero.Experience == 42 && ContinueSummary(), "zero kill extraction");
             Use(WorldObjectKind.Stash);
             var id = Hero.Inventory[0].Id;
             Actions.Deposit(2, 0);
@@ -183,7 +148,7 @@ namespace Ashenfall.Game
             yield return null;
             Require(FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length == 1 &&
                 FindObjectsByType<WorldRuntime>(FindObjectsSortMode.None).Length == 1, "session teardown");
-            Debug.Log("Six floors, three wardens, three act bosses, two rifts, five boss pickups, stash and memorial verified.");
+            Debug.Log("Crystal selection, direct portal, plunder, haul bonus, stash and memorial verified.");
             foreach (var frame in VerifyVaults()) yield return frame;
         }
 
@@ -202,24 +167,6 @@ namespace Ashenfall.Game
             Require(!actor.IsAlive, "kill " + actor.DisplayName);
         }
 
-        void VerifyBoss()
-        {
-            var boss = Monsters.Monsters.Single(m => m.IsBoss);
-            int previousDrops = World.Loot.Count;
-            Defeat(boss);
-            Require(State == GameState.Victory && ContinueVictory(), "victory");
-            var rewards = World.Loot.Skip(previousDrops).OrderByDescending(l => l.Item.Rarity);
-            if (boss.Data.Boss == BossId.AstralRiftGuardian)
-                Require(rewards.Any(l => l.Item.Rarity is Rarity.Legendary or Rarity.Mythic), "guardian treasure");
-            var drop = rewards.First();
-            foreach (var loot in World.Loot) loot.Land();
-            int count = Hero.Inventory.Count;
-            Use(drop.Interaction);
-            Require(Hero.Inventory.Count == count + 1, "claim treasure");
-            Use(WorldObjectKind.Exit);
-            Require(State == GameState.Sanctuary, "return");
-        }
-
         WorldObject VaultProp(VaultInteractionKind kind) =>
             World.Objects.First(obj => obj.Available && obj.VaultKind == kind);
 
@@ -228,7 +175,7 @@ namespace Ashenfall.Game
 
         void ClearDefenders()
         {
-            foreach (var mob in Monsters.Monsters.Where(m => !m.IsBoss && m.IsAlive).ToArray()) Defeat(mob);
+            foreach (var mob in Monsters.Monsters.Where(m => !m.IsBoss && m.IsAlive && !Layout.Spawns.Contains(m.Data)).ToArray()) Defeat(mob);
         }
 
         IEnumerable VerifyVaults()
@@ -244,7 +191,7 @@ namespace Ashenfall.Game
             foreach (VaultObjectiveKind kind in Enum.GetValues(typeof(VaultObjectiveKind)))
             {
                 int level = Hero.Level;
-                Require(OpenVault(0, kind) && Layout.IsVault && Monsters.Level == level && !Travel(ActId.Sanctuary),
+                Require(OpenVault(5229, kind) && Layout.IsVault && Monsters.Level == level && !Travel(ActId.Sanctuary),
                     "vault entry " + kind);
                 Require(Vault.RemainingSeconds == 900 && Vault.Bingo.Tiles.Length == 9, "vault HUD");
                 ShowPanel(PanelId.Bingo);
@@ -274,7 +221,7 @@ namespace Ashenfall.Game
                         FrameView(World.OmegaShowcase);
                         TickVault(.01f);
                         Use(VaultProp(VaultInteractionKind.PatronAltar));
-                        ClearDefenders();
+                        World.TickVault(8.1f);
                         Require(blessings.DamagePercent > 0, "blessing");
                         Use(Chest(VaultChestKind.Altar));
                         Require(World.Loot.Last().Item.Rarity >= Rarity.Legendary &&
@@ -310,23 +257,26 @@ namespace Ashenfall.Game
                     case VaultObjectiveKind.ScavengerHunt:
                         Use(VaultProp(VaultInteractionKind.ScavengerAltar));
                         Require(!Vault.ObjectiveComplete, "turn-in requires relics");
-                        int skills = Hero.Skills.Count, supports = Hero.Supports.Count;
+                        Hero.FlaskCharges[0] = 1;
                         for (int i = 0; i < 2; ++i)
                         {
                             Use(Chest(VaultChestKind.Ornate));
                             Use(Chest(VaultChestKind.Gilded));
                             Use(Chest(VaultChestKind.Living));
-                            Use(VaultProp(VaultInteractionKind.PatronAltar));
-                            ClearDefenders();
+                            Use(VaultProp(VaultInteractionKind.VaultOre));
                         }
-                        Require(Hero.Skills.Count > skills && Hero.Supports.Count > supports, "Living unlocks");
+                        Require(Hero.FlaskCharges[0] == 3, "Living potion");
                         Use(VaultProp(VaultInteractionKind.ScavengerAltar));
                         break;
                     case VaultObjectiveKind.GuardianHunt:
                         Use(VaultProp(VaultInteractionKind.DungeonDoor));
                         Use(Chest(VaultChestKind.Ornate));
                         Use(Chest(VaultChestKind.Ornate));
+                        int drops = World.Loot.Count;
                         Defeat(Monsters.Monsters.Single(m => m.IsBoss));
+                        Require(World.Loot.Count == drops && World.Objects.Count(o => o.Available &&
+                            o.VaultKind == VaultInteractionKind.Chest && Layout.Chests[o.VaultIndex].GuardianLocked) == 3,
+                            "Guardian hoard");
                         Require(State == GameState.Rift && Hero.DefeatedBosses.Count == 0 &&
                             Hero.Waystones.Count == 0, "independent guardian");
                         break;
@@ -335,6 +285,7 @@ namespace Ashenfall.Game
                 if (kind == VaultObjectiveKind.Monoliths)
                     while (Hero.Inventory.Count < GameLimits.BagSize) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
                 if (kind != VaultObjectiveKind.ElixirRush) Use(VaultProp(VaultInteractionKind.ExtractionPortal));
+                Require(Vault.Summary.ExtractionBonusXp == Vault.Summary.Experience / 2, "haul bonus");
                 ShowPanel(PanelId.None);
                 Require(UI.Panel == PanelId.VaultSummary && !ContinueSummary() && !Travel(ActId.Sanctuary) &&
                     !Rig.HunterEnabled && Vault.Summary.CrateEarned, "summary lock");
@@ -412,78 +363,83 @@ namespace Ashenfall.Game
             Capture(directory, "01-title-class-select");
             Require(NewGame(0, Class.Vanguard, false, 0), "showcase hero");
             Data.Options.FieldOfView = Data.Camera.fieldOfView = 82;
-            Aim(new Vector3(-1.4f, 0, -3.5f), new Vector3(-1.75f, 1.75f, 1));
+            Aim(new Vector3(-1.4f, 0, -6), new Vector3(.3f, 2, 5));
             yield return null;
             yield return end;
-            Capture(directory, "02-emberhold-sanctuary-bounty");
+            Capture(directory, "02-emberhold-vault-hub");
 
-            Require(OpenVault(0, VaultObjectiveKind.GuardianHunt), "showcase vault");
-            // Frame the pad and cage together just before the first wave.
+            Require(OpenVault(0, VaultObjectiveKind.Monoliths, VaultTheme.VerdantOvergrowth), "village vault");
             World.Paused = true;
-            var common = Layout.Rooms[1].Center;
-            Aim(common + new Vector3(0, 0, -13), common + new Vector3(10, 2.15f, -5));
+            Monsters.AutoTick = false;
+            FrameView(World.VaultView(Layout.Rooms.FindIndex(r => r.Template == VaultRoomTemplate.CentralSpire)));
             yield return null;
             yield return end;
-            Capture(directory, "03-vault-common-vertical-poi");
+            Capture(directory, "03-vault-sightlines-village-keep");
+
+            Use(VaultProp(VaultInteractionKind.ExtractionPortal));
+            Require(ContinueSummary() && OpenVault(0, VaultObjectiveKind.GuardianHunt, VaultTheme.CinderforgeFoundry),
+                "second biome");
+            World.Paused = true;
+            Monsters.AutoTick = false;
+            FrameView(World.VaultView(Layout.Rooms.FindIndex(r => r.Template == VaultRoomTemplate.SplitCanyon)));
+            yield return null;
+            yield return end;
+            Capture(directory, "04-vault-distinct-biome-canyon-or-foundry");
 
             World.Paused = false;
-            Aim(common + new Vector3(0, 0, -17), common + Vector3.up * 4);
-            Require(Rig.TryHunterPulse(), "hunter sense");
-            yield return null;
-            yield return end;
-            Require(Vault.Beacons.Count > 0, "beacons");
-            Capture(directory, "04-vault-hunter-sense-beacons");
-            Rig.HunterEnabled = false;
-            Rig.HunterEnabled = true;
-
-            var cage = Layout.Spawners.First(s => s.RoomIndex == 1);
-            Aim(cage.Position + new Vector3(-1, 0, -4.6f), cage.Position + new Vector3(-2.55f, 1.3f, 0));
+            var cluster = Layout.Pois[0].Position;
+            Aim(cluster + Vector3.back * 2.65f, cluster + Vector3.up);
             var view = Rig.View;
             view.SampleSwing(0);
             var rest = view.OffHandLocalPos;
-            // Advance the real trail along the approach to the held half-swing.
-            for (int step = 1; step < 5; step++)
+            Require(CastPrimary() && World.Loot.Count >= 2 && Vault.PlunderFeed.Count >= 2, "cluster cleave");
+            for (int step = 1; step <= 5; step++)
             {
                 view.SampleSwing(step * .1f);
                 yield return null;
             }
-            view.SampleSwing(.5f);
-            UI.Notify("Melee swing   t = 0.50     •     Shield at rest");
-            yield return null;
             yield return end;
             Require(view.IsOffHandVisible && view.CurrentSwingPhase == .5f && view.OffHandLocalPos == rest, "stable offhand");
+            Require(World.GetComponentsInChildren<Transform>().Count(t => t.name == "PlunderToken" &&
+                t.position.y > cluster.y + 1) >= 2, "airborne treasure");
             Debug.Log($"Melee t={view.CurrentSwingPhase:F2} shield rest={rest} sampled={view.OffHandLocalPos}");
-            Capture(directory, "05-vault-mid-swing-viewmodel");
+            Capture(directory, "05-vault-chest-smash-magnet-looting");
             view.ReleaseSwingSample();
-            UI.Bind(Data, Actions, Events);
 
-            FrameView(World.OmegaShowcase);
+            for (int i = 0; i < 24; i++) yield return null;
+            Require(Hero.Inventory.Count >= 2, "magnet");
+            var feet = Layout.PlayerSpawn;
+            Aim(feet, feet + Vector3.forward * 2 + Vector3.up * 1.5f);
+            var brute = Monsters.Spawn(new MonsterSpawnData
+            {
+                Archetype = MonsterArchetype.Brute, Position = feet + Vector3.forward * 1.9f + Vector3.right * .45f
+            });
+            Physics.SyncTransforms();
+            float before = Hero.Life;
+            for (int i = 0; i < 200 && Hero.Life == before; i++) Monsters.Step(.01f);
+            Require(brute.IsAlive && Hero.Life < before && UI.HurtFlashAlpha > .35f, "live guard strike");
             yield return null;
             yield return end;
-            Capture(directory, "06-vault-omega-or-challenge-room");
+            Capture(directory, "06-vault-damage-taken-crimson-vignette");
 
-            FrameView(World.BossShowcase);
-            var boss = Monsters.Monsters.Single(m => m.IsBoss);
-            boss.Engage();
-            for (int i = 0; i < 13; i++) yield return null;
-            yield return end;
-            Require(boss.IsAlive && Data.Target?.Rank == MonsterRank.Boss, "live boss");
-            Capture(directory, "07-vault-boss-sanctum-tiers");
-
-            // The seed-zero diagonal visits Omega and Challenge and opens two Ornate chests.
-            Use(Chest(VaultChestKind.Ornate));
-            Use(Chest(VaultChestKind.Ornate));
-            FrameView(World.VaultView(3));
+            for (int i = 0; i < 50; i++) yield return null;
+            FrameView(World.VaultView(Layout.Rooms.FindIndex(r => r.Template == VaultRoomTemplate.CentralSpire)));
+            Require(Rig.TryHunterPulse(), "hunter sense");
             yield return null;
             yield return end;
-            Require(Vault.Bingo.CompletedLines >= 1, "Bingo diagonal");
-            UI.Bind(Data, Actions, Events);
-            FrameView(World.Showcase);
+            Require(Vault.Beacons.Count > 0, "beacons");
+            Capture(directory, "07-vault-hunter-sense-beacons");
+            Rig.HunterEnabled = false;
+            ShowPanel(PanelId.Gems);
+            yield return null;
+            yield return end;
+            Capture(directory, "08-vault-abilities-streamlined-ui");
+            ShowPanel(PanelId.None);
             UI.OverlayMap = true;
             yield return null;
             yield return end;
             Require(UI.MapProjectionCheck(Screen.width, Screen.height), "map projection");
-            Capture(directory, "08-vault-tab-compass-map-1600x900");
+            Capture(directory, "09-vault-tab-compass-map-1600x900");
             UI.OverlayMap = false;
 
             ProgressionService.GainXP(Hero, 14500);
@@ -498,24 +454,12 @@ namespace Ashenfall.Game
             yield return null;
             yield return end;
             Require(UI.PassiveLinkBoundsCheck(Screen.width, Screen.height), "passive links");
-            Capture(directory, "09-passive-constellation-1600x900");
-
-            ShowPanel(PanelId.None);
-            Use(Chest(VaultChestKind.Gilded));
-            Use(Chest(VaultChestKind.Gilded));
-            Use(VaultProp(VaultInteractionKind.DungeonDoor));
-            Use(Chest(VaultChestKind.Altar));
-            ClearDefenders();
-            FrameView(World.OmegaShowcase);
-            UI.Bind(Data, Actions, Events);
-            ShowPanel(PanelId.Bingo);
-            yield return null;
-            yield return end;
-            Capture(directory, "10-inventory-or-bingo-card-1600x900");
+            Capture(directory, "10-passive-constellation-or-summary-1600x900");
         }
 
         static void Capture(string directory, string name)
         {
+            Require(Screen.width == 1600 && Screen.height == 900, "showcase dimensions");
             var frame = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             frame.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0);
             File.WriteAllBytes(Path.Combine(directory, name + ".png"), frame.EncodeToPNG());
