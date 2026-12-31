@@ -202,3 +202,115 @@
   8. `08-vault-tab-compass-map-1600x900.png` (crisp pixel-aligned holographic `Tab` compass map & Bingo HUD)
   9. `09-passive-constellation-1600x900.png` (crisp pixel-aligned Passive Constellation Web at `1600×900`!)
   10. `10-inventory-or-bingo-card-1600x900.png` (`B` `3×3` Vault Bingo Card / Vault Run Summary or Inventory at `1600×900`)
+
+---
+
+## 6. v3 Overhaul Specification — Pure Vault Loop, Streamlined VH Kit, OD&D/VH3 Tactile Looting, Lethal Combat & Sightline-Breaking Room Archetypes
+
+### 6.1 Pillar A — Pure Vault Hunter Loop (Kill the Campaign)
+- Eliminate the 3-Act linear dungeon Campaign (`Act I–III` Floor 1/2 progression, locked Waypoint travel, Act-III Waystone Rift gatekeeping, Quest Journal clutter). The entire game centers on **Emberhold Sanctuary (Vault Hub) <-> Direct Vault Expeditions**.
+- **Core Data (`Assets/Scripts/Core/VaultLayout.cs`, `SaveData.cs`, `WorldData.cs`)**:
+  - Append `public enum VaultTheme { SunkenCrypts, FrostspireCaverns, CinderforgeFoundry, VerdantOvergrowth, AstralCitadel }`.
+  - Add `VaultTheme Theme;`, `int CrystalTier = 1;`, and modifiers support on `DungeonLayoutData` (alongside existing `Waystone` field for append safety).
+  - Append `public int SelectedVaultTheme = -1;` (`-1` = Random Biome) and `public int SelectedVaultObjective = -1;` (`-1` = Random Objective) on `CharacterState`.
+  - Append `VaultInteractionKind.VaultPortal` (if needed) and `TargetKind.Plunder` on `WorldData.cs`.
+- **Emberhold Sanctuary Hub (`WorldRuntime.Sanctuary()`)**:
+  - Replace `"Campaign Waypoint"` and locked `"Astral Map Device"` with:
+    - **Vault Portal**: interacting (`G`) launches `OpenVault()` immediately using the hero's current Altar selection (random theme/objective by default).
+    - **Vault Altar**: opens the unified **Vault Altar Crystal Selector** (`PanelId.Quests` / `PanelId.Waypoint` / `PanelId.MapDevice`, accessible via `J` in Sanctuary or `G` on the Altar) to pick `VaultTheme` biome, `VaultObjectiveKind`, or Random, and launch the Vault.
+  - Keep **Bounty Table**, **Brom** (Craft/Salvage), **Lyra** (Vault Abilities & Augments), **Vesper** (Gamble), **Quartermaster** (Trade), **Shared Stash**, and **3 Training Dummies**.
+- **Pure Vault Session (`AshenfallGameDirector.cs`, `GameActions.cs`, `GameVault.cs`, `GameProgression.cs`)**:
+  - `StartHero` always spawns living heroes in `ActId.Sanctuary` (never resumes old Campaign floors 1/2).
+  - `Travel(ActId)` returns `false` for non-Sanctuary acts (Campaign dungeons cannot be entered).
+  - `OpenVault(int? seed = null, VaultObjectiveKind? objective = null, VaultTheme? theme = null)` rolls deterministically across all **5 `VaultTheme` biomes** when unspecified, and sets `Data.AreaName = $"{ThemeDisplayName(Layout.VaultTheme)}  •  Lv {Monsters.Level}"`.
+  - Pressing `J` in Sanctuary opens the Vault Altar; pressing `J` inside a Vault opens `PanelId.Bingo`.
+
+### 6.2 Pillar B — Streamlined Vault Hunter Kit
+- Replace the overwhelming 18 active gems × 12 support gems × 6 slots + 5 flasks + `C` block matrix with a tight, readable kit:
+  - **`LMB` — Weapon Attack** (`0` Mana, breaks chests/ores/cages & hits enemies; driven automatically by equipped `MainHand` weapon: melee -> `CleavingStrike` with +25% cleave radius & heavy knockback on 2H Greatsword/Warhammer; `Bow` -> `PhantomArrow`; `Staff`/`Wand` -> `0`-mana crisp Arcane/Ember bolt via `GlacialSpike` or weapon bolt).
+  - **`RMB` (and `C` alias) — Active Guard & Timed Parry (or Bow Zoom-Draw)**: holds shield/weapon guard (65%–85% frontal damage reduction scaling with `BlockChance`, 0.22s opening **Perfect Parry** window negating 100% damage and staggering/chilling attacker); with `Bow`, `RMB` draws a zoomed piercing power-shot.
+  - **`R` or `1` — Single Refillable Vault Healing Potion** (`Hero.FlaskCharges[0]`, 3 charges max): heals `45% MaxLife` instantly + `15% MaxLife` over `3s` and cleanses `Bleed` & `Poison`. Refills `+1` charge on **Living Chest** or **Shrine**, and to `3/3` in Emberhold Sanctuary.
+  - **`Q`, `E`, `F` — 3 Active Vault Ability Slots from a Curated 6-Ability Roster (`VaultAbilityCatalog`)**, each unlocked from Level 1 with **2 freely toggleable Augments** (keep all existing `SkillId` & `SupportGemId` enum entries intact for save compatibility):
+    1. **`LeapSlam` ("Vault Leap")** — Augment A (`GreaterArea`): **Tremor** (+45% radius & heavy knockback) | Augment B (`AddedFireDamage`): **Magma Crater** (fire burst & Ignite).
+    2. **`FrostNova` ("Frost Nova")** — Augment A (`GreaterArea`): **Deep Freeze** (+40% radius & `2.4s` Freeze) | Augment B (`FasterAttacksCasting`): **Snap Chill** (30% faster CD & temporary Cold Ward on cast).
+    3. **`SpectralThrow` ("Piercing Javelin")** — Augment A (`MultipleProjectiles`): **Javelin Volley** (3 javelins fan) | Augment B (`ConcentratedForce`): **Impaling Spear** (+60% dmg & heavy pin knockback).
+    4. **`Fireball` ("Ember Fireball")** — Augment A (`MultipleProjectiles`): **Cinder Scatter** (3 fireballs) | Augment B (`GreaterArea`): **Concussive Blast** (+50% radius & knockback).
+    5. **`ChainLightning` ("Chain Lightning")** — Augment A (`Chain`): **Arc Surge** (+3 jumps) | Augment B (`FasterAttacksCasting`): **Static Overload** (faster CD & interrupts enemy melee windups).
+    6. **`ArcaneBlink` ("Phase Blink")** — 3D aim-teleport granting `1.75s` Phasing + `+25%` Move Speed. Augment A (`FasterAttacksCasting`): **Ghost Veil** (`2.6s` Phasing + `+40%` sprint, lower CD) | Augment B (`AddedLightningDamage`): **Storm Blink** (larger arrival shockwave that Shocks guards).
+  - Default `Q / E / F` slots:
+    - **Vanguard**: `Q` Vault Leap, `E` Piercing Javelin, `F` Frost Nova
+    - **Spellweaver**: `Q` Ember Fireball, `E` Frost Nova, `F` Phase Blink
+    - **Shadowblade**: `Q` Piercing Javelin, `E` Phase Blink, `F` Chain Lightning
+  - Streamlined `K` **Vault Abilities** UI: top row shows 3 large `Q/E/F` slots + `LMB` Weapon & `RMB` Guard summary; below are 6 clean Ability Cards with 2-button Augment toggle. Streamlined HUD `Belt()`: `LMB` Weapon | `RMB` Guard | `Q/E/F` | `R` Potion (`3/3` pips).
+
+### 6.3 Pillar C — OD&D/AD&D Loot-Mob Separation + Vault Hunters 3rd Edition Tactile Looting
+- **Guard Monsters Drop ZERO Loot, Gold, XP, Elixir, or Scavenger Relics**:
+  - Normal, Champion, and Rare guards grant **nothing** on kill (`Killed()`). Only the rare fleeing `TreasureGoblin` drops bonus coins/gems, and defeating the `GuardianHunt` Boss completes the objective and unseals **3 Guardian Hoard Altar Chests** in the Sanctum.
+- **Zero-Kill Objectives, Bingo & Bounties**:
+  - `ElixirJackpot` rolls ONLY from plunder sources (`Chests`, `OrnateChests`, `GildedChests`, `LivingChests`, `CoinPiles`, `VaultOres`).
+  - `ScavengerHunt` 4th relic (`ChampionCrest` enum preserved, displayed as `"Runic Geode"` / `"Ore Crest"`) drops 100% from **Vault Ores** (`>= ScavengerNeeds[3]` guaranteed per seed).
+  - `Braziers` and `PatronAltar`: `8.0s` Proximity Ritual Timer (`9m` range) — **either** slay defenders **or** survive/kite/freeze near the lit ritual for `8.0s`.
+  - Bingo tiles & Bounties roll exclusively from treasure, exploration, spawner-shatter, and objective kinds (no raw `Kills`/`Champions` grind).
+- **OD&D Plunder XP & Extraction Haul Bonus (`VaultRewards.cs`)**:
+  - Coin Pile: `35..65 + 2*level` Gold + matching Plunder XP.
+  - Wooden Chest: `15..25 + level` Gold, `25 + 3*level` Plunder XP, rolled gear drop, Scavenger Goblet.
+  - Ornate Chest: `55 + 5*level` Plunder XP, Rare/Legendary drop, Chaos/Exalted/Chisel orb, Scavenger Goblet.
+  - Gilded Chest: `50..90 + 3*level` Gold, `60 + 5*level` Plunder XP, 5 Dust, 2 Crystals, 3 Orbs, Scavenger Idol.
+  - Living Chest: `95 + 8*level` Plunder XP, +1 Essence, **+1 Vault Potion Charge**, 40% Passive Point shard (up to cap), Scavenger Spore.
+  - Vault Ore: `45 + 4*level` Plunder XP, 6 Scrap, 2 Crystals, 1 Socket Chisel, Scavenger Geode/Crest.
+  - Altar Chest: `120 + 8*level` Plunder XP, guaranteed Legendary/Set/Mythic drop.
+  - **Extraction Haul Bonus (`VaultRunSummaryData.ExtractionBonusXp`)**: Extracting awards **`+50%` of run Plunder XP**. Dying/timeout forfeits bonus & crate.
+- **VH3 Tactile Looting (`VaultRuntime.cs`, `WorldLoot.cs`, `UiVault.cs`, `SpatialAudioDirector.cs`)**:
+  - **Multi-chest POI clusters**: 2–4 tight containers per POI site (10–14 chests/ores in Omega rooms) + **1–2 pre-spawned standing POI guards** (`Layout.Spawns`) watching high-tier clusters.
+  - **Weapon-smashable containers (`TargetKind.Plunder`)**: `CoinPile`/`Wooden` break in 1 swing (or `G`); `Ornate`/`Gilded`/`Living`/`VaultOre` break in 2 swings (or 1 heavy Slam/Fireball, or `G`) with crack jolt & spark burst so one wide cleave cracks a whole cluster.
+  - **3D Plunder Fountain + Vault Magnet**: Commit rewards atomically while spawning 4–7 staggered (`0.045s`) 3D spinning `PlunderToken` meshes curving into the player at `18–28 m/s` within `6m`, playing ascending-pitch `Cue.PlunderPop` (`1.00x..1.36x`). `WorldLoot` gear pops upward and auto-vacuums within `4.8m` after `0.32s` when passing `LootFilter` and bag has room (keeping manual `G` pickup intact).
+  - **Scrolling HUD Plunder Feed**: Lower-left ticker showing up to 6 coalesced (`2.4s`) recent pickup rows with color-coded icons and fade.
+
+### 6.4 Pillar D — Real Lethality, Aggressive Guards & Unmistakable 1st-Person Damage UX
+- **Remove Passive Invincibility**:
+  - Active guard only (`r.Blocked = Blocking` with frontal `105°` check; `BlockChance` improves active block mitigation from `65%` to `85%`).
+  - Remove free starter `MaxWard = 15` on `Spellweaver`.
+  - Baseline `LifeRegen = 0.35f/s`.
+  - Always publish `DamageNumberEvent` (`OnPlayer = true`) AND `PlayerDamagedEvent` whenever `r.DamageDealt > 0 || r.Absorbed > 0`.
+- **Faster, Deadlier Vault Guards + Tracking Melee + OD&D Leash**:
+  - Speeds: `Swarmer 5.6`, `Hound 6.5`, `Bomber 5.7`, `Gargoyle 5.0`, `Revenant 4.8`, `Brute 4.5`, `ShieldKnight 4.0`, `Wisp 4.6`, `Archer 3.6`, `Golem 2.9`, `Boss 4.0`.
+  - Base power: `Swarmer 14`, `Archer 18`, `Summoner 16`, `Hound 19`, `ShieldKnight 24`, `Wisp 17`, `Bomber 38`, `Golem 36`, `BeamCultist 16`, `Gargoyle 22`, `Revenant 21`, `Brute 26`, `Boss 28`.
+  - **Tracking `HazardShape.MeleeSwipe`** for `Swarmer`, `ShieldKnight`, `Revenant`, `Brute` (`0.22s–0.30s` windup, `1.1m` lunge forward, tracks caster forward until strike, `1.35m–1.65m` radius). `Bolt` speed `26 m/s`, `0.32s` windup.
+  - Keep `SpawnerData.ActivationRadius = 12` (unit test contract), reduce cage wave interval from `4.0s` to `2.4s`.
+  - **Guard Leash**: Non-boss guards pulled `> 36m` from `HomePosition` with no LOS for `3.5s` disengage and return home.
+- **Unmistakable 1st-Person Damage Feedback**:
+  - **Full-screen crimson impact flash** (`HurtFlashAlpha` `0.38..0.82`, decaying `0.55s`), `6px` crimson screen-frame flash, directional crimson border arc & wedge pointing to attacker, LIFE orb trailing damage-lost ghost bar (`0.75s`).
+  - **Low-Life pulse (`< 38% MaxLife`)**: pulsing crimson vignette (`0.22 + 0.14 * sin(t*7)`), red ring around LIFE orb, `LOW LIFE  •  [ R ] DRINK POTION` alert when charges > 0.
+  - Camera trauma on player hit `0.42..0.92` with `11°` roll kick + viewmodel flinch.
+  - Non-spatial 2D `Cue.Hurt` crunch (`gain = 0.96f, spatial = false`).
+
+### 6.5 Pillar E — Sightline-Breaking 3D Room Archetypes & 5 Vault Biome Palettes
+- **5 Distinct Biome Palettes (`WorldPalette(ActId, VaultTheme?)`)**: `SunkenCrypts` (moss-slate/teal), `FrostspireCaverns` (glacial blue-white/cyan), `CinderforgeFoundry` (soot basalt/magma-orange), `VerdantOvergrowth` (sandstone/moss/amber-green), `AstralCitadel` (obsidian/gold/indigo).
+- **Mandatory Central Sightline Obstruction**: Every non-Entry Vault room blocks `Physics.Raycast` between S<->N `(0, 1.7, -18.5) <-> (0, 1.7, +18.5)` and W<->E `(-18.5, 1.7, 0) <-> (+18.5, 1.7, 0)` with solid interior architecture. Connecting `Tunnel` corridors include a central offset stone baffle pillar (`8m` pocket around `2.2m` pier).
+- **10 Bespoke `VaultRoomCatalog` Blueprints** shared by `VaultGenerator`, `VaultArchitecture`, AND `VaultSurfaces` (100% nav/geometry sync across all 4 vertical tiers `-6m`, `0m`, `+6.5m`, `+13m`):
+  1. `SunkenCistern` — Walled Aqueducts & central `12×12m` Sluice Tower.
+  2. `CentralSpire` — Crooked Village Keep & 3 enclosed 2-story houses with walkable roofs.
+  3. `SplitCanyon` — Jagged diagonal Mesa Gorge & mine trestles.
+  4. `CitadelAmphitheater` — Common: Labyrinthine Reliquary Library; Boss: Bastion Sanctum with 4 L-shaped cover walls + 3 locked Guardian Hoard Altar Chests.
+  5. `ForgeFoundry` — Twin `10×10×15m` Blast Furnaces & slag channels.
+  6. `FrozenGauntlet` — Shattered opaque glacier maze over `-6m` crevasse.
+  7. `CursedOssuary` — Nested concentric tomb walls with staggered doorways.
+  8. `SkyForgeOmega` — Grand Master's Citadel Workshop (10–12 Ornate/Gilded chests).
+  9. `LivingCanopyOmega` — Colossal `11m` Hollow World-Tree Trunk (10–12 Living chests).
+  10. `MotherlodeOmega` — Crystal Geode Caverns (12+ Vault Ores & Coin Hoards).
+
+### 6.6 v3 Verification & 10-Screenshot `1600×900` Showcase Contract
+- **Hard Non-Regression Rules**: Zero `RotateAroundPivot` in `Assets/Scripts/UI/`, only `LegacyRuntime.ttf`, custom shaders in `Assets/Resources/Shaders/`, off-hand never pops mid-swing.
+- **EditMode Gate**: `failed="0"`, `total >= 190` (updated `VaultGenerationTests` for plunder-only `ElixirJackpot` & Vault-Ore `ScavengerNeeds[3]`, `CoreContractTests`, `VaultRulesTests`).
+- **PlayMode Gate**: `failed="0"`, `total >= 85` (zero-kill Vault plunder & extraction, `LMB` cluster smashing & `4.8m` Vault Magnet auto-vacuum, sightline obstruction raycasts across all 10 room templates, tracking melee lethality + `RMB` guard/parry + `HurtFlashAlpha > 0.35`, `Q/E/F` + `R` potion, `1600×900` UI alignment checks).
+- **Standalone Builds + Batch Smoke + 10 `1600×900` PNGs**:
+  1. `01-title-class-select.png`
+  2. `02-emberhold-vault-hub.png`
+  3. `03-vault-sightlines-village-keep.png`
+  4. `04-vault-distinct-biome-canyon-or-foundry.png`
+  5. `05-vault-chest-smash-magnet-looting.png`
+  6. `06-vault-damage-taken-crimson-vignette.png`
+  7. `07-vault-hunter-sense-beacons.png`
+  8. `08-vault-abilities-streamlined-ui.png`
+  9. `09-vault-tab-compass-map-1600x900.png`
+  10. `10-passive-constellation-or-summary-1600x900.png`
