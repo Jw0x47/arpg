@@ -21,18 +21,21 @@ namespace Ashenfall.Tests.EditMode
             hero = ProgressionService.Create(Class.Vanguard, "Una");
         }
 
-        [TestCase(Class.Vanguard, WeaponType.Axe, SkillId.CleavingStrike, SupportGemId.GreaterArea)]
-        [TestCase(Class.Shadowblade, WeaponType.Bow, SkillId.PhantomArrow, SupportGemId.Pierce)]
-        [TestCase(Class.Spellweaver, WeaponType.Staff, SkillId.Fireball, SupportGemId.MultipleProjectiles)]
-        public void Starter(Class role, WeaponType weapon, SkillId primary, SupportGemId support)
+        [TestCase(Class.Vanguard, WeaponType.Axe, SkillId.CleavingStrike, SkillId.LeapSlam)]
+        [TestCase(Class.Shadowblade, WeaponType.Bow, SkillId.PhantomArrow, SkillId.SpectralThrow)]
+        [TestCase(Class.Spellweaver, WeaponType.Staff, SkillId.GlacialSpike, SkillId.Fireball)]
+        public void Starter(Class role, WeaponType weapon, SkillId primary, SkillId firstAbility)
         {
             var h = ProgressionService.Create(role, "Ada", true);
             Assert.AreEqual(weapon, h.Equipment[0].Weapon);
             Assert.AreEqual(primary, h.SkillBar[0].Skill);
-            CollectionAssert.Contains(h.SkillBar[0].Supports, support);
-            Assert.AreEqual(3, h.Skills.Count);
+            Assert.IsEmpty(h.SkillBar[0].Supports);
+            var q = h.SkillBar[(int)SkillSlot.Q];
+            Assert.AreEqual(firstAbility, q.Skill);
+            CollectionAssert.AreEqual(new[] { VaultAbilityCatalog.Get(firstAbility).AugmentA }, q.Supports);
+            CollectionAssert.AreEquivalent(VaultAbilityCatalog.All.Select(a => a.Skill), h.Skills);
             Assert.AreEqual(ProgressionService.ResolveStats(h).MaxLife, h.Life);
-            Assert.True(h.FlaskCharges.All(n => n == 3));
+            Assert.AreEqual(3, h.FlaskCharges[0]);
             Assert.True(h.Hardcore);
         }
 
@@ -191,8 +194,9 @@ namespace Ashenfall.Tests.EditMode
             hero.Gold = 500;
             Assert.True(InventoryService.Buy(hero, stock, 0));
             Assert.True(InventoryService.Sell(hero, 0));
-            Assert.True(InventoryService.BuyGem(hero, SkillId.Fireball));
             Assert.False(InventoryService.BuyGem(hero, SkillId.Fireball));
+            Assert.True(InventoryService.BuyGem(hero, SkillId.SeismicSlam));
+            Assert.False(InventoryService.BuyGem(hero, SkillId.SeismicSlam));
             Assert.True(loot.Gamble(hero, Slot.OffHand));
             Assert.AreEqual(Slot.OffHand, hero.Inventory[0].Slot);
             hero.Inventory.Add(loot.Generate(6, Rarity.Legendary));
