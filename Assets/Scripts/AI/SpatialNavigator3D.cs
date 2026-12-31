@@ -4,11 +4,13 @@ using UnityEngine;
 
 namespace Ashenfall.AI
 {
-    // Room rectangles and six-metre passage strips form the walkable surface.
+    // Vault deck portals supply local routes. Legacy rooms keep their flat
+    // rectangles. Both use the same gate-aware passage graph.
     // The physics checks in MonsterDirector additionally handle pillars and doors.
     public sealed class SpatialNavigator3D
     {
         readonly DungeonLayoutData layout;
+        readonly VaultSurfaces[] surfaces;
         readonly int[] queue, firstEdge;
         public Func<RoomConnection, bool> CanTraverse { get; set; }
 
@@ -17,6 +19,12 @@ namespace Ashenfall.AI
             this.layout = layout ?? throw new ArgumentNullException(nameof(layout));
             queue = new int[layout.Rooms.Count];
             firstEdge = new int[queue.Length];
+            if (layout.IsVault)
+            {
+                surfaces = new VaultSurfaces[queue.Length];
+                for (int i = 0; i < surfaces.Length; ++i)
+                    surfaces[i] = new VaultSurfaces(layout,i);
+            }
         }
 
         static Vector3 InRoom(RoomData room, Vector3 p)
@@ -37,14 +45,28 @@ namespace Ashenfall.AI
             return link.Start + t * span + side * Mathf.Clamp(Vector3.Dot(p - link.Start, side), -width, width);
         }
 
+        float RoomDistance(int index, Vector3 p, float best, out Vector3 point)
+        {
+            if (surfaces != null) return surfaces[index].DistanceSquared(p,best,out point);
+            point = InRoom(layout.Rooms[index],p);
+            return (point-p).sqrMagnitude;
+        }
+
         public Vector3 Project(Vector3 p, float margin = 0)
         {
+            // Optional high parkour ledges are collider-defined. Never project
+            // airborne targets onto an imaginary full floor at the 18 m roof.
+            if (surfaces != null && p.y > 13.4f && p.y <= 18.5f &&
+                Physics.Raycast(p+Vector3.up*.46f,Vector3.down,out var ledge,.92f,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) &&
+                ledge.normal.y > .7f && ledge.collider is BoxCollider && ledge.point.y <= 18.01f)
+                return ledge.point;
+
             float best = float.PositiveInfinity;
             Vector3 result = p;
-            foreach (var room in layout.Rooms)
+            for (int i = 0; i < layout.Rooms.Count; ++i)
             {
-                var candidate = InRoom(room, p);
-                float distance = (candidate - p).sqrMagnitude;
+                float distance = RoomDistance(i,p,best,out var candidate);
                 if (distance >= best) continue;
                 best = distance;
                 result = candidate;
@@ -66,7 +88,7 @@ namespace Ashenfall.AI
             float best = float.PositiveInfinity;
             for (int i = 0; i < layout.Rooms.Count; ++i)
             {
-                float d = (p - InRoom(layout.Rooms[i], p)).sqrMagnitude;
+                float d = RoomDistance(i,p,best,out _);
                 if (d >= best) continue;
                 index = i;
                 best = d;
@@ -77,7 +99,24 @@ namespace Ashenfall.AI
         public Vector3 Waypoint(Vector3 from, Vector3 target)
         {
             int start = NearestRoom(from), goal = NearestRoom(target);
-            if (start == goal) return target;
+            if (start == goal)
+            {
+                if (surfaces == null || start < 0) return target;
+                var local = surfaces[start].Waypoint(from,target);
+                // A player halfway along a tunnel still belongs to the closer
+                // room. Walk past its floor boundary once we reach the mouth.
+                if ((local-from).sqrMagnitude < .49f || Mathf.Abs(from.y) < .5f)
+                {
+                    foreach (var edge in layout.Connections)
+                    {
+                        if (edge.From != start && edge.To != start) continue;
+                        var aim = InPassage(edge,target,0);
+                        if ((aim-target).sqrMagnitude > .01f || CanTraverse?.Invoke(edge) == false) continue;
+                        if ((InPassage(edge,from,0)-from).sqrMagnitude < .49f) return aim;
+                    }
+                }
+                return local;
+            }
             Array.Fill(firstEdge, -1);
             firstEdge[start] = -2;
             queue[0] = start;
@@ -98,7 +137,9 @@ namespace Ashenfall.AI
                         Vector3 far = start == edge.From ? edge.End : edge.Start;
                         var delta = from - near;
                         // Once inside the doorway keep advancing across the ramp.
-                        return delta.sqrMagnitude < .36f || Vector3.Dot(delta, far - near) > 0 ? far : near;
+                        if (delta.sqrMagnitude < .36f || (Vector3.Dot(delta, far - near) > 0 &&
+                            (surfaces == null || Mathf.Abs(delta.y) < .5f))) return far;
+                        return surfaces == null ? near : surfaces[start].Waypoint(from, near);
                     }
                     queue[tail++] = next;
                 }

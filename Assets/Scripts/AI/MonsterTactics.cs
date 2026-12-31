@@ -13,7 +13,14 @@ namespace Ashenfall.AI
         public int AvengerStacks { get; private set; }
         public bool Shielded => Has(EliteAffix.Shielding) && elapsed % 6 >= 4;
         public float Power => basePower * (1 + .2f * AvengerStacks + .12f * (Phase - 1));
-        public float Speed => baseSpeed * Tempo;
+        float rushTime;
+        public bool Rushing => IsAlive && rushTime > 0;
+        public float Speed => baseSpeed * Tempo * (Rushing ? 1.32f : 1);
+        internal void Rush(float seconds)
+        {
+            Engage();
+            rushTime = seconds;
+        }
         float Tempo => (Has(EliteAffix.Hasted) ? 1.45f : 1) * (Affected(Ailment.Chill) ? .6f : 1)
             * (1 + .08f * AvengerStacks + .1f * (Phase - 1));
         Vector3 Position => transform.position;
@@ -125,6 +132,12 @@ namespace Ashenfall.AI
                 if (Shattered) ScatterIce(1.35f - corpseTime);
                 return;
             }
+            if (Crown)
+            {
+                Crown.localRotation = Quaternion.Euler(0,elapsed*46,0);
+                Crown.localPosition = Vector3.up * (Height+.38f+.055f*Mathf.Sin(elapsed*3));
+            }
+            rushTime = Mathf.Max(0,rushTime-dt);
             if (aura != null)
             {
                 Color tint = Shielded ? Color.white : IsBoss ? new Color(1, .15f, .08f) :

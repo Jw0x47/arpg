@@ -70,6 +70,36 @@ namespace Ashenfall.Presentation
                 height > 0 ? height : boss ? 4.2f : form == Form.Hound ? 1.15f : 1.85f);
         }
 
+        static Mesh crown;
+
+        public static Transform Crown(Transform parent, float height)
+        {
+            var joint = new GameObject("Champion Crown").transform;
+            joint.SetParent(parent, false);
+            joint.localPosition = Vector3.up * (height + .38f);
+            if (!crown)
+            {
+                var mesh = new ProceduralMeshLibrary();
+                var gilded = Ink(0xffb12e,.85f);
+                var ruby = Ink(0xff123b,1);
+                for (int i = 0; i < 8; ++i)
+                {
+                    float yaw = i*45;
+                    Vector3 dir = Quaternion.Euler(0,yaw,0)*Vector3.forward;
+                    bool tall = i%2 == 0;
+                    float h = tall ? .37f : .21f;
+                    mesh.Plate(dir*.31f,new Vector3(.28f,.11f,.075f),gilded,new Vector3(0,yaw,0));
+                    mesh.Plate(dir*.355f + Vector3.up*h*.55f,new Vector3(.22f,h,.092f),
+                        gilded,new Vector3(15,yaw,0),.05f);
+                    mesh.Plate(dir*.374f + Vector3.up*.035f,new Vector3(.094f,.094f,.06f),
+                        ruby,new Vector3(0,yaw,45));
+                }
+                crown = mesh.Bake("Eight-point ruby diadem");
+            }
+            ProceduralTextureLibrary.Dress(joint,crown);
+            return joint;
+        }
+
         public static ArticulatedModel Npc(Transform parent, string name, float height = 1.9f)
         {
             Form form = name.Contains("Brom") ? Form.Brom : name.Contains("Lyra") ? Form.Lyra :

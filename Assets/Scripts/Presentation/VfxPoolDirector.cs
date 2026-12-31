@@ -6,7 +6,8 @@ namespace Ashenfall.Presentation
     // All emitters share a bounded pool of world-space billboards. No per-hit GameObjects.
     public sealed class VfxPoolDirector : MonoBehaviour
     {
-        ParticleSystem pool;
+        ParticleSystem pool, rewards;
+        VaultFeedback feedback;
         Material sparks;
         IGameEventBus bus;
         readonly System.Random rng = new(741);
@@ -14,6 +15,10 @@ namespace Ashenfall.Presentation
         {
             if (bus != null)
             {
+                feedback.Release();
+                feedback = null;
+                bus.Unsubscribe<StateChangedEvent>(State);
+                Clear();
                 bus.Unsubscribe<HitEvent>(Hit);
                 bus.Unsubscribe<SkillCastEvent>(Cast);
                 bus.Unsubscribe<MonsterKilledEvent>(Kill);
@@ -22,6 +27,8 @@ namespace Ashenfall.Presentation
             bus = events;
             if (bus == null) return;
             if (!pool) Setup();
+            feedback = new VaultFeedback(bus, Vault);
+            bus.Subscribe<StateChangedEvent>(State);
             bus.Subscribe<HitEvent>(Hit);
             bus.Subscribe<SkillCastEvent>(Cast);
             bus.Subscribe<MonsterKilledEvent>(Kill);
@@ -31,7 +38,27 @@ namespace Ashenfall.Presentation
         void OnDestroy()
         {
             Bind(null);
-            if (sparks) Destroy(sparks);
+            if (pool) Free(pool.gameObject);
+            if (rewards) Free(rewards.gameObject);
+            Free(sparks);
+        }
+
+        static void Free(Object resource)
+        {
+            if (!resource) return;
+            if (Application.isPlaying) Destroy(resource);
+            else DestroyImmediate(resource);
+        }
+
+        void State(StateChangedEvent e)
+        {
+            if (e.Current is GameState.Title or GameState.Loading) Clear();
+        }
+
+        void Clear()
+        {
+            if (pool) pool.Clear();
+            if (rewards) rewards.Clear();
         }
 
         void Setup()
@@ -59,6 +86,14 @@ namespace Ashenfall.Presentation
                 host.GetComponent<ParticleSystemRenderer>().sharedMaterial = sparks;
             }
             pool.Play();
+            // The extraction summary freezes the world, but its claim animation
+            // must play without unpausing combat particles.
+            rewards = Instantiate(pool,transform,false);
+            rewards.name = "Completion crate";
+            var rewardMain = rewards.main;
+            rewardMain.useUnscaledTime = true;
+            rewardMain.maxParticles = 192;
+            rewards.Play();
         }
 
         static Color Flame(Element e) => e switch
@@ -111,6 +146,88 @@ namespace Ashenfall.Presentation
                 _ => Color.white
             };
             Burst(e.Position,tint,6+(int)rarity*5,Vector3.up*2.7f);
+        }
+
+        void Vault(VaultEffectEvent e)
+        {
+            if (!pool || !isActiveAndEnabled) return;
+            Vector3 origin = e.Position;
+            Color gold = new(1,.63f,.09f), mint = new(.08f,1,.72f), violet = new(.74f,.16f,1);
+            switch (e.Cue)
+            {
+                case Cue.Sonar:
+                    // Gravity compensation keeps the twin expanding fronts above the floor.
+                    Radial(pool,origin+Vector3.up*.45f,mint,144,18,1.15f,.97f);
+                    Radial(pool,origin+Vector3.up*.8f,Color.cyan,96,11,1,.81f);
+                    break;
+                case Cue.Coins:
+                    Burst(origin+Vector3.up*.32f,gold,24,Vector3.up*2.4f);
+                    break;
+                case Cue.Ore:
+                    Burst(origin+Vector3.up*.48f,mint,35,Vector3.up*1.6f);
+                    Burst(origin+Vector3.up*.48f,Color.cyan,12,Vector3.up*4);
+                    break;
+                case Cue.Shatter:
+                    Radial(pool,origin+Vector3.up*.82f,violet,64,9,.6f,.67f);
+                    Burst(origin+Vector3.up,Flame(Element.Fire),56,Vector3.up*2);
+                    break;
+                case Cue.Updraft:
+                    for (int i = 0; i < 74; ++i)
+                    {
+                        float angle = i*2.4f;
+                        Vector3 outward = new(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                        Spark(pool,origin + outward*(.58f+Unit()*.55f),
+                            Vector3.up*(10+Unit()*9) + Vector3.Cross(outward,Vector3.up)*1.2f,
+                            Color.Lerp(Color.cyan,Color.white,Unit()),.24f+Unit()*.37f,1.12f);
+                    }
+                    break;
+                case Cue.Elixir:
+                    for (int i = 0; i < 24; ++i)
+                    {
+                        Vector3 radial = Quaternion.Euler(0,i*15,0)*Vector3.forward;
+                        Spark(pool,origin+radial*.84f,Vector3.up*3-radial*1.8f,
+                            mint,.24f+Unit()*.26f,.55f);
+                    }
+                    Burst(origin+Vector3.up*.92f,mint,13,Vector3.up);
+                    break;
+                case Cue.Lodestone:
+                    for (int i = 0; i < 3; ++i)
+                        Radial(pool,origin+Vector3.up*(.35f+i*.52f),violet,48,6-i,2,.98f);
+                    Burst(origin+Vector3.up,violet,56,Vector3.up*5);
+                    break;
+                case Cue.Crate:
+                    Radial(rewards,origin,gold,48,4,1,.75f);
+                    for (int i = 0; i < 110; ++i)
+                    {
+                        float angle = i*2.4f, y = Unit()*2-1;
+                        float width = Mathf.Sqrt(1-y*y);
+                        Vector3 dir = new(Mathf.Cos(angle)*width,y,Mathf.Sin(angle)*width);
+                        Spark(rewards,origin,dir*(1+Unit()*3)+Vector3.up,
+                            i%4 == 0 ? violet : gold,.12f+Unit()*.27f,.62f+Unit()*.69f);
+                    }
+                    break;
+            }
+        }
+
+        static void Radial(ParticleSystem emitter, Vector3 center, Color color, int count,
+            float speed, float lift, float life)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                float a = 2*Mathf.PI*i/count;
+                Vector3 dir = new(Mathf.Cos(a),0,Mathf.Sin(a));
+                Spark(emitter,center+dir*.55f,dir*speed+Vector3.up*lift,color,.73f,life);
+            }
+        }
+
+        static void Spark(ParticleSystem emitter, Vector3 position, Vector3 velocity, Color color,
+            float size, float lifetime)
+        {
+            emitter.Emit(new ParticleSystem.EmitParams
+            {
+                position = position, velocity = velocity, startColor = color,
+                startSize = size, startLifetime = lifetime
+            },1);
         }
 
         float Unit() => (float)rng.NextDouble();

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Ashenfall.Core;
+using Ashenfall.Presentation;
 using UnityEngine;
 
 namespace Ashenfall.AI
@@ -15,6 +16,9 @@ namespace Ashenfall.AI
         Material material;
         Transform container;
         int generation, spawnIndex;
+        Vector3 brazier;
+        float rushRemaining;
+        const float RushRadius = 23f;
 
         public IReadOnlyList<MonsterActor> Monsters => monsters;
         public IReadOnlyList<MonsterHazard> Hazards => hazards;
@@ -36,6 +40,7 @@ namespace Ashenfall.AI
             this.layout = layout;
             Player = player ?? throw new ArgumentNullException(nameof(player));
             Bus = bus ?? throw new ArgumentNullException(nameof(bus));
+            if (layout.IsVault) Bus.Subscribe<VaultInteractionEvent>(Interaction);
             this.buildModel = buildModel;
             Random = new DeterministicRng(layout.Seed);
             spawnIndex = 0;
@@ -50,8 +55,24 @@ namespace Ashenfall.AI
         public void SpawnLayout()
         {
             foreach (var data in layout.Spawns)
-                if (data.Rank != MonsterRank.Boss || data.Boss != BossId.AstralRiftGuardian)
+                if (layout.IsVault || data.Rank != MonsterRank.Boss || data.Boss != BossId.AstralRiftGuardian)
                     Spawn(data);
+        }
+
+        void Interaction(VaultInteractionEvent e)
+        {
+            if (e.Kind != VaultInteractionKind.Brazier || Paused) return;
+            brazier = e.Position;
+            rushRemaining = 20;
+            foreach (var actor in monsters)
+                if (actor && actor.IsAlive) Rush(actor);
+        }
+
+        void Rush(MonsterActor actor)
+        {
+            if (rushRemaining > 0 && !actor.IsBoss &&
+                (actor.transform.position-brazier).sqrMagnitude <= RushRadius*RushRadius)
+                actor.Rush(rushRemaining);
         }
 
         public MonsterActor Spawn(MonsterSpawnData data)
@@ -78,6 +99,15 @@ namespace Ashenfall.AI
             root.transform.position = data.Position;
             var actor = root.AddComponent<MonsterActor>();
             actor.Initialize(this, data);
+            if (layout.IsVault && !actor.IsBoss)
+            {
+                // World schedules cage and defence waves. Never re-spawn them
+                // from a bus notification or wait for sight across a floor.
+                actor.Engage();
+                Rush(actor);
+                if (data.Rank == MonsterRank.Champion)
+                    actor.Crown = ArticulatedModelBuilder.Crown(root.transform,actor.Height);
+            }
             root.name = actor.DisplayName;
             monsters.Add(actor);
             buildModel?.Invoke(actor);
@@ -181,11 +211,13 @@ namespace Ashenfall.AI
         // Substeps keep fast leaps, knockback and rotating beams stable at low frame rates.
         public void Step(float seconds)
         {
+            if (Paused) return;
             int current = generation;
             while (seconds > 0 && current == generation && Player != null && Player.Transform != null && Player.IsAlive)
             {
                 float dt = Mathf.Min(seconds, .05f);
                 seconds -= dt;
+                rushRemaining = Mathf.Max(0,rushRemaining-dt);
                 for (int i = monsters.Count - 1; i >= 0; --i)
                 {
                     var actor = monsters[i];
@@ -219,6 +251,8 @@ namespace Ashenfall.AI
         public void Clear()
         {
             generation++;
+            if (layout?.IsVault == true) Bus?.Unsubscribe<VaultInteractionEvent>(Interaction);
+            rushRemaining = 0;
             if (container != null)
             {
                 foreach (var actor in monsters)
