@@ -25,6 +25,13 @@ namespace Ashenfall.Core
         public RoomType Type;
         public Vector3 Center; // World coordinates at walkable floor height.
         public Vector3 Size;
+
+        // Entry is (0,0). Grid +X east maps to world +X, grid +Y north to world +Z.
+        // Both endpoints flag their exits. Connections still provide the actual room indices.
+        public Vector2Int GridCoord;
+        public VaultRoomTier Tier;
+        public VaultRoomTemplate Template;
+        public CompassDirection CompassExits;
     }
 
     [Serializable]
@@ -56,5 +63,19 @@ namespace Ashenfall.Core
         public List<RoomData> Rooms = new();
         public List<RoomConnection> Connections = new();
         public List<MonsterSpawnData> Spawns = new();
+
+        // Opt in explicitly. Old layouts have no vault objectives even though the enum defaults to Monoliths.
+        public bool IsVault;
+        public List<PoiData> Pois = new();
+        public List<SpawnerData> Spawners = new();
+        public List<VaultChestData> Chests = new();
+        public List<UpdraftPadData> Updrafts = new();
+        public List<DungeonDoorData> DungeonDoors = new();
+        public List<PatronAltarData> Altars = new();
+        public List<ObjectivePropData> ObjectiveProps = new();
+        public VaultObjectiveKind Objective;
+        public int ElixirGoal = 100;
+        public VaultProgressKind ElixirJackpot;
+        public int[] ScavengerNeeds = new int[GameLimits.ScavengerItems]; // Indexed by ScavengerItemId.
     }
 }

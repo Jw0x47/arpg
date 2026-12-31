@@ -40,7 +40,7 @@ namespace Ashenfall.Core
     public enum PanelId
     {
         None, Inventory, Gems, Passives, Quests, Crafting, Gambling, Vendor, Stash, MapDevice,
-        Waypoint, Pause, Options, Controls
+        Waypoint, Pause, Options, Controls, Bingo, BountyTable, VaultSummary
     }
     public enum LegendaryPower
     {
@@ -49,5 +49,11 @@ namespace Ashenfall.Core
         IgniteOnHit, PoisonOnCrit, BleedOnMelee, ShockOnBlock, FreezeOnCrit, LeechOnKill,
         WardOnHit, ManaOnKill, ExtraProjectile, ExtraChain, AreaOnSlam, EchoOnCast,
         PhasingOnDash, FlaskOnCrit, Thorns, MaxResistances
+    }
+
+    public static class WeaponTypeExtensions
+    {
+        public static bool IsTwoHanded(this WeaponType weapon) =>
+            weapon is WeaponType.Greatsword or WeaponType.Warhammer or WeaponType.Staff or WeaponType.Bow;
     }
 }

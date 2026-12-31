@@ -7,6 +7,8 @@ namespace Ashenfall.Core
     {
         public const int SaveSlots = 3, EquipmentSlots = 10, BagSize = 60, StashTabs = 3;
         public const int SkillSlots = 6, SupportsPerSkill = 3, Flasks = 5, CurrencyTypes = 7;
+        public const int BingoSide = 3, BountySlots = 3, ScavengerItems = 4;
+        public const int VaultSeconds = 15 * 60, HourglassSeconds = 90, HunterPulseSeconds = 10;
         public const int MaxLevel = 50, PassiveNodes = 48, MaxTier = 15;
     }
 
@@ -95,6 +97,11 @@ namespace Ashenfall.Core
         public List<BossId> DefeatedBosses = new();
         public List<string> CompletedQuests = new();
 
+        // Per hero, across runs. Empty on pre-vault saves until the first table roll.
+        public List<BountyData> Bounties = new();
+        public int BountyRoll;
+        public HunterFilter HunterFilter;
+
         public CharacterState()
         {
             for (int i = 0; i < SkillBar.Length; ++i) SkillBar[i] = new GemLinkState();
@@ -161,7 +168,7 @@ namespace Ashenfall.Core
     {
         public float FieldOfView = 90, MouseSensitivity = 2;
         public float MasterVolume = 1, MusicVolume = .6f, EffectsVolume = 1;
-        public bool HeadBob = true, InvertY;
+        public bool HeadBob = true, InvertY, RelaxedVaultTimer;
     }
 
     [Serializable]
