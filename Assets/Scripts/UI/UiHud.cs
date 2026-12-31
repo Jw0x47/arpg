@@ -42,29 +42,36 @@ namespace Ashenfall.UI
         void Hud()
         {
             var hero=d.Hero;
-            if (d.Camera)
+            bool vault=d.Layout?.IsVault==true;
+            if (!OverlayMap && d.Camera)
             {
-                if (!OverlayMap) { CombatText(); Map(false); }
+                CombatText();
+                if(vault && d.Vault.HunterSeconds>0) HunterBeacons();
+                Map(false);
             }
             if (!OverlayMap) Reticle();
-            Fill(21,23,292,76,A(Ink,.77f));
-            Fill(21,23,3,76,Gold);
-            Label(37,28,264,26,d.AreaName ?? Words(hero.Act),19,Gold,Left,true);
-            Label(37,54,264,42,d.Objective,15,White,TextAnchor.UpperLeft,false,true);
-            if (d.State==GameState.Rift)
+            if(vault) VaultHud();
+            else
             {
-                Fill(21,99,292,24,Ink);
-                Fill(21,99,292*Mathf.Clamp01(d.RiftProgress),24,Tint(Teal,.48f));
-                Label(21,99,292,24,$"RIFT   {d.RiftProgress:P0}",14,White);
+                Fill(21,23,292,76,A(Ink,.77f));
+                Fill(21,23,3,76,Gold);
+                Label(37,28,264,26,d.AreaName ?? Words(hero.Act),19,Gold,Left,true);
+                Label(37,54,264,42,d.Objective,15,White,TextAnchor.UpperLeft,false,true);
+                if (d.State==GameState.Rift)
+                {
+                    Fill(21,99,292,24,Ink);
+                    Fill(21,99,292*Mathf.Clamp01(d.RiftProgress),24,Tint(Teal,.48f));
+                    Label(21,99,292,24,$"RIFT   {d.RiftProgress:P0}",14,White);
+                }
+                Label(23,129,310,36,d.Status,16,Teal,Left);
             }
-            Label(23,129,310,36,d.Status,16,Teal,Left);
             if (!OverlayMap && kills>=3 && Time.time<streak)
             {
-                Label(390,113,500,35,$"{kills}   M A S S A C R E",21,Gold,Center,true);
-                Fill(565,148,150*(streak-Time.time)/4,2,Ember);
+                Label(390,142,500,35,$"{kills}   M A S S A C R E",21,Gold,Center,true);
+                Fill(565,177,150*(streak-Time.time)/4,2,Ember);
             }
             var enemy=d.Target;
-            if (enemy!=null && enemy.Life>0)
+            if (!OverlayMap && enemy!=null && enemy.Life>0)
             {
                 Color c=enemy.Rank switch { MonsterRank.Champion=>Blue,MonsterRank.Boss=>Ember,
                     MonsterRank.Rare=>Gold,_=>White };
@@ -208,6 +215,13 @@ namespace Ashenfall.UI
         void CombatText()
         {
             plates.Clear();
+            plates.Add(new Rect(0,0,338,d.Layout?.IsVault==true?260:166));
+            plates.Add(new Rect(1048,0,232,230));
+            plates.Add(new Rect(330,0,620,182));
+            plates.Add(new Rect(610,330,60,60));
+            plates.Add(new Rect(440,470,400,52));
+            plates.Add(new Rect(277,531,730,189));
+            int limit=plates.Count+12;
             foreach(var m in d.Markers)
             {
                 if (string.IsNullOrEmpty(m.Label) || (m.Position-d.Camera.transform.position).sqrMagnitude>225 ||
@@ -215,11 +229,11 @@ namespace Ashenfall.UI
                 Rect rect=new(p.x-101,p.y-12,202,24);
                 for(int i=0;i<plates.Count;i++)
                     if (rect.Overlaps(plates[i])) { rect.y-=26; i=-1; }
-                if (rect.y<98 || rect.y>552) continue;
+                if (rect.x<0 || rect.xMax>1280 || rect.y<20 || rect.y>552) continue;
                 plates.Add(rect);
                 Fill(rect.x,rect.y,202,24,A(Ink,.84f));
                 Label(rect.x+3,rect.y,196,24,m.Label,15,m.Symbol==MapSymbol.Loot?Rarities[(int)m.Rarity]:White);
-                if (plates.Count>=12) break;
+                if (plates.Count>=limit) break;
             }
             for(int i=numbers.Count-1;i>=0;i--)
             {
@@ -233,129 +247,10 @@ namespace Ashenfall.UI
                 Color color=e.Healing?Teal:e.OnPlayer?Red:e.Critical?Gold:Elements[(int)e.Element];
                 string amount=(e.Healing?"+":e.OnPlayer?"-":"")+Mathf.CeilToInt(e.Amount)+(e.Critical?"!":"");
                 if (e.Ailment.HasValue) amount+="  "+e.Ailment;
+                plates.Add(new Rect(p.x-64,p.y-21,128,42));
                 Label(p.x-104,p.y-21,208,42,amount,e.Critical?28:20,A(color,Mathf.Clamp01((1.1f-age)*4)),Center,true);
             }
         }
 
-        // GUI.matrix rotates the IMGUI clipping rectangle as well as its contents.
-        // Sample the floors into a fixed-size texture to keep corners inside the bezel.
-        Texture2D floorPlan;
-        const int MapWidth=201, MapHeight=177;
-        readonly Color32[] tileColors=new Color32[MapWidth*MapHeight];
-
-        void MiniFloors(DungeonLayoutData layout, System.Func<Vector3,Vector2> at, float yaw, float scale)
-        {
-            floorPlan ??= new Texture2D(MapWidth,MapHeight,TextureFormat.RGBA32,false)
-                { hideFlags=HideFlags.HideAndDontSave };
-            System.Array.Clear(tileColors,0,tileColors.Length);
-            void Quad(Vector2 center, float w, float h, float angle, Color fill, Color border)
-            {
-                float c=Mathf.Cos(angle), s=Mathf.Sin(angle);
-                float dx=Mathf.Abs(w*c)+Mathf.Abs(h*s), dy=Mathf.Abs(w*s)+Mathf.Abs(h*c);
-                int x0=Mathf.Max(0,Mathf.FloorToInt(center.x-dx));
-                int y0=Mathf.Max(0,Mathf.FloorToInt(center.y-dy));
-                int x1=Mathf.Min(MapWidth,Mathf.CeilToInt(center.x+dx));
-                int y1=Mathf.Min(MapHeight,Mathf.CeilToInt(center.y+dy));
-                Color32 inside=fill,edge=border;
-                for(int y=y0;y<y1;y++)
-                for(int x=x0;x<x1;x++)
-                {
-                    float u=x+.5f-center.x,v=y+.5f-center.y;
-                    float inset=Mathf.Min(w-Mathf.Abs(u*c+v*s),h-Mathf.Abs(v*c-u*s));
-                    if(inset>=0) tileColors[(MapHeight-1-y)*MapWidth+x]=inset<1?edge:inside;
-                }
-            }
-            foreach(var link in layout.Connections)
-            {
-                Vector2 a=at(link.Start), b=at(link.End), v=b-a;
-                Color c=link.Type==ConnectionType.Stairs?Gold:Grey;
-                Quad((a+b)*.5f,v.magnitude*.5f,scale*2,Mathf.Atan2(v.y,v.x),Tint(c,.4f),c);
-            }
-            foreach(var room in layout.Rooms)
-            {
-                var halves=room.Size*(.5f*scale);
-                Color c=room.Type==RoomType.Boss?Ember:Grey;
-                Quad(at(room.Center),halves.x,halves.z,-yaw,Tint(c,.28f),c);
-            }
-            floorPlan.SetPixels32(tileColors);
-            floorPlan.Apply(false);
-            Image(floorPlan,0,0,MapWidth,MapHeight,White);
-        }
-
-        void Map(bool large)
-        {
-            float x=large?187:1057,y=large?109:23,w=large?906:MapWidth,h=large?391:MapHeight;
-            Fill(x,y,w,h,A(Ink,large?.70f:.83f));
-            GUI.BeginGroup(new Rect(x,y,w,h));
-            var camera=d.Camera.transform;
-            var layout=d.Layout;
-            float scale=3.35f, yaw=large?0:camera.eulerAngles.y;
-            Vector3 origin=camera.position;
-            if (large && layout!=null)
-            {
-                Bounds bounds=new(origin,Vector3.one);
-                foreach(var room in layout.Rooms) bounds.Encapsulate(new Bounds(room.Center,room.Size));
-                scale=Mathf.Min((w-56)/bounds.size.x,(h-56)/bounds.size.z);
-                origin=bounds.center;
-            }
-            float rad=yaw*Mathf.Deg2Rad, cos=Mathf.Cos(rad), sin=Mathf.Sin(rad);
-            Vector2 At(Vector3 world)
-            {
-                var p=(world-origin)*scale;
-                return new Vector2(w*.5f+p.x*cos-p.z*sin,h*.5f-p.z*cos-p.x*sin);
-            }
-            if (!large && layout!=null) MiniFloors(layout,At,rad,scale);
-            else if (layout!=null)
-            {
-                foreach(var link in layout.Connections)
-                {
-                    var a=At(link.Start); var b=At(link.End);
-                    Line(a.x,a.y,b.x,b.y,link.Type==ConnectionType.Stairs?Gold:Grey,Mathf.Max(2,4*scale));
-                }
-                foreach(var room in layout.Rooms)
-                {
-                    var p=At(room.Center);
-                    var s=room.Size*scale;
-                    Color c=room.Type==RoomType.Boss?Ember:Grey;
-                    Frame(p.x-s.x/2,p.y-s.z/2,s.x,s.z,Tint(c,.32f),c);
-                }
-            }
-            foreach(var m in d.Markers)
-            {
-                var p=At(m.Position);
-                if (p.x<5 || p.y<5 || p.x>w-5 || p.y>h-5) continue;
-                switch(m.Symbol)
-                {
-                    case MapSymbol.Enemy: Dot(p.x,p.y,5,Red); break;
-                    case MapSymbol.Boss: Diamond(p.x,p.y,8,Ember); break;
-                    case MapSymbol.Elite: Diamond(p.x,p.y,5,Gold); break;
-                    case MapSymbol.Loot:
-                        if (m.Rarity>=Rarity.Legendary) Icon(UiArt.Star,p.x-9,p.y-9,18,Rarities[(int)m.Rarity]);
-                        break;
-                    case MapSymbol.Chest: Fill(p.x-3,p.y-3,7,7,Gold); break;
-                    case MapSymbol.Exit:
-                    case MapSymbol.Waypoint: Icon(UiArt.Crystal,p.x-9,p.y-9,18,Teal); break;
-                    default: Diamond(p.x,p.y,5,m.Symbol==MapSymbol.Shrine?Blue:White); break;
-                }
-            }
-            var player=At(camera.position);
-            float angle=large?camera.eulerAngles.y*Mathf.Deg2Rad:0;
-            var forward=new Vector2(Mathf.Sin(angle),-Mathf.Cos(angle));
-            var tip=player+forward*9;
-            var side=new Vector2(-forward.y,forward.x)*6;
-            var left=player-forward*6-side;
-            var right=player-forward*6+side;
-            Line(left.x,left.y,tip.x,tip.y,Teal,4);
-            Line(right.x,right.y,tip.x,tip.y,Teal,4);
-            GUI.EndGroup();
-            Fill(x,y,w,1,Gold); Fill(x,y+h,w,1,Gold);
-            Fill(x,y,1,h,Gold); Fill(x+w,y,1,h,Gold);
-            if (large)
-            {
-                Fill(x,y+h+1,w,32,A(Ink,.85f));
-                Label(x,y+h+1,w,32,"Teal   Waypoint / Exit      •      Red   Enemy      •      Gold   Elite / Chest      •      Star   Treasure",16,White);
-            }
-            else Label(x,y+h+2,w,25,"Tab   /   Map",14,Gold,Right);
-        }
     }
 }

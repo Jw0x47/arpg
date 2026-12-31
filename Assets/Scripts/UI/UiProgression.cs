@@ -87,23 +87,87 @@ namespace Ashenfall.UI
 
         void ResetView() { pan=Vector2.zero; zoom=1; dragging=false; }
 
-        // Trim links before rotating the line texture, which also rotates the GUI clip.
-        static bool ClipAxis(float p,float delta,float limit,ref float start,ref float end)
+        static readonly Rect PassiveView=new(59,109,798,554);
+        UiCanvasBuffer passiveLinks;
+        Texture2D linkTexture;
+        readonly List<(Vector2 a,Vector2 b,bool active)> cachedLinks=new();
+        readonly List<(Vector2 a,Vector2 b,bool active)> links=new();
+
+        void ProjectNodes(Dictionary<int,Vector2> positions,List<(Vector2 a,Vector2 b,bool active)> edges)
         {
-            if (Mathf.Abs(delta)<.001f) return p>=0 && p<=limit;
-            float a=-p/delta,b=(limit-p)/delta;
-            start=Mathf.Max(start,Mathf.Min(a,b));
-            end=Mathf.Min(end,Mathf.Max(a,b));
-            return end>start;
+            float extent=.001f;
+            foreach(var node in d.Nodes) extent=Mathf.Max(extent,node.Position.magnitude);
+            positions.Clear();
+            edges.Clear();
+            Vector2 center=PassiveView.size*.5f+pan;
+            foreach(var node in d.Nodes)
+                positions[node.Id]=center+new Vector2(node.Position.x,-node.Position.y)*(243*zoom/extent);
+            foreach(var node in d.Nodes)
+                foreach(int neighbor in node.Neighbors)
+                    if(positions.TryGetValue(neighbor,out var q))
+                        edges.Add((positions[node.Id],q,node.Allocated));
+        }
+
+        static void RasterLinks(UiCanvasBuffer buffer,List<(Vector2 a,Vector2 b,bool active)> edges)
+        {
+            buffer.Clear();
+            // Allocated strokes go last so reciprocal unallocated edges cannot obscure them.
+            for(int pass=0;pass<2;pass++)
+                foreach(var (a,b,active) in edges)
+                    if(active==(pass==1))
+                        buffer.Stroke(a,b,active?3:1.5f,active?Gold:Tint(Grey,.57f));
+        }
+
+        void DrawLinks()
+        {
+            if(!Painting) return;
+            // Exact projected endpoints capture pan, zoom and graph changes as well as allocation.
+            bool dirty=!linkTexture || links.Count!=cachedLinks.Count;
+            for(int i=0;!dirty && i<links.Count;i++) dirty=!links[i].Equals(cachedLinks[i]);
+            if(dirty)
+            {
+                passiveLinks ??= new UiCanvasBuffer(798,554);
+                RasterLinks(passiveLinks,links);
+                linkTexture=passiveLinks.Upload();
+                cachedLinks.Clear();
+                cachedLinks.AddRange(links);
+            }
+            Image(linkTexture,0,0,PassiveView.width,PassiveView.height,Color.white);
+        }
+
+        // Headless QA uses a separate CPU buffer and never changes the current view or cache.
+        public bool PassiveLinkBoundsCheck(int width,int height)
+        {
+            if(width<=0 || height<=0 || d?.Nodes==null) return false;
+            var edges=new List<(Vector2 a,Vector2 b,bool active)>();
+            ProjectNodes(new(),edges);
+            using var buffer=new UiCanvasBuffer(798,554);
+            RasterLinks(buffer,edges);
+            var screen=ScreenMatrix(width,height);
+            var local=screen*Matrix4x4.Translate(PassiveView.position);
+            bool visible=false;
+            foreach(var (a,b,_) in edges)
+            {
+                for(int i=0;i<=8;i++)
+                {
+                    Vector2 p=Vector2.Lerp(a,b,i/8f);
+                    Vector2 pixel=local.MultiplyPoint3x4(p);
+                    if(Vector2.Distance(pixel,screen.MultiplyPoint3x4(PassiveView.position+p))>.01f) return false;
+                    if(!PassiveView.Contains(PassiveView.position+p)) continue;
+                    if(pixel.x<0 || pixel.y<0 || pixel.x>=width || pixel.y>=height ||
+                       buffer.Pixel((int)p.x,(int)p.y).a==0) return false;
+                    visible=true;
+                }
+            }
+            return visible;
         }
 
         void Passives()
         {
             Header("Passive constellation");
             const int w=798,h=554;
-            const float cx=w/2f,cy=h/2f;
             var e=Event.current;
-            var view=new Rect(59,109,w,h);
+            var view=PassiveView;
             if(view.Contains(e.mousePosition))
             {
                 if(e.type==EventType.ScrollWheel)
@@ -119,36 +183,41 @@ namespace Ashenfall.UI
             if(dragging && e.type==EventType.MouseDrag) { pan+=e.delta; e.Use(); }
             pan=Vector2.ClampMagnitude(pan,245*zoom);
             Frame(view.x,view.y,w,h,Ink,Border);
-            GUI.BeginGroup(view);
+            UiNode selected;
+            BeginGroup(view);
+            try { DrawConstellation(e,out selected); }
+            finally { EndGroup(); }
+
+            Section(884,115,333,$"PASSIVE POINTS     /     {d.Hero.PassivePoints}");
+            if(selected!=null)
+            {
+                var n=selected;
+                var c=n.Keystone.HasValue?Ember:Teal;
+                Seal(1050,236,60,n.Keystone.HasValue?UiArt.Skills[(int)n.Keystone.Value*3]:UiArt.Crystal,c);
+                Label(885,315,330,28,n.Keystone.HasValue?"K E Y S T O N E":"P A S S I V E",15,c);
+                Label(885,346,330,41,n.Name,24,White,Center,true);
+                Label(891,391,318,97,n.Description,17,Grey,Center,false,true);
+                if(Button(884,497,333,49,n.Allocated?"Allocated":n.Available?"Allocate point":"Unavailable",
+                    true,!n.Allocated && n.Available)) actions.Allocate?.Invoke(n.Id);
+            }
+            Label(884,563,333,33,"Drag to pan   /   Scroll to zoom",16,Grey);
+            if(Button(884,606,333,41,"Reset view")) ResetView();
+        }
+
+        void DrawConstellation(Event e,out UiNode selected)
+        {
+            const int w=798,h=554;
+            const float cx=w/2f,cy=h/2f;
             var center=new Vector2(cx,cy)+pan;
             Image(art.Haze,center.x-415,center.y-415,830,830,Tint(Blue,.30f));
             for(int i=0;i<90;i++)
                 Dot(i*271%w,i*173%h,i%4==0?2:1,A(Grey,.43f));
-            float extent=.001f;
-            foreach(var node in d.Nodes) extent=Mathf.Max(extent,node.Position.magnitude);
-            points.Clear();
-            UiNode selected=null;
+            ProjectNodes(points,links);
+            DrawLinks();
+            selected=null;
             foreach(var node in d.Nodes)
-            {
-                points[node.Id]=center+new Vector2(node.Position.x,-node.Position.y)*(243*zoom/extent);
                 if(node.Id==nodeId || selected==null || (node.Keystone.HasValue && nodeId<0 && selected.Keystone==null))
                     selected=node;
-            }
-            foreach(var node in d.Nodes)
-            {
-                Vector2 p=points[node.Id];
-                foreach(int neighbor in node.Neighbors)
-                    if(points.TryGetValue(neighbor,out var q))
-                    {
-                        Vector2 delta=q-p;
-                        float start=0,end=1;
-                        if(!ClipAxis(p.x,delta.x,w,ref start,ref end) ||
-                           !ClipAxis(p.y,delta.y,h,ref start,ref end)) continue;
-                        var a=p+start*delta;
-                        var b=p+end*delta;
-                        Line(a.x,a.y,b.x,b.y,node.Allocated?Gold:Tint(Grey,.47f),node.Allocated?3:1.5f);
-                    }
-            }
             Seal(center.x,center.y,25*zoom,UiArt.Flame,Gold);
             foreach(var node in d.Nodes)
             {
@@ -167,21 +236,6 @@ namespace Ashenfall.UI
                 if(key) Icon(UiArt.Skills[(int)node.Keystone.Value*3],p.x-r*.7f,p.y-r*.7f,r*1.4f,c);
                 else Diamond(p.x,p.y,r*.43f,c);
             }
-            GUI.EndGroup();
-            Section(884,115,333,$"PASSIVE POINTS     /     {d.Hero.PassivePoints}");
-            if(selected!=null)
-            {
-                var n=selected;
-                var c=n.Keystone.HasValue?Ember:Teal;
-                Seal(1050,236,60,n.Keystone.HasValue?UiArt.Skills[(int)n.Keystone.Value*3]:UiArt.Crystal,c);
-                Label(885,315,330,28,n.Keystone.HasValue?"K E Y S T O N E":"P A S S I V E",15,c);
-                Label(885,346,330,41,n.Name,24,White,Center,true);
-                Label(891,391,318,97,n.Description,17,Grey,Center,false,true);
-                if(Button(884,497,333,49,n.Allocated?"Allocated":n.Available?"Allocate point":"Unavailable",
-                    true,!n.Allocated && n.Available)) actions.Allocate?.Invoke(n.Id);
-            }
-            Label(884,563,333,33,"Drag to pan   /   Scroll to zoom",16,Grey);
-            if(Button(884,606,333,41,"Reset view")) ResetView();
         }
 
         void Journal()

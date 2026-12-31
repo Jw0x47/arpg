@@ -8,13 +8,15 @@ namespace Ashenfall.UI
     // Original line art in a 32-unit grid. Rasterize at double density once per symbol.
     sealed class UiArt : IDisposable
     {
-        public readonly Texture2D Glass, Disc, Ring, Haze, Slate, Edge, Jewel;
+        public readonly Texture2D Above, Below, Glass, Disc, Ring, Haze, Slate, Edge, Jewel;
         readonly List<Texture2D> textures = new();
         readonly Dictionary<string, Texture2D> symbols = new();
         readonly Texture2D[] sweeps = new Texture2D[41];
 
         public UiArt()
         {
+            Above = Paint(32, (p, d) => Alpha(16*Mathf.Min(1-p.y,(1+p.y-2*Mathf.Abs(p.x))*.4472f)));
+            Below = Paint(32, (p, d) => Alpha(16*Mathf.Min(1+p.y,(1-p.y-2*Mathf.Abs(p.x))*.4472f)));
             Jewel = Paint(64, (p, d) => Alpha((1 - Mathf.Abs(p.x) - Mathf.Abs(p.y)) * 32));
             Disc = Paint(128, (p, d) => Alpha(64 - d * 64));
             Ring = Paint(128, (p, d) => Alpha(Mathf.Min(64 - d * 64, d * 64 - 60)));
@@ -134,5 +136,92 @@ namespace Ashenfall.UI
             WeaponType.Bow => Bow, WeaponType.HeaterShield or WeaponType.TowerShield => Shield,
             WeaponType.Greatsword or WeaponType.Dagger => Blade, _ => Armor[(int)slot]
         };
+    }
+
+    // Logical pixels, top-left origin. Only the backing array uses bottom-up texture rows.
+    sealed class UiCanvasBuffer : IDisposable
+    {
+        readonly Color32[] pixels;
+        readonly int width,height;
+        Texture2D texture;
+
+        public UiCanvasBuffer(int width,int height)
+        {
+            this.width=width;
+            this.height=height;
+            pixels=new Color32[width*height];
+        }
+
+        public void Clear() => Array.Clear(pixels,0,pixels.Length);
+
+        public Texture2D Upload()
+        {
+            texture ??= new Texture2D(width,height,TextureFormat.RGBA32,false)
+                { hideFlags=HideFlags.HideAndDontSave,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear };
+            texture.SetPixels32(pixels);
+            texture.Apply(false);
+            return texture;
+        }
+
+        public void Dispose() { if(texture) UnityEngine.Object.Destroy(texture); }
+
+        public Color32 Pixel(int x,int y) => pixels[(height-1-y)*width+x];
+
+        void Paint(int x,int y,Color32 color,float coverage)
+        {
+            if(coverage<=0) return;
+            int index=(height-1-y)*width+x;
+            if(coverage>=1 && color.a==255) { pixels[index]=color; return; }
+            Color src=color, dst=pixels[index];
+            float alpha=src.a*Mathf.Min(1,coverage);
+            float combined=alpha+dst.a*(1-alpha);
+            if(combined<=0) return;
+            Color result=Color.LerpUnclamped(dst,src,alpha/combined);
+            result.a=combined;
+            pixels[index]=result;
+        }
+
+        public void Stroke(Vector2 a,Vector2 b,float width,Color color)
+        {
+            Vector2 v=b-a;
+            Box((a+b)*.5f,new Vector2(v.magnitude*.5f,width*.5f),Mathf.Atan2(v.y,v.x),color,color,0);
+        }
+
+        // Sample signed distance to the nearest edge at pixel centres, including
+        // a one-pixel coverage ramp on both the outline and the interior.
+        public void Box(Vector2 center,Vector2 half,float angle,Color32 fill,Color32 edge,float border)
+        {
+            float c=Mathf.Cos(angle),s=Mathf.Sin(angle);
+            float dx=Mathf.Abs(half.x*c)+Mathf.Abs(half.y*s)+1;
+            float dy=Mathf.Abs(half.y*c)+Mathf.Abs(half.x*s)+1;
+            int x0=Mathf.Max(0,Mathf.FloorToInt(center.x-dx)), x1=Mathf.Min(width,Mathf.CeilToInt(center.x+dx));
+            int y0=Mathf.Max(0,Mathf.FloorToInt(center.y-dy)), y1=Mathf.Min(height,Mathf.CeilToInt(center.y+dy));
+            for(int y=y0;y<y1;y++)
+            for(int x=x0;x<x1;x++)
+            {
+                float u=x+.5f-center.x,v=y+.5f-center.y;
+                float coverage=.5f+Mathf.Min(half.x-Mathf.Abs(u*c+v*s),half.y-Mathf.Abs(v*c-u*s));
+                if(coverage<=0) continue;
+                Color32 color=border<=0 || coverage>=border+1 ? fill :
+                    coverage<=border ? edge : Color32.Lerp(edge,fill,coverage-border);
+                Paint(x,y,color,coverage);
+            }
+        }
+
+        // Draw filled triangles and dots directly so elevation never depends on font coverage.
+        public void Elevation(Vector2 center,float delta,float radius,Color color)
+        {
+            int sign=delta>2.5f ? 1 : delta< -2.5f ? -1 : 0;
+            int x0=Mathf.Max(0,Mathf.FloorToInt(center.x-radius-1)), x1=Mathf.Min(width,Mathf.CeilToInt(center.x+radius+1));
+            int y0=Mathf.Max(0,Mathf.FloorToInt(center.y-radius-1)), y1=Mathf.Min(height,Mathf.CeilToInt(center.y+radius+1));
+            for(int y=y0;y<y1;y++)
+            for(int x=x0;x<x1;x++)
+            {
+                float u=x+.5f-center.x,v=y+.5f-center.y;
+                float inset=sign==0 ? radius*.72f-Mathf.Sqrt(u*u+v*v) :
+                    Mathf.Min(radius-sign*v,(radius+sign*v-2*Mathf.Abs(u))*.4472f);
+                Paint(x,y,color,inset+.5f);
+            }
+        }
     }
 }

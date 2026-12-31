@@ -37,6 +37,7 @@ namespace Ashenfall.UI
     // Keep a single instance per session. Game owns state and refreshes dynamic values.
     public sealed class UiData
     {
+        public VaultUiData Vault = new();
         public GameState State;
         public CharacterState Hero;
         public StatBlock Stats = StatBlock.Baseline;
@@ -62,6 +63,7 @@ namespace Ashenfall.UI
     // Handlers validate requests against live game state and report outcomes via Notify.
     public sealed class UiActions
     {
+        public VaultUiActions Vault = new();
         public Action<PanelId> PanelRequested;
         public Action<int, Class, bool, int?> Create;
         public Action<int> Load, Delete;

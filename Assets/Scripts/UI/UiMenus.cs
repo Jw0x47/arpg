@@ -137,19 +137,21 @@ namespace Ashenfall.UI
                     o.MusicVolume=Slider(386,"Music volume",o.MusicVolume,0,1);
                     if (Button(355,466,274,47,"Head bob   "+(o.HeadBob?"On":"Off"),o.HeadBob)) o.HeadBob=!o.HeadBob;
                     if (Button(650,466,275,47,"Invert Y   "+(o.InvertY?"On":"Off"),o.InvertY)) o.InvertY=!o.InvertY;
+                    if (Button(355,523,570,43,"Relaxed Vault Timer   "+(o.RelaxedVaultTimer?"On":"Off"),o.RelaxedVaultTimer))
+                        o.RelaxedVaultTimer=!o.RelaxedVaultTimer;
                     if (GUI.changed || Event.current.type==EventType.Used) actions.ApplyOptions?.Invoke(o);
                 }
                 else
                 {
                     string[] keys={"WASD   /   Mouse","Shift   /   Space","Left Alt   /   V","LMB   RMB   Q   E   R   F",
-                        "C","1   2   3   4   5","G   /   Z","Tab","I   /   K","P   /   J","Esc   /   F1"};
-                    string[] help={"Move   /   Look","Sprint   /   Jump","Dash in movement direction","Cast socketed skill",
-                        "Hold block, time a parry","Use flask","Interact   /   Cycle loot filter","Overlay map",
+                        "C","1   2   3   4   5","G   /   Z","Tab   /   B","H   /   Shift + H","I   /   K","P   /   J","Esc   /   F1"};
+                    string[] help={"Move   /   Look","Sprint   /   Jump or air-jump","Dash where you aim","Cast socketed skill",
+                        "Hold block, time a parry","Use flask","Interact   /   Cycle loot filter","Overlay map   /   Vault Bingo","Hunter Sense   /   Change filter",
                         "Inventory   /   Skill gems","Passives   /   Journal","Pause or close   /   Options"};
                     for (int i=0;i<keys.Length;i++)
                     {
-                        Label(355,139+38*i,230,36,keys[i],17,Gold,Left,true);
-                        Label(588,139+38*i,337,36,help[i],17,White,Right);
+                        Label(355,132+36*i,230,36,keys[i],17,Gold,Left,true);
+                        Label(588,132+36*i,337,36,help[i],17,White,Right);
                     }
                 }
                 if (Button(355,580,570,48,"Back",true)) Request(d.State==GameState.Title?PanelId.None:PanelId.Pause);
