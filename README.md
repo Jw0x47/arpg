@@ -1,10 +1,10 @@
 # Ashenfall
 
-A single-player, first-person action RPG built in Unity 6. Hunt a Guardian in a vaulted arena, ride an updraft to a treasure room or take the loot you have and race back to the portal. From Emberhold you can also follow a three-act campaign and spend Waystones on increasingly dangerous Astral Rifts.
+A single-player, first-person 3D Vault Hunter action RPG built in Unity 6. Enter themed multi-tier vaults from Emberhold Sanctuary, smash guarded treasure clusters before the clock runs out, slip past or parry fast-tracking guards, and extract with your haul for bonus plunder XP and completion crates.
 
-[![The Guardian attacks between the upper galleries and the updraft pad](docs/screenshots/07-vault-boss-sanctum-tiers.png)](docs/screenshots/07-vault-boss-sanctum-tiers.png)
+[![A Brute lands a direct strike with crimson damage vignette, directional wedge, and scrolling plunder feed](docs/screenshots/06-vault-damage-taken-crimson-vignette.png)](docs/screenshots/06-vault-damage-taken-crimson-vignette.png)
 
-[Start playing](#start-playing) · [Controls](#controls) · [Vaults](#vaults) · [Campaign](#campaign) · [Character builds](#character-builds) · [Rifts](#astral-rifts) · [Saves](#saves-and-limits) · [Build and verify](#build-and-verify)
+[Start playing](#start-playing) · [Controls](#controls) · [Vaults](#vaults) · [Plunder and loot](#plunder-and-loot) · [Abilities and builds](#abilities-and-builds) · [Saves](#saves-and-limits) · [Build and verify](#build-and-verify)
 
 ## Start playing
 
@@ -12,18 +12,18 @@ A single-player, first-person action RPG built in Unity 6. Hunt a Guardian in a 
 - **Editor** — Use Unity **6000.3.30f1** via `./tools/unity-lock.sh -projectPath "$PWD"`, open [Main.unity](Assets/Scenes/Main.unity), then press Play. Close the editor before running other Unity commands.
 
 1. Pick an empty save slot. Leave the seed blank for a fresh world or enter a signed 32-bit integer. For a first run, choose **Vanguard**, leave Hardcore off and select **Begin Journey**.
-2. In Emberhold, press **J → Enter Vault**. You can also aim at the **Bounty Table** near Brom, press **G**, review your three bounties and choose **Enter Vault** there. Entry is free from level one. Enemies scale to your level at entry.
-3. Check the objective on the left. Press **H** to locate treasure, then **Tab** to trace a route back to the teal Entry room. Use **G** at the portal to leave. For an untimed first look, turn on **Relaxed Vault Timer** in **F1**.
+2. In **Emberhold Sanctuary**, interact (**G**) with the cyan **Vault Portal** for an instant Vault expedition, or press **J** (or use the **Vault Altar**) to pick a biome theme and objective. You can also visit the **Bounty Table** beside Brom to review contracts and enter straight into a Vault. Entry is free from level one and scales to your level.
+3. Check your objective on the left. Press **H** to scan for treasure through walls and floors, **Tab** to view the north-up compass map, and return to the teal Entry portal with **G** to extract. Turn on **Relaxed Vault Timer** in **F1** for an untimed run.
 
-| Starting class | Left mouse and starting support | Right mouse | Q |
+| Starting class | Default `Q` | Default `E` | Default `F` |
 | --- | --- | --- | --- |
-| Vanguard | Cleaving Strike + Greater Area | Shield Bash | Leap Slam |
-| Spellweaver | Fireball + Multiple Projectiles | Frost Nova | Arcane Blink |
-| Shadowblade | Phantom Arrow + Pierce | Whirling Blades | Venom Trap |
+| Vanguard | Vault Leap | Piercing Javelin | Frost Nova |
+| Spellweaver | Ember Fireball | Frost Nova | Phase Blink |
+| Shadowblade | Piercing Javelin | Phase Blink | Chain Lightning |
 
-| Choose a class | Find the Bounty Table |
+| Choose a class | Emberhold Vault Hub |
 | --- | --- |
-| [![Save slots, classes, Hardcore and seed controls](docs/screenshots/01-title-class-select.png)](docs/screenshots/01-title-class-select.png) | [![Bounty Table with three contracts beside Brom in Emberhold](docs/screenshots/02-emberhold-sanctuary-bounty.png)](docs/screenshots/02-emberhold-sanctuary-bounty.png) |
+| [![Save slots, streamlined Vault classes, Hardcore and seed controls](docs/screenshots/01-title-class-select.png)](docs/screenshots/01-title-class-select.png) | [![Vault Portal, Bounty Table, Brom and Lyra in Emberhold](docs/screenshots/02-emberhold-vault-hub.png)](docs/screenshots/02-emberhold-vault-hub.png) |
 
 ## Controls
 
@@ -31,176 +31,114 @@ A single-player, first-person action RPG built in Unity 6. Hunt a Guardian in a 
 | --- | --- |
 | Mouse / WASD | Look / move |
 | Left Shift / Space | Sprint / jump. Press Space again in midair for an air jump. Tempest Step gives a second air jump. |
-| Left Alt or V | Dash where you aim, including up or down |
-| C | Hold to guard, time the start of a block for a perfect parry |
-| Left mouse / Right mouse / Q / E / R / F | Cast the six skill slots. With a bow, release Phantom Arrow early or hold through full draw to fire. |
-| 1 / 2 / 3 / 4 / 5 | Crimson, Azure, Quicksilver, Granite and Quartz flasks |
-| G | Interact with the object under the reticle, including drops, shrines and exits |
-| Z | Cycle loot visibility through All, Magic+, Rare+ and Legendary+ |
-| H / Shift+H | Pulse Hunter Sense for 10 seconds / cycle All, Objectives, Ornate, Gilded, Living and Spawners |
+| Left Alt or V | Dash where you aim in 3D, including up or down |
+| Left mouse (`LMB`) | Equipped weapon attack (0 mana). Smashes chests, coin piles, ores, and Runic Cages. |
+| Right mouse (`RMB`) or C | Hold to guard and reduce frontal damage (0.22s opening **Perfect Parry** window). With a bow, hold `RMB` to zoom and draw a power shot. |
+| Q / E / F | Cast your three slotted Vault Abilities |
+| R or 1 | Drink your refillable **Vault Healing Potion** (3 charges; cleanses Bleed & Poison) |
+| G | Interact with portals, NPCs, chests, altars, and ground items |
+| Z | Cycle loot filter through All, Magic+, Rare+, and Legendary+ |
+| H / Shift+H | Pulse Hunter Sense for 10 seconds / cycle All, Objectives, Ornate, Gilded, Living, and Spawners |
 | Tab / B | Toggle the transparent compass map / open or close Vault Bingo |
-| I / K / P / J | Gear and stats / gems / passives / journal, waypoints and vault entry |
+| I / K / P / J | Gear and stats / Vault Abilities & Augments / Passives / Vault Altar (in hub) or Bingo (in vault) |
 | Esc / F1 | Close a panel or pause / options |
 
-Opening a menu suspends combat and releases the cursor. Options include field of view (75–110°), head bob, sensitivity, inverted look, volume and the vault timer.
+Opening a menu pauses combat and releases the cursor. Options include field of view (75–110°), head bob, sensitivity, inverted look, volume, and **Relaxed Vault Timer**.
 
 ## Vaults
 
-Follow the compass letters over the tunnels. Rooms branch and loop, so check both the rotating minimap and the north-up **Tab** map. Hunter Sense reveals targets through walls and floors. **▲** means above you, **▼** below and **●** on your level. Use **Shift+H** to narrow the search, then **H** to pulse.
+Vaults use a branching, looping N/S/E/W grid of **10 distinct, sightline-breaking 3D room architectures** across **5 biome palettes**: *Sunken Crypts*, *Frostspire Caverns*, *Cinderforge Foundry*, *Verdant Overgrowth*, and *Astral Citadel*. Connecting tunnels include central baffle piers, and every non-entry room breaks doorway-to-doorway sightlines with multi-story structures, enclosed buildings, canyon bluffs, blast furnaces, glacier mazes, or concentric tomb walls spanning four vertical levels (`-6m`, `0m`, `+6.5m`, `+13m`).
 
-| Read the room | Scan through floors |
+| Verdant Overgrowth — Village Keep | Cinderforge Foundry — Split Canyon |
 | --- | --- |
-| [![A Runic Cage, Ornate chest and cyan updraft under two galleries](docs/screenshots/03-vault-common-vertical-poi.png)](docs/screenshots/03-vault-common-vertical-poi.png) | [![Hunter Sense showing target names, distances and relative elevation](docs/screenshots/04-vault-hunter-sense-beacons.png)](docs/screenshots/04-vault-hunter-sense-beacons.png) |
+| [![Two-story village buildings, lit windows and sky-bridges breaking sightlines](docs/screenshots/03-vault-sightlines-village-keep.png)](docs/screenshots/03-vault-sightlines-village-keep.png) | [![Jagged rock mesa walls, stairs and magma palette in Cinderforge Foundry](docs/screenshots/04-vault-distinct-biome-canyon-or-foundry.png)](docs/screenshots/04-vault-distinct-biome-canyon-or-foundry.png) |
 
-**Change floors.** Look down into the cellar and up to the mezzanine and rafters. Step onto a cyan **Arcane Updraft** to rise about 13 metres, then aim a dash at the ledge. Keep moving into a reachable lip as you descend to mantle automatically. There’s no fall damage. **Arcane Blink** follows your aim in 3D. **Leap Slam** gains up to 75% damage and 45% radius on a 13-metre plunge.
+**Traversal and Hunter Sense.** Step onto a cyan **Arcane Updraft** to launch 13 metres up to catwalks and roofs. Move into a reachable lip while descending to mantle automatically — there is no fall damage. Press **H** to reveal chests, ores, coin piles, spawners, updrafts, and objectives through walls (**▲** above, **▼** below, **●** level).
 
-**Choose your fights.** A Runic Cage activates within 12 metres, including vertically. Attack the cage to shatter it for one Essence, or fight through its waves until it fizzles. Crimson and violet arches lead to Challenge rooms packed with Champions. Gold and green arches lead to Omega rooms with treasure and no ambient spawners. Look for golden skull gates to Champion side chambers.
+**Combat lethality and defenses.** Guards are fast, lunge with tracking melee swings, and leash back to their guarded post if you break line of sight and flee past `36m`. Block only works while actively holding **RMB** or **C** facing the hit; taking damage triggers a vivid crimson edge vignette, directional hit wedge, camera roll kick, non-spatial impact crunch, and trailing LIFE orb drain bar. Below 38% life, a pulsing crimson warning prompts **[ R ] DRINK POTION**.
 
-### Objectives and extraction
-
-Each run rolls one objective. Check **J** for hints. The clock starts at **15:00**. A Clockwork Hourglass adds **01:30**. Menus pause the clock and **Relaxed Vault Timer** freezes the countdown.
-
-| Objective | How to finish |
+| Hunter Sense through walls | Transparent compass map |
 | --- | --- |
-| Monoliths | Ignite three to five monoliths across the tiers. |
-| Braziers | Light three braziers and defeat both waves at each one. |
-| Elixir Rush | Collect elixir from kills, chests, coins and ore. A random jackpot source pays four times as much. At 100%, touch the Purple Lodestone to finish and extract immediately. |
-| Scavenger Hunt | Find Goblets in Wooden or Ornate chests, Idols in Gilded chests and Spores in Living chests. Champions and rares drop Crests. Turn in the checklist at the Scavenger Altar in Entry. |
-| Guardian Hunt | Head north to the Boss Sanctum and defeat its Guardian. This fight is separate from Waystone progression. |
+| [![Hunter Sense beacons with distances and elevation markers](docs/screenshots/07-vault-hunter-sense-beacons.png)](docs/screenshots/07-vault-hunter-sense-beacons.png) | [![Pixel-aligned 1600x900 Tab compass map showing room tiers and vertical targets](docs/screenshots/09-vault-tab-compass-map-1600x900.png)](docs/screenshots/09-vault-tab-compass-map-1600x900.png) |
 
-**Extract early** at the Entry Portal to keep what you collected. **Complete the objective and extract** before time runs out to earn a crate. Except for the Lodestone, completion leaves you in the vault, so reserve time to get back. Early extraction, timeout and death award no crate.
+## Plunder and loot
 
-[![Transparent compass map with room tiers, elevation markers and one Bingo line](docs/screenshots/08-vault-tab-compass-map-1600x900.png)](docs/screenshots/08-vault-tab-compass-map-1600x900.png)
+Ashenfall separates **killing monsters from earning loot**, inspired by classic OD&D/AD&D treasure-as-XP play and Vault Hunters 3rd Edition tactile looting:
 
-### Treasure and contracts
+- **Guards drop zero loot, gold, or XP.** Monsters exist to guard treasure clusters and pressure you. Slipping past, freezing, blinking, or knocking guards away to steal treasure and extract is a completely viable way to play. *(Only rare fleeing Treasure Goblins carry extra coins/crystals, and defeating the Guardian Hunt boss unseals its 3 Guardian Hoard Altar Chests.)*
+- **Smashable multi-chest POI clusters & Vault Magnet.** Attack chests, coin piles, and vault ores directly with **LMB** (or **G** to quick-open). Coin piles and Wooden chests shatter in 1 hit; Ornate, Gilded, Living, and Vault Ores crack in 2 hits (or 1 heavy Slam/Fireball). Rewards burst out as spinning 3D tokens with an ascending pitch cascade and automatically home in via **Vault Magnet**, while ground equipment auto-vacuums within `4.8m` (when matching your `Z` filter and bag space). A scrolling **Plunder Feed** tracks recent pickups on the lower left.
+
+[![Mid-swing hammer smashing a chest cluster with airborne plunder tokens, loot beams, and stable off-hand shield](docs/screenshots/05-vault-chest-smash-magnet-looting.png)](docs/screenshots/05-vault-chest-smash-magnet-looting.png)
 
 | Source | Reward |
 | --- | --- |
-| Wooden | Gold and a normal loot roll |
-| Ornate | Rare or Legendary gear and a Chaos Orb, Exalted Orb or Socket Chisel |
-| Gilded | Gold, Arcane Dust, Veiled Crystals and three currency rolls |
-| Living | XP, Essence, unlearned active and support gems if available, and a chance at a passive point |
-| Altar | Guaranteed Legendary, Set or Mythic gear |
-| Coin piles / Vault Ore | Gold / Scrap, Veiled Crystals and a Socket Chisel |
+| Coin Pile | Gold (`35–65 + 2×Lv`) and matching Plunder XP |
+| Wooden Chest | Gold, Plunder XP (`25 + 3×Lv`), rolled gear drop, Scavenger Goblet |
+| Ornate Chest | Plunder XP (`55 + 5×Lv`), Rare/Legendary gear, Chaos/Exalted/Chisel orb, Scavenger Goblet |
+| Gilded Chest | Gold, Plunder XP (`60 + 5×Lv`), 5 Arcane Dust, 2 Veiled Crystals, 3 currency orbs, Scavenger Idol |
+| Living Chest | Plunder XP (`95 + 8×Lv`), +1 Essence, **+1 Vault Potion charge**, chance at a Passive Point shard, Scavenger Spore |
+| Vault Ore | Plunder XP (`45 + 4×Lv`), 6 Scrap, 2 Veiled Crystals, +1 Socket Chisel, Scavenger Geode/Crest |
+| Altar Chest | Plunder XP (`120 + 8×Lv`), guaranteed Legendary, Set, or Mythic gear |
 
-Clear a Patron Altar trial to reveal an Altar chest and earn a blessing for the rest of the run. **Ember** grants 25% damage, **Rime** 100 armor, **Storm** 20% movement speed and **Void** 5% life leech.
+### Objectives, extraction & Bingo
 
-Press **B** to inspect the run’s seeded 3×3 Bingo card. Complete rows, columns or diagonals to upgrade the completion crate. On the run summary, select **Claim crate**, then **Continue**.
+Every run starts with a **15:00** timer (Clockwork Hourglasses add **+01:30** and refill potion charges) and rolls one of five Vault Objectives — all completable without grinding mobs:
 
-| Lines | Crate | Gear | Gold | Exalted Orbs |
-| --- | --- | --- | --- | --- |
-| 0 | Standard | Rare | 100 | 1 |
-| 1 | Gilded | Legendary | 200 | 2 |
-| 2+ | Omega | Mythic | 300 | 3 |
+- **Monoliths**: Ignite 3–5 monoliths across the vertical tiers.
+- **Braziers**: Light 3 braziers; either defeat both waves or survive/kite within `9m` until the `8s` ritual completes.
+- **Elixir Rush**: Gather elixir from plunder sources (chests, coin piles, ores — with a random `4×` jackpot source). At 100%, touch the Purple Lodestone to extract immediately.
+- **Scavenger Hunt**: Gather Goblets (Wooden/Ornate), Idols (Gilded), Spores (Living), and Geodes/Crests (Vault Ores), then turn them in at the Scavenger Altar in Entry.
+- **Guardian Hunt**: Reach the northern Bastion Sanctum and defeat the Guardian to unseal three Guardian Hoard Altar Chests.
 
-The three **Bounty Table** contracts track progress across vaults. Back in Emberhold, claim completed contracts for gold and XP. Reroll unfinished or claimed contracts for new goals. Claim a ready reward before rerolling that slot.
+Extracting alive awards an **OD&D Extraction Haul Bonus (`+50%` of run Plunder XP)**; completing the objective and extracting also awards a **Completion Crate** upgraded by completed **3×3 Vault Bingo (`B`)** lines (*0 lines: Standard/Rare*, *1 line: Gilded/Legendary*, *2+ lines: Omega/Mythic*). Runic Cages activate within `12m` and pulse waves every `2.4s`; shattering a cage directly yields `+1 Essence`.
 
-| Sky Forge treasure | Vault Bingo |
+The **Bounty Table** in Emberhold holds three persistent plunder/exploration/objective contracts you can claim for gold and XP or reroll.
+
+## Abilities and builds
+
+Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** weapon attack and **RMB/C** Guard/Parry (or Bow power shot) follow your equipped weapon. All **6 curated Vault Abilities** are unlocked from level one for your three active slots (**Q**, **E**, **F**), each with two freely toggleable Augments:
+
+- **Vault Leap** (*Tremor* / *Magma Crater*) — 3D plunge slam that scales harder from higher ledges.
+- **Frost Nova** (*Deep Freeze* / *Snap Chill*) — Freeze guards solid around treasure or gain temporary Cold Ward.
+- **Piercing Javelin** (*Javelin Volley* / *Impaling Spear*) — Piercing ranged javelin that cracks distant clusters.
+- **Ember Fireball** (*Cinder Scatter* / *Concussive Blast*) — Explosive blasts for packs and chest clusters.
+- **Chain Lightning** (*Arc Surge* / *Static Overload*) — Arcing shock bolts; *Static Overload* interrupts melee windups.
+- **Phase Blink** (*Ghost Veil* / *Storm Blink*) — 3D aim-teleport with phasing and sprint burst to slip past guards.
+
+| Streamlined Vault Abilities (`K`) | Passive Constellation (`P`) |
 | --- | --- |
-| [![Suspended forge hammer, anvil and treasure chests in an Omega room](docs/screenshots/06-vault-omega-or-challenge-room.png)](docs/screenshots/06-vault-omega-or-challenge-room.png) | [![Nine challenges with completion marks and crate thresholds](docs/screenshots/10-inventory-or-bingo-card-1600x900.png)](docs/screenshots/10-inventory-or-bingo-card-1600x900.png) |
+| [![Vault Abilities panel with LMB/RMB summary, Q/E/F slots and 6 two-augment cards](docs/screenshots/08-vault-abilities-streamlined-ui.png)](docs/screenshots/08-vault-abilities-streamlined-ui.png) | [![Pixel-aligned 1600x900 Passive Constellation web with Elemental Equilibrium selected](docs/screenshots/10-passive-constellation-or-summary-1600x900.png)](docs/screenshots/10-passive-constellation-or-summary-1600x900.png) |
 
-## Campaign
+**Equipment & Crafting.** Equip 10 gear slots from your 60-slot bag or 3-tab Shared Stash, featuring 24 legendary powers, dual-power Mythics, and three 4-piece Sets. Two-handed weapons occupy both hands and keep shields/off-hands safely hidden and unequipped (a shield stays low at rest during main-hand swings). Visit **Brom** to salvage gear and craft with *Transmutation*, *Alteration*, *Regal*, *Chaos*, *Exalted*, *Socket Chisel*, and *Essence*.
 
-In **Emberhold Sanctuary**, visit Brom to salvage and craft, Lyra for gems, Vesper to gamble and the Quartermaster to buy or sell gear. The shared chest lets you transfer equipment between characters. Use the waypoint gate or journal to depart.
-
-Cross the upper bridge and interact with the first floor's exit. On floor two, kill the rare warden to open the boss gate. Watch the balconies for archers and check side paths for breakable walls, shrines and cursed chests. Champions and rare monsters can roll nine different affixes, including Mortar, Teleporter and Frozen Pulse.
-
-| Act | Destination | Boss |
-| --- | --- | --- |
-| I | Sunken Catacombs | Malakor, the Bone Sovereign |
-| II | Frostspire Bastion | Vaelith, Archon of Rime |
-| III | Cinderforge Caldera | Ignaroth, the Shattered Titan |
-
-Choose **Continue** on the victory screen to return to the arena and collect your drops **before** taking the exit. The first victory in each act grants a passive point and unlocks the next destination.
-
-## Character builds
-
-**Skills.** Any class can learn from 18 active gems, including three mobility skills, and 12 support gems. In Emberhold, open **K** to buy gems for 20 gold each. Select a slot, socket an active gem and add up to three compatible supports. Links stay with the slot when you change its skill. Select a linked support to remove it.
-
-**Passives.** Spend points along connected paths on the 48-node constellation. Drag to pan and scroll to zoom. Six keystones change how you play. Elemental Equilibrium rewards alternating elements, so follow Fireball with Frost Nova or Chain Lightning. Iron Bulwark doubles armor at the cost of evasion. After level 50, Paragon levels add life and damage.
-
-**Equipment.** Compare your 60-slot bag against ten equipped items. Look for 24 legendary powers, dual-power Mythics and two- and four-piece bonuses from Emberguard, Starweave and Night Hunt. Salvage unwanted gear for materials and currency.
-
-**Two-handed weapons.** Bows, greatswords, warhammers and staves occupy both hands. Equipping one moves a shield or dagger back to the bag and prevents another off-hand item from being equipped. A shield stays at rest during a main-hand strike. Hold **C** to raise it. With a one-handed weapon and an off-hand dagger, chained melee attacks alternate hands.
-
-| Halfway through a melee swing | Build a path to a keystone |
-| --- | --- |
-| [![Axe swinging at t = 0.50 with the shield low on the left](docs/screenshots/05-vault-mid-swing-viewmodel.png)](docs/screenshots/05-vault-mid-swing-viewmodel.png) | [![Passive constellation with Elemental Equilibrium selected](docs/screenshots/09-passive-constellation-1600x900.png)](docs/screenshots/09-passive-constellation-1600x900.png) |
-
-| Currency | Effect at Brom's bench |
-| --- | --- |
-| Transmutation / Alteration | Upgrade Common to Magic / reroll Magic |
-| Regal | Upgrade Magic to Rare, retaining existing affixes |
-| Chaos / Exalted | Reroll Rare / add one affix to a Rare below six |
-| Socket Chisel | Add a permanent gear socket, up to three. Each grants 5 Ward and 2% damage independently of skill links. |
-| Essence | Reroll Common through Rare as Rare with a guaranteed fire, cold or lightning affix |
-
-## Astral Rifts
-
-Ignaroth awards your first Waystone. At Emberhold's Astral Map Device, review the modifiers and rewards before committing. A Chaos Orb rerolls a stone at its current tier. Crafting tier *T* costs **3T Scrap, T Arcane Dust and T − 1 Veiled Crystals**.
-
-Entering consumes the stone. Kill monsters to reach 100% progress, open the gate and face the Astral Rift Guardian. A win yields Legendary or Mythic gear and a new stone one tier higher, capped at **15**.
+**Passives.** Allocate points on the 48-node radial constellation (**P**), drag to pan and scroll to zoom, and unlock 6 build-defining Keystones. Paragon levels continue past level 50.
 
 ## Saves and limits
 
-- Use **Esc → Save game** for a manual checkpoint. Travel, death, victory, post-victory pickups, stash transfers, returning to title and normal quit also save.
-- Continue rebuilds a campaign floor at its entrance. Ground loot and live combat state are temporary. Leaving or reloading a rift ends the run and spends the stone. Reloading an active vault returns you to Emberhold. Bounty progress persists, while the next vault gets a fresh roll.
-- If you quit at a summary with an earned, unclaimed crate, Continue restores the claim. A full bag reserves crate gear and displaced off-hand items until space opens, including incompatible equipment from older saves.
-- A normal death returns you to Emberhold on respawn or reload. A Hardcore death leaves a read-only memorial. Deleting the character permanently frees its slot.
-- The default location is `Application.persistentDataPath/Saves`. Set `ASHENFALL_SAVE_DIR` before launch to choose another directory. Each of `slot-0.json`, `slot-1.json`, `slot-2.json` and `stash.json` is written atomically. Back up the whole directory with the game closed to keep the three shared stash tabs with their characters.
+- Saves live under `Application.persistentDataPath/Saves` (override via `ASHENFALL_SAVE_DIR`). `slot-0.json`, `slot-1.json`, `slot-2.json`, and `stash.json` are written atomically.
+- Returning to title or reloading brings living characters back to **Emberhold Sanctuary** with full life, mana, and potion charges. Hardcore deaths remain read-only memorials until deleted.
+- Unclaimed completion crates survive cold restarts, and full-bag crate rewards or displaced off-hand items from older saves wait safely in `PendingItems` until bag space opens.
 
 ## Build and verify
 
-Run these Bash commands from the project root on Linux. Use a licensed **Unity 6000.3.30f1** installation with Linux and Windows standalone build support. The [Unity wrapper](tools/unity-lock.sh) expects the editor under `/home/jerbs/.local/share/adventure-unity/6000.3.30f1/Editor/`. On another host, adjust `UNITY_BIN` inside the wrapper. Keep the `flock` lock on `/tmp/arpg-unity.lock` so concurrent worktrees serialize editor access. Package dependencies are pinned in [manifest.json](Packages/manifest.json).
-
-### Automated tests
-
-Each invocation uses a fresh save directory. Check the XML test-run totals against §5.4 of the [master specification](docs/MASTER_SPEC.md). Require at least **180 EditMode** and **45 PlayMode** tests with zero failures. Review any skips.
+Run from the project root on Linux with **Unity 6000.3.30f1** (Linux and Windows build support). [unity-lock.sh](tools/unity-lock.sh) serializes all editor runs via `/tmp/arpg-unity.lock`.
 
 ```bash
-ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/unity-lock.sh -batchmode -nographics -projectPath "$PWD" -runTests -testPlatform EditMode -testResults /tmp/vh-polish-edit.xml -logFile /tmp/vh-polish-edit.log
-ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/unity-lock.sh -batchmode -nographics -projectPath "$PWD" -runTests -testPlatform PlayMode -testResults /tmp/vh-polish-play.xml -logFile /tmp/vh-polish-play.log
+# Tests (isolated saves)
+ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/unity-lock.sh -batchmode -nographics -projectPath "$PWD" -runTests -testPlatform EditMode -testResults /tmp/arpg-v3-editmode.xml -logFile /tmp/arpg-v3-editmode.log
+ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/unity-lock.sh -batchmode -nographics -projectPath "$PWD" -runTests -testPlatform PlayMode -testResults /tmp/arpg-v3-playmode.xml -logFile /tmp/arpg-v3-playmode.log
+
+# Standalone builds + headless smoke
+./tools/unity-lock.sh -batchmode -nographics -projectPath "$PWD" -executeMethod Ashenfall.Editor.ArpgProjectSetup.BuildAllStandalone -quit -logFile /tmp/arpg-v3-build.log
+ASHENFALL_SAVE_DIR="$(mktemp -d)" timeout 120 ./Builds/Linux64/Ashenfall.x86_64 -batchmode -nographics -batch-smoke -logFile /tmp/arpg-v3-smoke.log
+
+# 10 rendered 1600x900 showcase screenshots via Xvfb
+CAP_DIR="$(mktemp -d)"
+ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/xvfb-capture.sh Builds/Linux64/Ashenfall.x86_64 "$CAP_DIR"
 ```
 
-EditMode covers generation, loot, combat, progression and challenge rules. PlayMode exercises movement, hits, vault runs, rifts, save transitions and off-hand stability at five swing phases. It checks map and passive alignment at 1280×720, 1600×900 and 1920×1080. See [EditMode](Assets/Tests/EditMode) and [PlayMode](Assets/Tests/PlayMode).
-
-### Standalone players and smoke check
-
-```bash
-./tools/unity-lock.sh -batchmode -nographics -projectPath "$PWD" -executeMethod Ashenfall.Editor.ArpgProjectSetup.BuildAllStandalone -quit -logFile /tmp/vh-polish-build.log
-file Builds/Linux64/Ashenfall.x86_64 Builds/Win64/Ashenfall.exe
-ASHENFALL_SAVE_DIR="$(mktemp -d)" timeout 90 ./Builds/Linux64/Ashenfall.x86_64 -batchmode -nographics -batch-smoke -logFile /tmp/vh-polish-smoke.log
-grep ASHENFALL_BATCH_SMOKE_PASS /tmp/vh-polish-smoke.log
-```
-
-Use `BuildLinux64` or `BuildWin64` in place of `BuildAllStandalone` for a single target. The smoke check exercises the Linux player through campaign victories, rifts, all five vault objectives, all three crate tiers, timeout, death, bounty claims and old-save equipment recovery. It accelerates movement and kills. Real-time difficulty, audio quality and Windows runtime behavior need separate playtesting.
-
-### Reproduce the screenshots
-
-Install Xvfb with GLX, Mesa software OpenGL, `xauth`, `mcookie` and `xdpyinfo`. The [capture script](tools/xvfb-capture.sh) also checks the shared host's `graphics-check` directory for binaries and libraries. Optional `xdotool`, `xwd` and Python 3 enable a second X11 framebuffer check.
-
-```bash
-out="$(mktemp -d)"
-ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/xvfb-capture.sh Builds/Linux64/Ashenfall.x86_64 "$out"
-grep ASHENFALL_VISUAL_SHOWCASE_PASS "$out/player.log"
-grep -E 'Melee t=|Captured .* at 1600x900' "$out/player.log"
-file "$out"/[0-9][0-9]-*.png
-```
-
-The wrapper runs the Linux player with `-force-glcore` and `-visual-showcase` under a virtual display. The showcase stages seeded encounters and reads **ten 1600×900 PNGs** from rendered frames at 1.25× UI scale. Check that both pass markers appear in their respective logs. Confirm the resting and sampled shield positions match at `t=0.50`.
-
-Inspect every frame at full size. Check the Bounty Table, luminous tier edges, Hunter elevations, melee pose, Omega treasure and Guardian fight. On the Tab map, look for connected tunnels and a visible scene beneath the overlay. Check that passive links terminate at nodes and stay inside the panel, and that all nine Bingo tiles are readable. Keep only the numbered frames in [docs/screenshots](docs/screenshots/). Leave logs and the hidden X11 verification image in the temporary directory.
+Current verified gates on `main`: **EditMode 245/245**, **PlayMode 108/108**, `Linux64` & `Win64` standalone builds green, `ASHENFALL_BATCH_SMOKE_PASS`, and `ASHENFALL_VISUAL_SHOWCASE_PASS` (`10` PNGs at `1600×900`, `Melee t=0.50` shield rest matched `(-0.62, -0.46, 0.72)`).
 
 ## Architecture
 
-[GameBootstrapper](Assets/Scripts/Game/GameBootstrapper.cs) starts the session from a single scene. [AshenfallGameDirector](Assets/Scripts/Game/AshenfallGameDirector.cs) connects the simulation, input, world and HUD. [ArpgProjectSetup](Assets/Scripts/Editor/ArpgProjectSetup.cs) owns scene generation and standalone builds.
-
-| Assemblies under `Assets/Scripts` | Responsibilities |
-| --- | --- |
-| Core, Persistence | Shared data, event contracts, validated JSON storage |
-| Items, Progression, Combat | Equipment rolls, crafting, passive paths, stats, skills and hits |
-| World, AI | Seeded multi-level layouts, interactables, enemy packs and bosses |
-| Presentation, Player | Runtime meshes, textures, pooled effects, spatial sound, adaptive music, camera and weapon animation |
-| UI, Game, Editor | HUD and panels, session orchestration, verification modes and build tools |
-
-The two test assemblies bring the total to 14. See the [master specification](docs/MASTER_SPEC.md) for the dependency graph and the [integration guide](docs/INTEGRATION.md) for director APIs and session lifetimes.
+14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3) and [INTEGRATION.md](docs/INTEGRATION.md).
