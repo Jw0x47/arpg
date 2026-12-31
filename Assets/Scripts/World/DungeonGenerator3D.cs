@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Ashenfall.World
 {
-    public static class DungeonGenerator3D
+    public static partial class DungeonGenerator3D
     {
         public const float PathWidth = 6;
 

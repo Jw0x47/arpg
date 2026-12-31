@@ -6,7 +6,7 @@ using static UnityEngine.Vector3;
 
 namespace Ashenfall.World
 {
-    internal sealed class Architecture
+    internal sealed partial class Architecture
     {
         readonly WorldRuntime world;
         readonly DungeonLayoutData map;
@@ -39,6 +39,14 @@ namespace Ashenfall.World
             sun.color = town ? new Color(1,.79f,.61f) : new Color(.78f,.87f,1);
             sun.intensity = town ? .62f : .44f;
             sun.transform.rotation = Quaternion.Euler(48, -35, 0);
+
+            if (map.IsVault)
+            {
+                RenderSettings.fogDensity = .021f;
+                for (int i = 0; i < map.Rooms.Count; i++) VaultRoom(i);
+                foreach (var link in map.Connections) Tunnel(link);
+                return;
+            }
 
             var sky = Batch("Horizon", zero);
             sky.Box(down * 11, new Vector3(420, 1, 420), Pool);

@@ -15,9 +15,11 @@ namespace Ashenfall.World
         public Action<Vector3, MonsterRank> Reward;
         public Func<ItemData, bool> Pickup;
         public Action<string> Notify;
+        public Action<int> BrazierCompleted; // ObjectiveProps index, after final wave
+        public Action<int> PatronCompleted;  // Altars index, after all trial kills
     }
 
-    public sealed class WorldRuntime : MonoBehaviour
+    public sealed partial class WorldRuntime : MonoBehaviour
     {
         public DungeonLayoutData Layout { get; private set; }
         public IReadOnlyList<WorldObject> Objects => objects;
@@ -80,6 +82,7 @@ namespace Ashenfall.World
             w.restoreLighting = CaptureLighting();
             new Architecture(w).Build();
             if (layout.Act == ActId.Sanctuary) w.Sanctuary();
+            else if (layout.IsVault) w.BuildVault();
             else w.Dungeon();
             bus.Subscribe<MonsterKilledEvent>(w.OnKill);
             Physics.SyncTransforms();
@@ -146,6 +149,7 @@ namespace Ashenfall.World
         void Sanctuary()
         {
             Showcase = new Pose(Layout.PlayerSpawn + up * 1.7f, Quaternion.Euler(-6,0,0));
+            BountyTable();
             string[] names = { "Brom", "Lyra", "Vesper", "Quartermaster" };
             string[] prompts = { "Forge-Master Brom • Craft & salvage", "Lyra • Gemcutting", "Vesper • Gamble", "Quartermaster • Trade" };
             PanelId[] panels = { PanelId.Crafting, PanelId.Gems, PanelId.Gambling, PanelId.Vendor };
@@ -337,6 +341,7 @@ namespace Ashenfall.World
         void OnKill(MonsterKilledEvent e)
         {
             if (e.Monster == null || !isActiveAndEnabled) return;
+            if (Layout.IsVault) { VaultKill(e.Monster); return; }
             if (wave.Remove(e.Monster) && wave.Count == 0) NextWave();
             if (e.Monster == guardian) exit.gameObject.SetActive(true);
             if (!pending.Remove(e.Monster) || GateOpen) return;
@@ -352,6 +357,7 @@ namespace Ashenfall.World
             fortune = Mathf.Max(0,fortune - Time.deltaTime);
             conduit = Mathf.Max(0,conduit - Time.deltaTime);
             if (!hooks.Player) return;
+            if (Layout.IsVault) TickVault(Time.deltaTime);
             if (conduit > 0 && (pulse -= Time.deltaTime) <= 0)
             {
                 pulse = .72f;
