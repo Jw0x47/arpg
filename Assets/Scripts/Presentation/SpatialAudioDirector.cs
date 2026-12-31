@@ -35,6 +35,8 @@ namespace Ashenfall.Presentation
                 bus.Unsubscribe<StateChangedEvent>(State);
                 ClearVault();
                 bus.Unsubscribe<HitEvent>(Hit);
+                bus.Unsubscribe<PlayerDamagedEvent>(Hurt);
+                bus.Unsubscribe<PlunderPopEvent>(Pop);
                 bus.Unsubscribe<MonsterKilledEvent>(Kill);
                 bus.Unsubscribe<SkillCastEvent>(Cast);
                 bus.Unsubscribe<LootDroppedEvent>(Drop);
@@ -50,6 +52,8 @@ namespace Ashenfall.Presentation
             bus.Subscribe<VaultCompletedEvent>(Complete);
             bus.Subscribe<StateChangedEvent>(State);
             bus.Subscribe<HitEvent>(Hit);
+            bus.Subscribe<PlayerDamagedEvent>(Hurt);
+            bus.Subscribe<PlunderPopEvent>(Pop);
             bus.Subscribe<MonsterKilledEvent>(Kill);
             bus.Subscribe<SkillCastEvent>(Cast);
             bus.Subscribe<LootDroppedEvent>(Drop);
@@ -226,12 +230,23 @@ namespace Ashenfall.Presentation
             Play(defeated ? Cue.BossDeath : Cue.Death,e.Position,.67f);
         }
 
+        void Hurt(PlayerDamagedEvent e)
+        {
+            if (e.DamageDealt > 0 || e.Absorbed > 0) Play(Cue.Hurt,default,.96f,false);
+        }
+
+        void Pop(PlunderPopEvent e)
+        {
+            if (!paused) Play(Cue.PlunderPop,e.Position,.48f,true,Mathf.Clamp(e.Pitch,1f,1.36f));
+        }
+
         void Hit(HitEvent e)
         {
             if (e.Result.Evaded || (e.Hit.Flags & HitFlags.DamageOverTime) != 0) return;
             combatUntil = Time.time + 5;
+            // PlayerDamagedEvent handles the crunch even for ward absorption or ongoing damage.
+            if (e.Hit.Faction == Faction.Enemy && !e.Result.Parried && !e.Result.Blocked) return;
             Cue cue = e.Result.Parried ? Cue.Parry : e.Result.Blocked ? Cue.Guard :
-                e.Hit.Faction == Faction.Enemy ? Cue.Hurt :
                 (e.Hit.Flags & HitFlags.Critical) != 0 ? Cue.Critical : e.Hit.Element switch
                 {
                     Element.Fire => Cue.Sear, Element.Cold => Cue.Crack,
@@ -240,11 +255,15 @@ namespace Ashenfall.Presentation
             Play(cue,e.Hit.Point,.61f);
         }
 
-        public void Play(Cue cue, Vector3 position, float gain = 1, bool spatial = true)
+        public void Play(Cue cue, Vector3 position, float gain = 1, bool spatial = true) =>
+            Play(cue,position,gain,spatial,1);
+
+        void Play(Cue cue, Vector3 position, float gain, bool spatial, float pitch)
         {
             int id = (int)cue;
             if (!isActiveAndEnabled || !voices[0] || Time.unscaledTime < cooldown[id]) return;
-            cooldown[id] = Time.unscaledTime + .045f;
+            // Fountain arrivals can share a frame. Keep every pitch in the sequence.
+            if (cue != Cue.PlunderPop) cooldown[id] = Time.unscaledTime + .045f;
             int index = cursor;
             cursor = (cursor+1)%Channels;
             var source = voices[index];
@@ -253,7 +272,7 @@ namespace Ashenfall.Presentation
             source.spatialBlend = spatial ? 1 : 0;
             gains[index] = Mathf.Clamp01(gain);
             source.volume = gains[index]*effectsGain;
-            source.pitch = cue >= Cue.Common ? 1 : .96f + index%5*.02f;
+            source.pitch = cue >= Cue.Common ? pitch : .96f + index%5*.02f;
             source.clip = clips[id];
             source.Play();
         }

@@ -189,7 +189,7 @@ namespace Ashenfall.UI
                         Label(view.x+i*108,view.yMax,108,38,tiers[i],15,colors[i],Center,true);
                     Label(view.x+540,view.yMax,345,38,"Triangle   Above / Below     •     Dot   Level",15,White);
                 }
-                else Label(view.x,view.yMax,w,38,"Teal   Waypoint / Exit     •     Red   Enemy     •     Gold   Elite / Chest     •     Star   Treasure",16,White);
+                else Label(view.x,view.yMax,w,38,"Teal   Portal / Exit     •     Red   Enemy     •     Gold   Elite / Chest     •     Star   Treasure",16,White);
             }
             else Label(view.x,view.yMax+2,w,25,"Tab   /   Map",14,Gold,Right);
         }

@@ -34,6 +34,7 @@ namespace Ashenfall.UI
             d = data;
             actions = handlers;
             bus = events;
+            bus?.Subscribe<PlayerDamagedEvent>(Hurt);
             bus?.Subscribe<DamageNumberEvent>(Damage);
             bus?.Subscribe<ThreatIndicatorEvent>(Threat);
             bus?.Subscribe<MonsterKilledEvent>(Kill);
@@ -46,6 +47,7 @@ namespace Ashenfall.UI
 
         void Disconnect()
         {
+            bus?.Unsubscribe<PlayerDamagedEvent>(Hurt);
             bus?.Unsubscribe<DamageNumberEvent>(Damage);
             bus?.Unsubscribe<ThreatIndicatorEvent>(Threat);
             bus?.Unsubscribe<MonsterKilledEvent>(Kill);
@@ -56,6 +58,8 @@ namespace Ashenfall.UI
             threats.Clear();
             streak = hitUntil = castUntil = 0;
             kills = 0;
+            hurtPeak = ghostLife = 0;
+            latestPickup = null;
         }
 
         void OnDestroy()
@@ -73,7 +77,7 @@ namespace Ashenfall.UI
             confirm = null;
             if (panel != PanelId.None) OverlayMap = false;
             if (panel == PanelId.Passives) ResetView();
-            if (panel == PanelId.Gems) skillIndex = 0;
+            if (panel == PanelId.Gems) skillIndex = (int)SkillSlot.Q;
             bagIndex = 0;
             pinned = false;
             equipped = -1;
@@ -119,15 +123,15 @@ namespace Ashenfall.UI
                     switch (Panel)
                     {
                         case PanelId.Inventory: Inventory(); break;
-                        case PanelId.Gems: Gems(); break;
+                        case PanelId.Gems: Abilities(); break;
                         case PanelId.Passives: Passives(); break;
                         case PanelId.Waypoint:
-                        case PanelId.Quests: Journal(); break;
+                        case PanelId.Quests:
+                        case PanelId.MapDevice: VaultAltar(); break;
                         case PanelId.Crafting:
                         case PanelId.Stash:
                         case PanelId.Vendor:
                         case PanelId.Gambling: Trade(); break;
-                        case PanelId.MapDevice: MapDevice(); break;
                         case PanelId.Bingo: Bingo(); break;
                         case PanelId.BountyTable: Bounties(); break;
                         case PanelId.VaultSummary: VaultSummary(); break;
@@ -269,10 +273,11 @@ namespace Ashenfall.UI
             Card(34,28,1212,664);
             Icon(UiArt.Star,52,41,38,Gold);
             Label(105,37,380,44,title,26,White,Left,true);
-            PanelId[] ids = { PanelId.Inventory, PanelId.Gems, PanelId.Passives, PanelId.Quests };
-            string[] tabs = { "I   Gear", "K   Gems", "P   Passives", "J   Journal" };
+            bool vault=d.Layout?.IsVault==true;
+            PanelId[] ids = { PanelId.Inventory, PanelId.Gems, PanelId.Passives, vault?PanelId.Bingo:PanelId.Quests };
+            string[] tabs = { "I   Gear", "K   Abilities", "P   Passives", vault?"J   Bingo":"J   Altar" };
             for (int i=0;i<4;i++)
-                if (Button(590+i*130,43,122,34,tabs[i],Panel==ids[i])) Request(ids[i]);
+                if (Button(590+i*130,43,122,34,tabs[i],Panel==ids[i] || (i==3 && Panel is PanelId.Waypoint or PanelId.MapDevice))) Request(ids[i]);
             if (Button(1110,43,114,34,"Esc   Close")) Request(PanelId.None);
             Fill(54,90,1170,1,Border);
         }
