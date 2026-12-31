@@ -51,6 +51,29 @@ namespace Ashenfall.Combat
             renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 
+        Material flameGlow;
+
+        // From behind a projectile the straight trail is foreshortened. Let the
+        // flames rise off its path so the wake remains visible to the caster.
+        void Flame(Transform root, float side, float length, float width, bool halo)
+        {
+            var line = new GameObject("Flame").AddComponent<LineRenderer>();
+            line.transform.SetParent(root, false);
+            line.useWorldSpace = false;
+            line.sharedMaterial = halo ? flameGlow : MaterialFor(Color.white);
+            line.startColor = halo ? Amber : new Color(1, .96f, .52f);
+            line.endColor = new Color(1, .12f, .01f, 0);
+            line.startWidth = width;
+            line.endWidth = halo ? width : 0;
+            line.positionCount = 7;
+            for (int i = 0; i < line.positionCount; i++)
+            {
+                float t = i / 6f;
+                float bend = side * (.065f + .168f * t) + .043f * Mathf.Sin(7 * t);
+                line.SetPosition(i, new Vector3(bend, t * length - (halo ? .32f : .05f), -.15f - t * .92f));
+            }
+        }
+
         public Transform Projectile(SkillId skill, Vector3 position, Vector3 direction, Element element)
         {
             var root = new GameObject(skill.ToString()).transform;
@@ -61,13 +84,23 @@ namespace Ashenfall.Combat
             float width = arrow ? .045f : .18f;
             Gem(root, Tint(element), Vector3.zero, new Vector3(width, width, arrow ? .55f : .32f));
             Gem(root, Color.white, Vector3.forward * .18f, new Vector3(width * .74f, width * .74f, .25f));
+            if (skill == SkillId.Fireball)
+            {
+                if (!flameGlow)
+                    flameGlow = new Material(Resources.Load<Shader>("Shaders/Ember") ??
+                        Shader.Find("Sprites/Default") ?? Shader.Find("Standard"));
+                Flame(root, 0, .62f, .89f, true);
+                Flame(root, 0, .61f, .21f, false);
+                Flame(root, -1, .32f, .096f, false);
+                Flame(root, 1, .43f, .105f, false);
+            }
             if (skill == SkillId.SpectralThrow)
                 Gem(root, Ice, Vector3.zero, new Vector3(.43f, .05f, .12f));
             var trail = root.gameObject.AddComponent<TrailRenderer>();
             trail.time = .11f;
             trail.startWidth = width * 1.8f;
             trail.endWidth = 0;
-            trail.sharedMaterial = MaterialFor(Tint(element));
+            trail.sharedMaterial = MaterialFor(skill == SkillId.Fireball ? new Color(1, .45f, .08f, .36f) : Tint(element));
             trail.endColor = Color.clear;
             return root;
         }
@@ -156,6 +189,7 @@ namespace Ashenfall.Combat
         {
             Clear();
             Free(shard);
+            if (flameGlow) Free(flameGlow);
             foreach (var mat in palette.Values) Free(mat);
         }
     }

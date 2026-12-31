@@ -109,7 +109,8 @@ namespace Ashenfall.UI
                     {
                         Image(art.Sweep(d.Cooldowns[i]/Mathf.Max(.01f,d.CooldownDurations[i])),
                             x+1,590,60,63,A(Ink,.8f));
-                        Label(x,605,62,36,d.Cooldowns[i].ToString("0.0"),18,White);
+                        Fill(x+7,610,48,26,Ink);
+                        Label(x,605,62,36,Mathf.Max(.1f,d.Cooldowns[i]).ToString("0.0"),18,White,Center,true);
                     }
                     for (int j=0;j<3;j++) Diamond(x+19+j*12,646,4,j<gem.Supports.Count?Teal:Ink);
                     Label(x-3,654,68,22,ShortSkills[(int)gem.Skill],14,White);

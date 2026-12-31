@@ -135,6 +135,15 @@ namespace Ashenfall.Player
             left.localPosition = sway + new Vector3(-.566f + .37f * guard + .08f * spell,
                 -.33f + guard * .133f + .076f * spell, .715f - .074f * flash + .14f * spell);
             left.localRotation = Quaternion.Euler(-7 + flash * 12, 10 - guard * 8, -11 + guard * 15);
+            // Let heavy equipment settle below the sightline between swings and blocks.
+            float rest = (1 - guard) * (1 - pulse) * (1 - recoil);
+            if (OffHand is WeaponType.HeaterShield or WeaponType.TowerShield)
+                left.localPosition += new Vector3(-.052f, -.13f, 0) * rest;
+            if (MainHand is WeaponType.Axe or WeaponType.Warhammer or WeaponType.Greatsword)
+            {
+                right.localPosition += new Vector3(.086f, -.11f, 0) * rest;
+                right.localRotation *= Quaternion.Euler(38 * rest, 0, -24 * rest);
+            }
             if (bow)
             {
                 left.localPosition = sway + new Vector3(-.268f + .15f * draw, -.135f + .08f * draw, .861f);

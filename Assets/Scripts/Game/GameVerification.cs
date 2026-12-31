@@ -229,8 +229,9 @@ namespace Ashenfall.Game
             yield return end;
             Capture(directory, "01-title-class-select");
             Require(NewGame(0, Class.Vanguard, false, 701), "showcase hero");
-            Data.Options.FieldOfView = Data.Camera.fieldOfView = 76;
-            Rig.SetLook(0, -6);
+            Data.Options.FieldOfView = Data.Camera.fieldOfView = 82;
+            Rig.Motor.Teleport(Layout.PlayerSpawn + Vector3.forward * 2.4f);
+            Rig.SetLook(0, 6);
             yield return null;
             yield return end;
             Capture(directory, "02-emberhold-sanctuary-hub");
@@ -257,7 +258,7 @@ namespace Ashenfall.Game
                 stairs.End + Vector3.up * 2.9f);
             yield return null;
             Require(CastPrimary(), "fireball");
-            for (int i = 0; i < 5; i++) yield return null;
+            for (int i = 0; i < 6; i++) yield return null;
             Require(Combat.ProjectileCount >= 3, "multiple projectiles in flight");
             yield return end;
             Capture(directory, "04-act2-frostspire-multishot");
@@ -270,7 +271,7 @@ namespace Ashenfall.Game
             Defeat(Monsters.Monsters.First(m => m.Data.Rank == MonsterRank.Rare));
             UI.Bind(Data, Actions, Events);
             var boss = Monsters.Monsters.Single(m => m.IsBoss);
-            Aim(Layout.BossSpawn + Vector3.back * 7.8f, Layout.BossSpawn + Vector3.up * 2.4f);
+            Aim(Layout.BossSpawn + Vector3.back * 9.6f, Layout.BossSpawn + Vector3.up * 2.4f);
             boss.Engage();
             for (int i = 0; i < 8; i++) yield return null;
             yield return end;
