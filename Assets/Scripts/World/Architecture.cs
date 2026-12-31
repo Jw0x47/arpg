@@ -42,6 +42,8 @@ namespace Ashenfall.World
 
             if (map.IsVault)
             {
+                RenderSettings.ambientLight = world.Palette.Ambient;
+                sun.color = world.Palette.Sun;
                 RenderSettings.fogDensity = .021f;
                 for (int i = 0; i < map.Rooms.Count; i++) VaultRoom(i);
                 foreach (var link in map.Connections) Tunnel(link);

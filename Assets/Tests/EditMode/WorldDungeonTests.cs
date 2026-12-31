@@ -158,17 +158,144 @@ namespace Ashenfall.Tests
         }
 
         [Test]
-        public void WaypointAndTrainingDummyWorkWithoutPresentation()
+        public void PortalAltarAndTrainingDummyWorkWithoutPresentation()
         {
             Build(ActId.Sanctuary);
             var panels = new HashSet<PanelId>();
             bus.Subscribe<PanelRequestedEvent>(e => panels.Add(e.Panel));
+            int portals = 0;
+            bus.Subscribe<VaultInteractionEvent>(e => { if (e.Kind == VaultInteractionKind.VaultPortal) portals++; });
             foreach (var o in world.Objects) o.Interact(null);
-            Assert.AreEqual(7,panels.Count);
+            Assert.AreEqual(1,portals);
+            Assert.AreEqual(6,panels.Count);
+            Assert.True(panels.Contains(PanelId.MapDevice));
             var dummy = world.Targets.First();
             dummy.TakeDamage(new CombatHitInfo { Damage = 300 });
             Assert.AreEqual(100,dummy.Dps);
             Assert.AreEqual(dummy.MaxLife,dummy.Life);
+        }
+
+        [Test]
+        public void AllBlueprintsAndTunnelPiersBlockBothSightlines()
+        {
+            var seen = new HashSet<VaultRoomTemplate>();
+            for (int seed = 0; seed < 30 && seen.Count < 10; seed++)
+            {
+                var map = DungeonGenerator3D.GenerateVault(seed);
+                if (map.Rooms.All(r => r.Tier == VaultRoomTier.Entry || seen.Contains(r.Template))) continue;
+                world = WorldRuntime.Build(map,bus,hooks);
+                foreach (var room in map.Rooms.Skip(1))
+                {
+                    seen.Add(room.Template);
+                    var view = world.VaultView(map.Rooms.IndexOf(room));
+                    Assert.False(Physics.CheckSphere(view.position,.4f),room.Template.ToString());
+                    Assert.False(Physics.Raycast(view.position,view.rotation*Vector3.forward,2),room.Template.ToString());
+                    foreach (var axis in new[] { Vector3.right,Vector3.forward,Vector3.back,Vector3.left })
+                    {
+                        var ray = room.Center + Vector3.up*1.7f - axis*18.5f;
+                        Assert.True(Physics.RaycastAll(ray,axis,37).Any(h =>
+                            h.collider.transform.name == $"{room.Tier} • {room.Template}"),$"{room.Template} {axis}");
+                    }
+                }
+                foreach (var link in map.Connections)
+                    Assert.True(Physics.Linecast(link.Start+Vector3.up,link.End+Vector3.up));
+                world.Clear();
+            }
+            Assert.AreEqual(10,seen.Count);
+        }
+
+        [Test]
+        public void PlunderResolvesOnceAndGuardianLocksSurviveUntilDefeat()
+        {
+            var map = DungeonGenerator3D.GenerateVault(5,VaultObjectiveKind.GuardianHunt);
+            world = WorldRuntime.Build(map,bus,hooks);
+            var hoard = world.Objects.Where(o => o.Kind == WorldObjectKind.Chest && map.Chests[o.VaultIndex].GuardianLocked).ToList();
+            Assert.AreEqual(3,hoard.Count);
+            Assert.True(hoard.All(o => !o.Available));
+            Kill(map.Spawns.Single(s => s.Rank == MonsterRank.Boss));
+            Assert.True(hoard.All(o => o.Available));
+            int paid = 0;
+            bus.Subscribe<VaultLootEvent>(_ => paid++);
+            foreach (var o in world.Objects.Where(o => o.Available && o.TryGetComponent<WorldTarget>(out _)))
+            {
+                var t = o.GetComponent<WorldTarget>();
+                bool simple = o.VaultKind == VaultInteractionKind.CoinPile ||
+                    o.Kind == WorldObjectKind.Chest && map.Chests[o.VaultIndex].Kind == VaultChestKind.Wooden;
+                var hit = new CombatHitInfo { Damage = 999 };
+                int before = paid;
+                Assert.AreEqual(simple,t.TakeDamage(hit).Killed);
+                if (!simple) Assert.True(t.TakeDamage(hit).Killed);
+                o.Interact(null);
+                Assert.AreEqual(before+1,paid);
+            }
+            Assert.Positive(paid);
+            world.UnsealGuardianHoard();
+            Assert.True(hoard.All(o => !o.Available));
+        }
+
+        [TestCase(SkillId.Fireball)]
+        [TestCase(SkillId.LeapSlam)]
+        public void HeavyHitShattersOreAndProcCannotDoubleCount(SkillId skill)
+        {
+            world = WorldRuntime.Build(DungeonGenerator3D.GenerateVault(23),bus,hooks);
+            var ore = world.Objects.First(o => o.VaultKind == VaultInteractionKind.VaultOre);
+            var target = ore.GetComponent<WorldTarget>();
+            int events = 0;
+            bus.Subscribe<VaultLootEvent>(_ => events++);
+            target.TakeDamage(new CombatHitInfo { Damage = 200, Flags = HitFlags.LegendaryProc });
+            Assert.AreEqual(2,target.Life);
+            Assert.True(target.TakeDamage(new CombatHitInfo { Damage = 1, Skill = skill }).Killed);
+            ore.Interact(null);
+            Assert.AreEqual(1,events);
+        }
+
+        [Test]
+        public void CageWavesAreSpacedByTwoPointFourSeconds()
+        {
+            var actor = new GameObject();
+            try
+            {
+                hooks.Player = actor.transform;
+                world = WorldRuntime.Build(DungeonGenerator3D.GenerateVault(15),bus,hooks);
+                int waves = 0;
+                bus.Subscribe<SpawnerEvent>(e => { if (e.SpawnerIndex == 0 && e.Kind == SpawnerEventKind.Wave) waves++; });
+                var position = world.Layout.Spawners[0].Position;
+                actor.transform.position = position+Vector3.up*12.01f;
+                world.TickVault(.1f);
+                Assert.Zero(waves);
+                actor.transform.position = position+Vector3.up*12;
+                world.TickVault(.1f);
+                world.TickVault(2.39f);
+                Assert.AreEqual(1,waves);
+                world.TickVault(.011f);
+                Assert.AreEqual(2,waves);
+            }
+            finally { Object.DestroyImmediate(actor); }
+        }
+
+        [Test]
+        public void RitualPausesOutsideRadiusAndCannotCompleteTwice()
+        {
+            var actor = new GameObject();
+            try
+            {
+                hooks.Player = actor.transform;
+                int completed = 0;
+                hooks.BrazierCompleted = _ => completed++;
+                world = WorldRuntime.Build(DungeonGenerator3D.GenerateVault(12,VaultObjectiveKind.Braziers),bus,hooks);
+                var prop = world.Objects.First(o => o.VaultKind == VaultInteractionKind.Brazier);
+                prop.Interact(actor);
+                actor.transform.position = prop.transform.position + Vector3.up*9.1f;
+                world.TickVault(10);
+                actor.transform.position = prop.transform.position;
+                world.TickVault(7.9f);
+                Assert.Zero(completed);
+                world.TickVault(.11f);
+                Assert.AreEqual(1,completed);
+                foreach (var unit in spawned.ToArray()) Kill(unit);
+                Assert.AreEqual(1,completed);
+            }
+            finally { Object.DestroyImmediate(actor); }
         }
 
         [Test]

@@ -14,9 +14,10 @@ namespace Ashenfall.World
         public Action<MonsterSpawnData> Spawn;
         public Action<Vector3, MonsterRank> Reward;
         public Func<ItemData, bool> Pickup;
+        public Func<bool> CanAutoPickup;
         public Action<string> Notify;
-        public Action<int> BrazierCompleted; // ObjectiveProps index, after final wave
-        public Action<int> PatronCompleted;  // Altars index, after all trial kills
+        public Action<int> BrazierCompleted; // ObjectiveProps index, after final wave or 8s hold
+        public Action<int> PatronCompleted;  // Altars index, after trial kills or 8s hold
     }
 
     public sealed partial class WorldRuntime : MonoBehaviour
@@ -78,7 +79,7 @@ namespace Ashenfall.World
             w.bus = bus;
             w.hooks = hooks ?? new WorldHooks();
             w.rng = new DeterministicRng(layout.Seed);
-            w.Palette = new WorldPalette(layout.Act);
+            w.Palette = new WorldPalette(layout.Act, layout.IsVault ? layout.Theme : null);
             w.restoreLighting = CaptureLighting();
             new Architecture(w).Build();
             if (layout.Act == ActId.Sanctuary) w.Sanctuary();
@@ -151,7 +152,7 @@ namespace Ashenfall.World
             Showcase = new Pose(Layout.PlayerSpawn + up * 1.7f, Quaternion.Euler(-6,0,0));
             BountyTable();
             string[] names = { "Brom", "Lyra", "Vesper", "Quartermaster" };
-            string[] prompts = { "Forge-Master Brom • Craft & salvage", "Lyra • Gemcutting", "Vesper • Gamble", "Quartermaster • Trade" };
+            string[] prompts = { "Forge-Master Brom • Craft & salvage", "Lyra • Vault Abilities & Augments", "Vesper • Gamble", "Quartermaster • Trade" };
             PanelId[] panels = { PanelId.Crafting, PanelId.Gems, PanelId.Gambling, PanelId.Vendor };
             for (int i = 0; i < names.Length; i++)
             {
@@ -171,8 +172,9 @@ namespace Ashenfall.World
             WorldSculpture.Chest(stash,false);
             stash.FinishMesh();
             Add(stash,WorldObjectKind.Stash,"Shared Stash",_ => Open(PanelId.Stash));
-            Portal(Layout.Exit,WorldObjectKind.Waypoint,"Campaign Waypoint",_ => Open(PanelId.Waypoint));
-            Portal(new Vector3(5.6f,0,-4),WorldObjectKind.MapDevice,"Astral Map Device",_ => Open(PanelId.MapDevice),-75);
+            Portal(Layout.Exit,WorldObjectKind.Waypoint,"Vault Portal",
+                _ => Signal(VaultInteractionKind.VaultPortal,-1,Layout.Exit)).VaultKind = VaultInteractionKind.VaultPortal;
+            Portal(new Vector3(5.6f,0,-4),WorldObjectKind.MapDevice,"Vault Altar",_ => Open(PanelId.MapDevice),-75);
             for (int i = -1; i <= 1; i++)
                 Target(new Vector3(i * 3.6f,0,-12),TargetKind.Dummy);
         }
@@ -441,6 +443,8 @@ namespace Ashenfall.World
             s.Solid(up * .45f,new Vector3(.6f,.9f,.6f)).isTrigger = true;
             var drop = s.Root.gameObject.AddComponent<WorldLoot>();
             drop.Item = item;
+            drop.World = this;
+            drop.Hooks = hooks;
             drop.Origin = origin;
             drop.Landing = landing + up * .045f;
             drop.Interaction = Add(s,WorldObjectKind.Loot,item.Name,_ =>

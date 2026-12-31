@@ -13,6 +13,9 @@ namespace Ashenfall.World
         public Vector3 Landing { get; internal set; }
         public bool Landed => elapsed >= Duration;
         internal Vector3 Origin;
+        internal WorldRuntime World;
+        internal WorldHooks Hooks;
+        float retry;
         float elapsed;
         const float Duration = .62f;
 
@@ -26,10 +29,18 @@ namespace Ashenfall.World
 
         void Update()
         {
-            if (Landed) return;
+            if (World.Paused || Collected || Time.deltaTime <= 0) return;
             elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / Duration);
-            transform.position = Vector3.Lerp(Origin, Landing, t) + Vector3.up * (5 * t * (1 - t));
+            if (elapsed < Duration + Time.deltaTime)
+            {
+                float t = Mathf.Clamp01(elapsed / Duration);
+                transform.position = Vector3.Lerp(Origin, Landing, t) + Vector3.up * (5 * t * (1 - t));
+            }
+            if (elapsed < .32f || elapsed < retry || !Hooks.Player ||
+                (Hooks.Player.position-transform.position).sqrMagnitude > 4.8f*4.8f ||
+                !Matches(Item.Rarity,World.Filter) || Hooks.CanAutoPickup?.Invoke() == false) return;
+            retry = elapsed + .5f;
+            Interaction.Interact(Hooks.Player.gameObject);
         }
     }
 }

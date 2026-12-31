@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Ashenfall.World
 {
-    public enum TargetKind { Dummy, Barrel, Urn, Crate, SecretWall, Spawner }
+    public enum TargetKind { Dummy, Barrel, Urn, Crate, SecretWall, Spawner, Plunder }
 
     public sealed class WorldTarget : MonoBehaviour, IDamageable
     {
@@ -23,6 +23,14 @@ namespace Ashenfall.World
         Action<CombatHitInfo> onBreak;
         IGameEventBus bus;
         TextMesh label;
+        float jolt;
+        Action sparks;
+
+        internal void Plunder(int hits, Action crack)
+        {
+            Life = MaxLife = hits;
+            sparks = crack;
+        }
 
         internal void Initialize(TargetKind kind, IGameEventBus events, Action<CombatHitInfo> broken)
         {
@@ -52,6 +60,11 @@ namespace Ashenfall.World
 
         void LateUpdate()
         {
+            if (jolt > 0)
+            {
+                jolt = Mathf.Max(0,jolt-Time.deltaTime);
+                transform.localRotation = Quaternion.Euler(0,0,Mathf.Sin(jolt*53)*jolt*42);
+            }
             if (!label) return;
             var camera = Camera.main;
             if (camera) label.transform.rotation = camera.transform.rotation;
@@ -65,6 +78,16 @@ namespace Ashenfall.World
             {
                 recent.Enqueue((Time.time, hit.Damage));
                 total += hit.Damage;
+            }
+            else if (Kind == TargetKind.Plunder)
+            {
+                if (hit.Faction == Faction.Enemy ||
+                    (hit.Flags & (HitFlags.DamageOverTime | HitFlags.LegendaryProc)) != 0) return default;
+                bool heavy = (hit.Flags & HitFlags.Slam) != 0 ||
+                    hit.Skill is SkillId.LeapSlam or SkillId.SeismicSlam or SkillId.Fireball;
+                Life = heavy ? 0 : Life-1;
+                jolt = .2f;
+                sparks?.Invoke();
             }
             else Life = Mathf.Max(0, Life - hit.Damage);
             var result = new HitResult { DamageDealt = hit.Damage, Killed = Life <= 0 };
