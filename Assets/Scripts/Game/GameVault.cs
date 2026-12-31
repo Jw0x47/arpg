@@ -156,6 +156,7 @@ namespace Ashenfall.Game
                     break;
                 case VaultInteractionKind.Hourglass when consumed.Add((e.Kind, e.Index)):
                     Vault.RemainingSeconds += GameLimits.HourglassSeconds;
+                    GrantPotionCharge();
                     UI.Notify("Clockwork Hourglass  •  +01:30");
                     break;
                 case VaultInteractionKind.DungeonDoor when consumed.Add((e.Kind, e.Index)):

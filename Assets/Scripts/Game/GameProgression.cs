@@ -52,7 +52,6 @@ namespace Ashenfall.Game
             }
             else if (e.Monster.Rank == MonsterRank.Boss && Layout.Objective == VaultObjectiveKind.GuardianHunt)
             {
-                World.UnsealGuardianHoard();
                 ProgressObjective(1);
                 UI.Notify("Guardian defeated  •  Three Guardian Hoard chests unsealed");
             }

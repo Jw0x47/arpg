@@ -130,6 +130,19 @@ namespace Ashenfall.Tests.PlayMode
         }
 
         [Test]
+        public void NonHuntBossCannotUnlockHoardOrAdvanceObjective()
+        {
+            Enter(ElixirRush);
+            var hoard = Game.World.Objects.Where(o => o.VaultKind == Chest && Map.Chests[o.VaultIndex].GuardianLocked).ToArray();
+            Assert.AreEqual(3, hoard.Length);
+            Defeat(Game.Monsters.Monsters.Single(m => m.IsBoss));
+            Assert.True(hoard.All(o => !o.Available));
+            Assert.Zero(Run.ObjectiveProgress);
+            Assert.Zero(Hero.Experience);
+            Assert.IsEmpty(Game.World.Loot);
+        }
+
+        [Test]
         public void VaultGuardianDoesNotAwardCampaignVictoryOrWaystones()
         {
             Enter(GuardianHunt);

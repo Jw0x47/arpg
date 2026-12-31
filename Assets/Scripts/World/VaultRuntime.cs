@@ -198,7 +198,7 @@ namespace Ashenfall.World
                 {
                     PoiKind.CoinPile => (UseKind.CoinPile,"Gold Pile"),
                     PoiKind.VaultOre => (UseKind.VaultOre,"Vault Ore"),
-                    _ => (UseKind.Hourglass,"Clockwork Hourglass • +90s")
+                    _ => (UseKind.Hourglass,"Clockwork Hourglass • +90s & potion charge")
                 };
                 var s = new Stonework(Palette,transform,label,poi.Position);
                 WorldSculpture.Relic(s,kind,default);
@@ -409,7 +409,7 @@ namespace Ashenfall.World
 
         public void UnsealGuardianHoard()
         {
-            if (guardianMarker) guardianMarker.SetActive(false);
+            if (Layout.Objective != VaultObjectiveKind.GuardianHunt) return;
             for (int i = 0; i < vaultChests.Count; ++i)
                 if (Layout.Chests[i].GuardianLocked && vaultChests[i].Use != null)
                     vaultChests[i].gameObject.SetActive(true);
@@ -417,7 +417,11 @@ namespace Ashenfall.World
 
         void VaultKill(MonsterSpawnData unit)
         {
-            if (unit.Rank == MonsterRank.Boss) UnsealGuardianHoard();
+            if (unit.Rank == MonsterRank.Boss)
+            {
+                if (guardianMarker) guardianMarker.SetActive(false);
+                UnsealGuardianHoard();
+            }
             if (!defenders.Remove(unit,out var trial) || --trial.Living > 0) return;
             if (trial.RemainingWaves > 0) { Defend(trial); return; }
             CompleteTrial(trial);

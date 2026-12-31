@@ -210,6 +210,13 @@ namespace Ashenfall.Game
             Feed("Gold", gold, new Color(1, .8f, .25f));
         }
 
+        void GrantPotionCharge()
+        {
+            if (Hero.FlaskCharges[0] >= CombatEngine.MaxCharges) return;
+            Hero.FlaskCharges[0]++;
+            Feed("Potion charge", 1, new Color(1, .4f, .4f));
+        }
+
         void OpenChest(VaultChestKind kind, Vector3 position, int level)
         {
             switch (kind)
@@ -247,11 +254,7 @@ namespace Ashenfall.Game
                     PlunderXp(95 + 8 * level);
                     Hero.Currency[(int)CurrencyOrbId.Essence]++;
                     Feed("Essence", 1, Color.cyan);
-                    if (Hero.FlaskCharges[0] < CombatEngine.MaxCharges)
-                    {
-                        Hero.FlaskCharges[0]++;
-                        Feed("Potion charge", 1, new Color(1, .4f, .4f));
-                    }
+                    GrantPotionCharge();
                     if (Hero.PassiveNodes.Count + Hero.PassivePoints < GameLimits.PassiveNodes && rolls.Chance(.4f))
                     {
                         Hero.PassivePoints++;

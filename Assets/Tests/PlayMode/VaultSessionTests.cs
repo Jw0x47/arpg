@@ -66,8 +66,10 @@ namespace Ashenfall.Tests.PlayMode
             Game.TickVault(1000);
             Assert.AreEqual(870, Run.RemainingSeconds);
             var hourglass = Prop(Hourglass);
+            Hero.FlaskCharges[0] = 1;
             Use(hourglass);
             hourglass.Interact(Game.Rig.gameObject);
+            Assert.AreEqual(2, Hero.FlaskCharges[0]);
             Assert.AreEqual(960, Run.RemainingSeconds);
             Game.Actions.ApplyOptions(new OptionsData { RelaxedVaultTimer = false });
             IgniteMonoliths();
