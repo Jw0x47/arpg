@@ -6,12 +6,14 @@ namespace Ashenfall.World
 {
     public enum WorldObjectKind
     {
-        Npc, Stash, Waypoint, MapDevice, Exit, BossGate, Shrine, Chest, CursedChest, Loot
+        Npc, Stash, Waypoint, MapDevice, Exit, BossGate, Shrine, Chest, CursedChest, Loot, Vault, BountyTable
     }
 
     public sealed class WorldObject : MonoBehaviour, IInteractable
     {
         public WorldObjectKind Kind { get; internal set; }
+        public VaultInteractionKind? VaultKind { get; internal set; }
+        public int VaultIndex { get; internal set; } = -1;
         public ShrineType? Shrine { get; internal set; }
         public string Prompt { get; internal set; }
         public Vector3 LabelPosition => transform.position + Vector3.up * LabelHeight;

@@ -5,11 +5,12 @@ using UnityEngine;
 
 namespace Ashenfall.World
 {
-    public enum TargetKind { Dummy, Barrel, Urn, Crate, SecretWall }
+    public enum TargetKind { Dummy, Barrel, Urn, Crate, SecretWall, Spawner }
 
     public sealed class WorldTarget : MonoBehaviour, IDamageable
     {
         public TargetKind Kind { get; private set; }
+        public int SpawnerIndex { get; internal set; } = -1;
         public Transform Transform => transform;
         public Faction Faction => Faction.Enemy;
         public bool IsAlive => Life > 0 && isActiveAndEnabled;
@@ -28,7 +29,7 @@ namespace Ashenfall.World
             Kind = kind;
             bus = events;
             onBreak = broken;
-            Life = MaxLife = kind == TargetKind.Dummy ? 100000 : kind == TargetKind.SecretWall ? 25 : 1;
+            Life = MaxLife = kind == TargetKind.Dummy ? 100000 : kind == TargetKind.SecretWall ? 25 : kind == TargetKind.Spawner ? 60 : 1;
             if (kind != TargetKind.Dummy) return;
             label = new GameObject("Training meter").AddComponent<TextMesh>();
             label.transform.SetParent(transform, false);

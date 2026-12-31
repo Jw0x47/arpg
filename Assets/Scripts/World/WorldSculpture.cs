@@ -5,7 +5,7 @@ using static Ashenfall.World.Finish;
 
 namespace Ashenfall.World
 {
-    internal static class WorldSculpture
+    internal static partial class WorldSculpture
     {
         public static void Portal(Stonework s, bool astral)
         {

@@ -10,7 +10,7 @@ namespace Ashenfall.World
     {
         Abyss, Basalt, Wall, Stone, Paver, Ash, Mortar, Bronze, Gold, Wood, Oak,
         Cloth, Banner, Iron, Snow, Skin, Pool, Rune, Flame, Heart, Glass, Coal,
-        White, Blue, Yellow, Orange, Green, Crimson, Scarlet
+        White, Blue, Yellow, Orange, Green, Crimson, Scarlet, Violet, Cyan
     }
 
     // A single atlas shared by architecture, animated objects and loot. The last
@@ -36,7 +36,7 @@ namespace Ashenfall.World
             Fog = Hex(t[0]);
             var colors = ("100f19 23222e " + t[1] + " " + t[2] + " 88818a 686675 353447 a66334 f8be56 4b2923 97502e "
                 + t[3] + " " + t[4] + " 444554 e6f8ff ca8257 " + t[5] + " " + t[6] +
-                " ff7218 fff591 ffd68a ff3817 ffffff 489aff ffdf42 ff7711 21ff88 ff113d b91d14").Split(' ');
+                " ff7218 fff591 ffd68a ff3817 ffffff 489aff ffdf42 ff7711 21ff88 ff113d b91d14 b643ff 36efff").Split(' ');
             const int tile = 64, width = tile * 8, height = tile * 4;
             albedo = new Texture2D(width, height, TextureFormat.RGBA32, false);
             emission = new Texture2D(width, height, TextureFormat.RGBA32, false);
