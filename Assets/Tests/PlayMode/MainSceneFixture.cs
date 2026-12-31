@@ -78,7 +78,9 @@ namespace Ashenfall.Tests.PlayMode
         protected void Use(WorldObject obj, bool approach = true)
         {
             if (approach) Game.Rig.Motor.Teleport(obj.transform.position + Vector3.back * 2.3f);
-            Look(obj.LabelPosition);
+            // Aim at the interaction point below a chest's nameplate so adjacent drops don't intercept G.
+            Look(obj.Kind == WorldObjectKind.Loot ? obj.LabelPosition :
+                Vector3.Lerp(obj.transform.position, obj.LabelPosition, .65f));
             Assert.AreSame(obj, Game.World.Focus(Eye), obj.Prompt);
             Assert.IsTrue(Game.Interact());
         }

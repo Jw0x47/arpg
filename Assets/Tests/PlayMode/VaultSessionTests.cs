@@ -16,7 +16,7 @@ namespace Ashenfall.Tests.PlayMode
     public sealed class VaultSessionTests : VaultFixture
     {
         [TestCase(Class.Vanguard, PanelId.Quests)]
-        [TestCase(Class.Spellweaver, PanelId.Waypoint)]
+        [TestCase(Class.Spellweaver, PanelId.MapDevice)]
         [TestCase(Class.Shadowblade, PanelId.BountyTable)]
         public void NewHeroCanEnterWithoutCampaignUnlockAndResumeAtHome(Class heroClass, PanelId panel)
         {
@@ -26,7 +26,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.AreEqual(PanelId.None, Game.UI.Panel);
             Assert.False(Game.Rig.TryHunterPulse());
             if (panel == PanelId.Quests) Game.ShowPanel(panel);
-            else Use(panel == PanelId.Waypoint ? WorldObjectKind.Waypoint : WorldObjectKind.BountyTable);
+            else Use(panel == PanelId.MapDevice ? WorldObjectKind.MapDevice : WorldObjectKind.BountyTable);
             Assert.AreEqual(panel, Game.UI.Panel);
             Game.Actions.OpenVault();
             Assert.True(Map.IsVault);
@@ -71,6 +71,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.AreEqual(960, Run.RemainingSeconds);
             Game.Actions.ApplyOptions(new OptionsData { RelaxedVaultTimer = false });
             IgniteMonoliths();
+            Use(Cache(VaultChestKind.Wooden));
             Game.TickVault(959.5f);
             Assert.IsNull(Run.Summary);
             Assert.AreEqual(.5f, Run.RemainingSeconds);
@@ -82,6 +83,8 @@ namespace Ashenfall.Tests.PlayMode
             Assert.True(Run.Summary.TimedOut);
             Assert.True(Run.Summary.ObjectiveComplete);
             Assert.False(Run.Summary.Extracted);
+            Assert.Positive(Run.Summary.Experience);
+            Assert.Zero(Run.Summary.ExtractionBonusXp);
             Assert.False(Run.Summary.CrateEarned);
             Assert.False(Game.ClaimCrate());
             Assert.True(Game.ContinueSummary());
@@ -91,7 +94,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void EarlyPortalExitGrantsNoCrateEvenWithABingoLine()
         {
-            Enter();
+            Enter(seed: 5229);
             Use(Cache(VaultChestKind.Ornate));
             Use(Cache(VaultChestKind.Ornate));
             foreach (var tier in new[] { VaultRoomTier.Challenge, VaultRoomTier.Omega })
@@ -117,9 +120,12 @@ namespace Ashenfall.Tests.PlayMode
             StartHero(Class.Vanguard, hardcore);
             Assert.True(Game.OpenVault(0, VaultObjectiveKind.Monoliths));
             IgniteMonoliths();
+            Use(Cache(VaultChestKind.Wooden));
             Assert.True(Damage(100000).Killed);
             Assert.AreEqual(PanelId.VaultSummary, Game.UI.Panel);
             Assert.False(Run.Summary.Extracted);
+            Assert.Positive(Run.Summary.Experience);
+            Assert.Zero(Run.Summary.ExtractionBonusXp);
             Assert.False(Run.Summary.TimedOut);
             Assert.False(Run.Summary.CrateEarned);
             Assert.False(Game.ClaimCrate());

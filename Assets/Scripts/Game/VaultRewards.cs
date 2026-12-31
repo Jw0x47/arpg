@@ -1,4 +1,4 @@
-using System;
+using Ashenfall.Combat;
 using System.Collections.Generic;
 using Ashenfall.Core;
 using Ashenfall.Items;
@@ -14,6 +14,7 @@ namespace Ashenfall.Game
         void EnsureBounties()
         {
             Hero.Bounties ??= new List<BountyData>();
+            Hero.Bounties.RemoveAll(b => !VaultChallenges.IsGoal(b.Kind));
             while (Hero.Bounties.Count < GameLimits.BountySlots)
             {
                 Hero.Bounties.Add(NextBounty());
@@ -79,7 +80,13 @@ namespace Ashenfall.Game
         void FinishVault(bool extracted, bool timedOut = false)
         {
             if (run == null) return;
-            if (extracted) Track(Extractions);
+            if (extracted)
+            {
+                Track(Extractions);
+                run.ExtractionBonusXp = run.Experience / 2;
+                ProgressionService.GainXP(Hero, run.ExtractionBonusXp);
+                RefreshStats();
+            }
             var summary = run;
             run = null;
             summary.RemainingSeconds = Vault.RemainingSeconds;
@@ -149,7 +156,7 @@ namespace Ashenfall.Game
             if (Hero.IsDead) Pause(GameState.Dead);
             else
             {
-                Enter(ActId.Sanctuary);
+                Enter();
                 Save();
             }
             return true;
@@ -165,19 +172,32 @@ namespace Ashenfall.Game
                     ++run.ChestsOpened;
                     Track(Chests);
                     OpenChest(e.ChestKind, e.Position, level);
-                    Elixir(Chests, e.Position, 6);
+                    var source = e.ChestKind switch
+                    {
+                        VaultChestKind.Ornate => OrnateChests,
+                        VaultChestKind.Gilded => GildedChests,
+                        VaultChestKind.Living => LivingChests,
+                        _ => Chests
+                    };
+                    Elixir(Layout.ElixirJackpot == Chests ? Chests : source, e.Position, 6);
                     break;
                 case VaultInteractionKind.CoinPile:
                     Track(CoinPiles);
-                    VaultGold(rolls.Range(30, 61) + level * 2);
+                    int coins = rolls.Range(35, 66) + level * 2;
+                    VaultGold(coins);
+                    PlunderXp(coins);
                     Elixir(CoinPiles, e.Position, 8);
                     break;
                 case VaultInteractionKind.VaultOre:
                     Track(VaultOres);
-                    Hero.Scrap += 5;
+                    Hero.Scrap += 6;
                     Hero.VeiledCrystals += 2;
                     Hero.Currency[(int)CurrencyOrbId.SocketChisel]++;
-                    UI.Notify("Vault ore  •  5 Scrap, 2 Veiled Crystals and a Socket Chisel");
+                    Feed("Scrap", 6, Color.white);
+                    Feed("Veiled Crystals", 2, Color.cyan);
+                    Feed("Socket Chisel", 1, Color.yellow);
+                    PlunderXp(45 + 4 * level);
+                    Relic(ScavengerItemId.ChampionCrest);
                     Elixir(VaultOres, e.Position, 8);
                     break;
             }
@@ -187,7 +207,7 @@ namespace Ashenfall.Game
         {
             run.Gold += gold;
             Hero.Gold += gold;
-            UI.Notify($"+{gold} gold");
+            Feed("Gold", gold, new Color(1, .8f, .25f));
         }
 
         void OpenChest(VaultChestKind kind, Vector3 position, int level)
@@ -196,7 +216,8 @@ namespace Ashenfall.Game
             {
                 case VaultChestKind.Wooden:
                     Track(WoodenChests);
-                    VaultGold(rolls.Range(5, 16) + level);
+                    VaultGold(rolls.Range(15, 26) + level);
+                    PlunderXp(25 + 3 * level);
                     World.Drop(items.RollDrop(level, MonsterRank.Normal), position);
                     Relic(ScavengerItemId.CrimsonGoblet);
                     break;
@@ -205,7 +226,8 @@ namespace Ashenfall.Game
                     World.Drop(items.Generate(level, rolls.Chance(.22f) ? Rarity.Legendary : Rarity.Rare), position);
                     var orb = (CurrencyOrbId)rolls.Range((int)CurrencyOrbId.Chaos, (int)CurrencyOrbId.SocketChisel + 1);
                     Hero.Currency[(int)orb]++;
-                    UI.Notify("Ornate  •  +1 " + orb);
+                    Feed(orb.ToString(), 1, Color.yellow);
+                    PlunderXp(55 + 5 * level);
                     Relic(ScavengerItemId.CrimsonGoblet);
                     break;
                 case VaultChestKind.Gilded:
@@ -213,25 +235,33 @@ namespace Ashenfall.Game
                     Hero.ArcaneDust += 5;
                     Hero.VeiledCrystals += 2;
                     for (int i = 0; i < 3; i++) Hero.Currency[rolls.Range(0, GameLimits.CurrencyTypes)]++;
-                    VaultGold(rolls.Range(45, 86) + 2 * level);
+                    Feed("Arcane Dust", 5, Color.white);
+                    Feed("Veiled Crystals", 2, Color.cyan);
+                    Feed("Orbs", 3, Color.yellow);
+                    VaultGold(rolls.Range(50, 91) + 3 * level);
+                    PlunderXp(60 + 5 * level);
                     Relic(ScavengerItemId.GildedIdol);
                     break;
                 case VaultChestKind.Living:
                     Track(LivingChests);
-                    int xp = 40 + level * 5;
-                    run.Experience += xp;
-                    ProgressionService.GainXP(Hero, xp);
+                    PlunderXp(95 + 8 * level);
                     Hero.Currency[(int)CurrencyOrbId.Essence]++;
-                    string skill = UnlockGem(Hero.Skills);
-                    string support = UnlockGem(Hero.Supports);
-                    bool shard = Hero.PassiveNodes.Count + Hero.PassivePoints < GameLimits.PassiveNodes && rolls.Chance(.33f);
-                    if (shard) Hero.PassivePoints++;
-                    RefreshStats();
-                    UI.Notify($"+{xp} XP • Essence{skill}{support}" + (shard ? " • +1 passive" : ""));
+                    Feed("Essence", 1, Color.cyan);
+                    if (Hero.FlaskCharges[0] < CombatEngine.MaxCharges)
+                    {
+                        Hero.FlaskCharges[0]++;
+                        Feed("Potion charge", 1, new Color(1, .4f, .4f));
+                    }
+                    if (Hero.PassiveNodes.Count + Hero.PassivePoints < GameLimits.PassiveNodes && rolls.Chance(.4f))
+                    {
+                        Hero.PassivePoints++;
+                        Feed("Passive point", 1, Color.green);
+                    }
                     Relic(ScavengerItemId.LivingSpore);
                     break;
                 case VaultChestKind.Altar:
                     Track(AltarChests);
+                    PlunderXp(120 + 8 * level);
                     float chance = rolls.NextFloat();
                     World.Drop(items.Generate(level, chance < .1f ? Rarity.Mythic :
                         chance < .4f ? Rarity.Set : Rarity.Legendary), position);
@@ -239,14 +269,24 @@ namespace Ashenfall.Game
             }
         }
 
-        string UnlockGem<T>(List<T> learned) where T : Enum
+        void PlunderXp(int amount)
         {
-            var options = new List<T>((T[])Enum.GetValues(typeof(T)));
-            options.RemoveAll(learned.Contains);
-            if (options.Count == 0) return "";
-            var gem = options[rolls.Range(0, options.Count)];
-            learned.Add(gem);
-            return " • " + gem;
+            run.Experience += amount;
+            int mastery = Hero.ParagonLevel;
+            if (ProgressionService.GainXP(Hero, amount) > 0 || mastery != Hero.ParagonLevel) RefreshStats();
+            Feed("Plunder XP", amount, new Color(.5f, 1, .65f));
+        }
+
+        void Feed(string label, int amount, Color color)
+        {
+            var feed = Vault.PlunderFeed;
+            var row = feed.Find(entry => entry.Label == label);
+            if (row == null) row = new PlunderFeedEntry { Label = label, Color = color };
+            else feed.Remove(row);
+            row.Amount += amount;
+            row.RemainingSeconds = 2.4f;
+            feed.Add(row);
+            if (feed.Count > 6) feed.RemoveAt(0);
         }
     }
 }

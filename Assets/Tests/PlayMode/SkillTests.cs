@@ -13,13 +13,14 @@ namespace Ashenfall.Tests.PlayMode
         IReadOnlyList<WorldTarget> Targets => Game.World.Targets;
         Vector3 Aim => Targets[1].transform.position + Vector3.up * 1.4f;
 
-        [TestCase(Class.Vanguard, SkillId.CleavingStrike, SkillId.ShieldBash, SkillId.LeapSlam)]
-        [TestCase(Class.Shadowblade, SkillId.PhantomArrow, SkillId.WhirlingBlades, SkillId.VenomTrap)]
-        [TestCase(Class.Spellweaver, SkillId.Fireball, SkillId.FrostNova, SkillId.ArcaneBlink)]
-        public void StarterHitsAndRespectsCooldown(Class hero, SkillId primary, SkillId secondary, SkillId utility)
+        [TestCase(Class.Vanguard, SkillId.CleavingStrike)]
+        [TestCase(Class.Shadowblade, SkillId.PhantomArrow)]
+        [TestCase(Class.Spellweaver, SkillId.GlacialSpike)]
+        public void StarterHitsAndRespectsCooldown(Class hero, SkillId primary)
         {
             StartHero(hero);
-            CollectionAssert.AreEqual(new[] { primary, secondary, utility }, Hero.SkillBar.Take(3).Select(s => s.Skill));
+            Assert.AreEqual(primary, Hero.SkillBar[0].Skill);
+            Assert.Zero(Game.Combat.Preview(SkillSlot.LMB).Cost);
             Game.Rig.Motor.Teleport(Targets[1].transform.position + Vector3.forward * 3);
             Cast(Aim);
             Assert.IsFalse(Game.Combat.TryCast(SkillSlot.LMB, Eye.position, Eye.forward));
@@ -28,113 +29,41 @@ namespace Ashenfall.Tests.PlayMode
             Assert.Zero(Game.Combat.Cooldown(SkillSlot.LMB));
         }
 
-        void Arrow(SupportGemId support)
+        [Test]
+        public void DrawnArrowPiercesCollinearTargetsInOrder()
         {
             StartHero(Class.Shadowblade);
-            Game.ShowPanel(PanelId.Gems);
-            if (support != SupportGemId.Pierce)
-            {
-                Game.Actions.Unlink(SkillSlot.LMB, SupportGemId.Pierce);
-                Game.Actions.LearnSupport(support);
-                Game.Actions.Link(SkillSlot.LMB, support);
-            }
-            CollectionAssert.AreEqual(new[] { support }, Hero.SkillBar[0].Supports);
-            Game.ShowPanel(PanelId.None);
             Game.Rig.Motor.Teleport(Vector3.back * 2);
-        }
-
-        void Flanks(float offset)
-        {
-            Targets[0].transform.position = new Vector3(-offset, 0, -12);
-            Targets[2].transform.position = new Vector3(offset, 0, -12);
-        }
-
-        [Test]
-        public void MultishotHitsBothSidesBeforeExpiry()
-        {
-            Arrow(SupportGemId.MultipleProjectiles);
-            Flanks(1.76f);
-            Cast(Aim);
-            Assert.AreEqual(3, Game.Combat.ProjectileCount);
-            Game.Combat.Tick(.2f);
-            Assert.IsTrue(Targets.All(t => t.Dps == 0));
-            Game.Combat.Tick(.2f);
-            Assert.IsTrue(Targets.All(t => t.Dps > 0));
-            Assert.Zero(Game.Combat.ProjectileCount);
-        }
-
-        [Test]
-        public void ChainTurnsAcrossBothFlanksExactlyOnce()
-        {
-            Arrow(SupportGemId.Chain);
+            for (int i = 0; i < 3; i++) Targets[i].transform.position = Vector3.back * (6 + 3 * i);
             var hits = new List<IDamageable>();
             Game.Events.Subscribe<HitEvent>(e => hits.Add(e.Target));
-            Cast(Aim);
-            Game.Combat.Tick(.5f);
-            CollectionAssert.AreEquivalent(Targets, hits);
-            Assert.IsTrue(Targets.All(t => t.Dps > 0));
-        }
-
-        [Test]
-        public void PierceDamagesCollinearTargetsInOrder()
-        {
-            Arrow(SupportGemId.Pierce);
-            Targets[0].transform.position = Vector3.back * 6;
-            Targets[1].transform.position = Vector3.back * 9;
-            Targets[2].transform.position = Vector3.back * 12;
-            var hits = new List<IDamageable>();
-            Game.Events.Subscribe<HitEvent>(e => hits.Add(e.Target));
-            Cast(Aim);
-            Game.Combat.Tick(.15f);
-            Assert.AreEqual(1, hits.Count);
-            Game.Combat.Tick(.25f);
-            CollectionAssert.AreEqual(Targets, hits);
-            Assert.IsTrue(Targets.All(t => t.Dps > 0));
-        }
-
-        [Test]
-        public void ForkCreatesTwoDelayedSideHitsFromFirstImpact()
-        {
-            Arrow(SupportGemId.Fork);
-            Targets[1].transform.position = Vector3.back * 7;
-            Flanks(2.6f);
-            Cast(Aim);
-            Game.Combat.Tick(.16f);
-            Assert.Greater(Targets[1].Dps, 0);
-            Assert.Zero(Targets[0].Dps + Targets[2].Dps);
-            Assert.AreEqual(2, Game.Combat.ProjectileCount);
-            Game.Combat.Tick(.25f);
-            Assert.IsTrue(Targets.All(t => t.Dps > 0));
-        }
-
-        [Test]
-        public void GreaterAreaReachesBeyondUnlinkedCleave()
-        {
-            StartHero(Class.Vanguard);
-            Game.ShowPanel(PanelId.Gems);
-            Game.Actions.Unlink(SkillSlot.LMB, SupportGemId.GreaterArea);
-            Game.ShowPanel(PanelId.None);
-            Cast(Aim);
-            Assert.Zero(Targets[1].Dps);
+            Look(Aim);
+            Assert.True(Game.Combat.TryPowerShot(Eye.position, Eye.forward, 1));
             Game.Combat.Tick(.6f);
-            Game.ShowPanel(PanelId.Gems);
-            Game.Actions.Link(SkillSlot.LMB, SupportGemId.GreaterArea);
-            Game.ShowPanel(PanelId.None);
-            Cast(Aim);
-            Assert.Greater(Targets[1].Dps, 0);
+            CollectionAssert.AreEqual(Targets, hits);
         }
 
-        [Test]
-        public void LeechReturnsTwelvePercentOnlyAfterImpact()
+        [TestCase(SkillSlot.Q, SkillId.Fireball)]
+        [TestCase(SkillSlot.E, SkillId.FrostNova)]
+        [TestCase(SkillSlot.F, SkillId.ArcaneBlink)]
+        public void ActiveSlotsCastBothAugments(SkillSlot slot, SkillId skill)
         {
-            Arrow(SupportGemId.LifeLeech);
-            Damage(60);
-            float injured = Hero.Life;
-            Cast(Aim);
-            Assert.AreEqual(injured, Hero.Life);
-            Game.Combat.Tick(.5f);
-            Assert.Greater(Hero.Life, injured);
-            Assert.That(Hero.Life - injured, Is.EqualTo(Targets[1].Dps * 3 * .12f).Within(.001f));
+            StartHero(Class.Spellweaver);
+            var ability = VaultAbilityCatalog.Get(skill);
+            Assert.AreEqual(skill, Hero.SkillBar[(int)slot].Skill);
+            foreach (var augment in new[] { ability.AugmentA, ability.AugmentB })
+            {
+                Game.ShowPanel(PanelId.Gems);
+                Game.Actions.Vault.EquipAbility(slot, skill, augment);
+                Game.ShowPanel(PanelId.None);
+                Assert.AreEqual(augment, Hero.SkillBar[(int)slot].Supports.Single());
+                Cast(Aim, slot);
+                Assert.Positive(Game.Combat.Cooldown(slot));
+                if (skill == SkillId.Fireball) Assert.AreEqual(augment == ability.AugmentA ? 3 : 1, Game.Combat.ProjectileCount);
+                if (skill == SkillId.ArcaneBlink) Assert.True(Game.Combat.Phasing);
+                if (skill == SkillId.FrostNova && augment == ability.AugmentB) Assert.Positive(Hero.Ward);
+                Game.Combat.RestoreFull();
+            }
         }
 
         [Test]
@@ -161,28 +90,19 @@ namespace Ashenfall.Tests.PlayMode
         }
 
         [Test]
-        public void FlasksRestoreResourcesAndUtilityBuffsExpire()
+        public void SinglePotionHealsInstantlyThenOverThreeSeconds()
         {
             StartHero(Class.Spellweaver);
             var combat = Game.Combat;
-            Damage(65);
-            Cast(Aim);
-            float mana = Hero.Mana, life = Hero.Life;
-            var before = combat.Stats;
-            foreach (FlaskId flask in System.Enum.GetValues(typeof(FlaskId)))
-            {
-                Assert.IsTrue(combat.UseFlask(flask));
-                Assert.AreEqual(2, Hero.FlaskCharges[(int)flask]);
-            }
-            Assert.Greater(Hero.Mana, mana);
-            Assert.Greater(Hero.Life, life);
-            Assert.IsTrue(combat.Phasing);
-            Assert.Greater(combat.Stats.Armor, before.Armor);
-            Assert.Greater(combat.Stats.MoveSpeedPercent, before.MoveSpeedPercent);
-            Assert.Greater(combat.Stats.CritChance, before.CritChance);
-            combat.Tick(5.1f);
-            Assert.IsFalse(combat.Phasing);
-            Assert.AreEqual(before, combat.Stats);
+            Damage(combat.MaxLife * .8f);
+            float injured = Hero.Life;
+            Assert.False(combat.UseFlask(FlaskId.Granite));
+            Assert.False(combat.TryCast(SkillSlot.R, Eye.position, Eye.forward));
+            Assert.True(combat.UseFlask(FlaskId.Crimson));
+            Assert.AreEqual(2, Hero.FlaskCharges[0]);
+            Assert.AreEqual(injured + combat.MaxLife * .45f, Hero.Life, .01f);
+            combat.Tick(3);
+            Assert.AreEqual(injured + combat.MaxLife * .6f + 1.05f, Hero.Life, .02f);
         }
 
         [Test]

@@ -11,17 +11,18 @@ namespace Ashenfall.Game
         // Counts are bounded by the minimum guaranteed placements across generator seeds.
         static readonly (VaultProgressKind kind, string label, int target)[] Goals =
         {
-            (Kills, "Slay vault monsters", 8), (Champions, "Slay Crown Champions", 2),
-            (Guardians, "Defeat the Guardian", 1), (Chests, "Open chests", 6),
+            (Chests, "Open chests", 6),
             (WoodenChests, "Open Wooden chests", 2), (OrnateChests, "Open Ornate chests", 2),
             (GildedChests, "Open Gilded chests", 2), (LivingChests, "Open Living chests", 2),
             (AltarChests, "Open an Altar chest", 1), (CoinPiles, "Gather coin piles", 2),
             (VaultOres, "Mine ore clusters", 2), (SpawnersShattered, "Shatter runic cages", 2),
-            (SpawnersFizzled, "Exhaust a cage", 1), (Updrafts, "Ride different updrafts", 2),
+            (Updrafts, "Ride different updrafts", 2),
             (DungeonDoors, "Open a skull gate", 1), (PatronBlessings, "Earn a blessing", 1),
             (Objectives, "Finish the objective", 1), (ChallengeRooms, "Enter a Challenge room", 1),
             (OmegaRooms, "Find an Omega room", 1)
         };
+
+        public static bool IsGoal(VaultProgressKind kind) => Goals.Any(g => g.kind == kind);
 
         public static BingoCardState GenerateBingo(int seed)
         {

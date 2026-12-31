@@ -28,7 +28,7 @@ namespace Ashenfall.Game
             for (int i = 0; i < Shortcuts.Length; i++)
                 if (Input.GetKeyDown(Shortcuts[i]))
                 {
-                    Toggle(Panels[i]);
+                    Toggle(Panels[i] == PanelId.Quests && Layout.IsVault ? PanelId.Bingo : Panels[i]);
                     return;
                 }
             if (!Playing) return;
@@ -82,13 +82,11 @@ namespace Ashenfall.Game
             if (e.Panel == PanelId.Bingo && !Layout.IsVault) return;
             if ((e.Panel is >= PanelId.Crafting and <= PanelId.Waypoint or PanelId.BountyTable) &&
                 Hero.Act != ActId.Sanctuary) return;
-            Pause(GameState.Paused, e.Panel);
-            if (e.Panel == PanelId.MapDevice && !Hero.Waypoints.Contains(ActId.AstralRift))
-                UI.Notify("Defeat Ignaroth in Act III to awaken the device.");
+            Pause(GameState.Paused, e.Panel == PanelId.Quests && Layout.IsVault ? PanelId.Bingo : e.Panel);
         }
 
         bool At(PanelId panel) => State == GameState.Paused && UI.Panel == panel && Combat.IsAlive;
-        bool AtDevice() => At(PanelId.MapDevice) && Hero.Waypoints.Contains(ActId.AstralRift);
+        bool AtAltar => At(PanelId.Quests) || At(PanelId.Waypoint) || At(PanelId.MapDevice);
 
         void Feedback(bool success, string failure, string message = null)
         {
@@ -100,6 +98,17 @@ namespace Ashenfall.Game
         {
             Vault = new VaultUiActions
             {
+                EquipAbility = (slot, skill, augment) =>
+                {
+                    if (At(PanelId.Gems)) VaultAbilityCatalog.TryEquip(Hero, slot, skill, augment);
+                },
+                SelectCrystal = (theme, objective) =>
+                {
+                    if (!AtAltar || theme < -1 || theme > (int)VaultTheme.AstralCitadel ||
+                        objective < -1 || objective > (int)VaultObjectiveKind.GuardianHunt) return;
+                    Hero.SelectedVaultTheme = theme;
+                    Hero.SelectedVaultObjective = objective;
+                },
                 HunterPulse = () => { if (Rig && Rig.TryHunterPulse()) RefreshHunter(); },
                 CycleHunterFilter = () => { if (Rig && Rig.CycleHunterFilter()) RefreshHunter(); },
                 ClaimBounty = i => ClaimBounty(i),
@@ -109,7 +118,7 @@ namespace Ashenfall.Game
             },
             OpenVault = () =>
             {
-                if (At(PanelId.Quests) || At(PanelId.Waypoint) || At(PanelId.BountyTable)) OpenVault();
+                if (AtAltar || At(PanelId.BountyTable)) OpenVault();
             },
             PanelRequested = ShowPanel,
             Create = (slot, hero, hardcore, seed) => NewGame(slot, hero, hardcore, seed),
@@ -117,11 +126,10 @@ namespace Ashenfall.Game
             Delete = slot => Delete(slot),
             Respawn = () => Respawn(),
             ReturnToTitle = () => ReturnToTitle(),
-            ContinueVictory = () => ContinueVictory(),
             Quit = () => Application.Quit(),
             Save = () => { if (Save()) UI.Notify("Journey saved."); },
             ApplyOptions = ApplyOptions,
-            Travel = act => Feedback(Travel(act), "Waypoint still locked."),
+            Travel = act => Travel(act),
             Equip = i => Feedback(At(PanelId.Inventory) && InventoryService.TryEquip(Hero, i, Events), "Check the slot. Two-handed weapons need both hands."),
             Unequip = slot => Feedback(At(PanelId.Inventory) && InventoryService.TryUnequip(Hero, slot, Events), "No room in bag."),
             Craft = (i, orb, essence) => Feedback(At(PanelId.Crafting) && items.Craft(Hero, i, orb, essence),
@@ -133,17 +141,7 @@ namespace Ashenfall.Game
                 "Check your gold and bag space.", "New equipment added to bag."),
             Deposit = (tab, i) => Transfer(tab, i, true),
             Withdraw = (tab, i) => Transfer(tab, i, false),
-            Socket = Socket,
-            Link = (slot, id) => Feedback(ValidSocket(slot) && Hero.Supports.Contains(id) &&
-                Hero.SkillBar[(int)slot].TryLink(id), "Select an active skill with a free link."),
-            Unlink = (slot, id) => { if (ValidSocket(slot)) Hero.SkillBar[(int)slot].Supports.Remove(id); },
-            LearnSkill = id => Feedback(CanBuyGem() && InventoryService.BuyGem(Hero, id), GemHint(), "Skill learned. Click again to socket."),
-            LearnSupport = id => Feedback(CanBuyGem() && InventoryService.BuyGem(Hero, id), GemHint(), "Support learned. Click again to link."),
             Allocate = id => { if (At(PanelId.Passives) && PassiveTree.TryAllocate(Hero, id)) RefreshStats(); },
-            CraftWaystone = tier => Feedback(AtDevice() && items.CraftWaystone(Hero, tier),
-                "Requires Act III victory and crafting materials.", "Waystone crafted."),
-            RerollWaystone = i => Feedback(AtDevice() && items.RerollWaystone(Hero, i), "Requires Act III victory and one Chaos Orb."),
-            OpenRift = i => Feedback(OpenRift(i), "Defeat Ignaroth and select a waystone.")
         };
 
         void ApplyOptions(OptionsData options)
@@ -155,16 +153,19 @@ namespace Ashenfall.Game
             else Current.Options = Rig.Options = options;
         }
 
-        bool CanBuyGem() => At(PanelId.Gems) && Hero.Act == ActId.Sanctuary;
-        string GemHint() => CanBuyGem() ? "You need 20 gold." : "Visit Lyra in Emberhold to learn gems.";
-
-        bool ValidSocket(SkillSlot slot) => At(PanelId.Gems) && (uint)slot < GameLimits.SkillSlots;
-        void Socket(SkillSlot slot, SkillId id)
+        void MigrateKit()
         {
-            if (!ValidSocket(slot) || !Hero.Skills.Contains(id)) return;
-            var link = Hero.SkillBar[(int)slot];
-            link.HasSkill = true;
-            link.Skill = id;
+            // Reset obsolete slots and unlock the roster, then replay valid custom choices.
+            var saved = (GemLinkState[])Hero.SkillBar.Clone();
+            VaultAbilityCatalog.ApplyDefaults(Hero);
+            foreach (var slot in new[] { SkillSlot.Q, SkillSlot.E, SkillSlot.F })
+            {
+                var link = saved[(int)slot];
+                if (link.HasSkill && link.Supports.Count == 1)
+                    VaultAbilityCatalog.TryEquip(Hero, slot, link.Skill, link.Supports[0]);
+            }
+            if (Hero.SelectedVaultTheme is < -1 or > (int)VaultTheme.AstralCitadel) Hero.SelectedVaultTheme = -1;
+            if (Hero.SelectedVaultObjective is < -1 or > (int)VaultObjectiveKind.GuardianHunt) Hero.SelectedVaultObjective = -1;
         }
 
         void Transfer(int tab, int index, bool deposit)

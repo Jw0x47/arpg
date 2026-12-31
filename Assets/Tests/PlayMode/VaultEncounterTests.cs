@@ -42,7 +42,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.False(actor.IsAlive);
         }
 
-        protected MonsterActor[] Defenders() => Game.Monsters.Monsters.Where(m => m.IsAlive && !m.IsBoss).ToArray();
+        protected MonsterActor[] Defenders() => Game.Monsters.Monsters.Where(m => m.IsAlive && !m.IsBoss && !Map.Spawns.Contains(m.Data)).ToArray();
 
         protected void IgniteMonoliths()
         {
@@ -68,7 +68,7 @@ namespace Ashenfall.Tests.PlayMode
 
     public sealed class VaultEncounterTests : VaultFixture
     {
-        WorldTarget Cage(int index) => Game.World.Targets.Single(t => t.SpawnerIndex == index);
+        WorldTarget Cage(int index) => Game.World.Targets.Single(t => t.Kind == TargetKind.Spawner && t.SpawnerIndex == index);
 
         [Test]
         public void CageActivatesAtTwelveMetresInThreeDimensionsAndExhaustsWithoutBonus()
@@ -79,8 +79,8 @@ namespace Ashenfall.Tests.PlayMode
             var target = Cage(index);
             var events = new List<SpawnerEvent>();
             Game.Events.Subscribe<SpawnerEvent>(e => { if (e.SpawnerIndex == index) events.Add(e); });
-            Assert.AreEqual(1, Game.Monsters.Monsters.Count);
-            Assert.True(Game.Monsters.Monsters.Single().IsBoss);
+            Assert.AreEqual(Map.Spawns.Count, Game.Monsters.Monsters.Count);
+            Assert.AreEqual(1, Game.Monsters.Monsters.Count(m => m.IsBoss));
             int before = Essence;
             Game.Rig.Motor.Teleport(data.Position + Vector3.up * 12.01f);
             Game.World.TickVault(.1f);
@@ -99,7 +99,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.IsNotEmpty(champion.Affixes);
             Assert.True(champion.Crown.gameObject.activeInHierarchy);
             Assert.True(champion.Engaged);
-            for (int i = 1; i <= data.WaveBudget + 1; ++i) Game.World.TickVault(4.1f);
+            for (int i = 1; i <= data.WaveBudget + 1; ++i) Game.World.TickVault(2.41f);
             Assert.False(target.IsAlive);
             Assert.AreEqual(data.WaveBudget, events.Count(e => e.Kind == SpawnerEventKind.Wave));
             Assert.AreEqual(1, events.Count(e => e.Kind == SpawnerEventKind.Fizzled));
@@ -221,7 +221,7 @@ namespace Ashenfall.Tests.PlayMode
             }
             int level = Game.Monsters.Level, gold = Hero.Gold;
             Open(VaultChestKind.Wooden);
-            Assert.That(Hero.Gold - gold, Is.InRange(5 + level, 15 + level));
+            Assert.That(Hero.Gold - gold, Is.InRange(15 + level, 25 + level));
             Assert.AreEqual(level, Game.World.Loot.Single().Item.Level);
             int orbs = Hero.Currency.Sum();
             int Valuable() => Hero.Currency[(int)CurrencyOrbId.Chaos] + Hero.Currency[(int)CurrencyOrbId.Exalted] +
@@ -237,27 +237,30 @@ namespace Ashenfall.Tests.PlayMode
             Assert.AreEqual(5, Hero.ArcaneDust);
             Assert.AreEqual(2, Hero.VeiledCrystals);
             Assert.AreEqual(orbs + 4, Hero.Currency.Sum());
-            Assert.That(Hero.Gold - gold, Is.InRange(45 + 2 * level, 85 + 2 * level));
-            int skills = Hero.Skills.Count, supports = Hero.Supports.Count, essence = Essence;
+            Assert.That(Hero.Gold - gold, Is.InRange(50 + 3 * level, 90 + 3 * level));
+            int essence = Essence;
+            Hero.FlaskCharges[0] = 1;
             Open(VaultChestKind.Living);
-            Assert.AreEqual(40 + level * 5, Hero.Experience);
+            Assert.AreEqual(2, Hero.FlaskCharges[0]);
             Assert.AreEqual(essence + 1, Essence);
-            Assert.AreEqual(skills + 1, Hero.Skills.Distinct().Count());
-            Assert.AreEqual(supports + 1, Hero.Supports.Distinct().Count());
             Assert.AreEqual(2, Game.World.Loot.Count);
             gold = Hero.Gold;
             Use(Prop(CoinPile));
-            Assert.That(Hero.Gold - gold, Is.InRange(30 + 2 * level, 60 + 2 * level));
+            Assert.That(Hero.Gold - gold, Is.InRange(35 + 2 * level, 65 + 2 * level));
             int chisel = Hero.Currency[(int)CurrencyOrbId.SocketChisel];
             Use(Prop(VaultOre));
-            Assert.AreEqual(5, Hero.Scrap);
+            Assert.AreEqual(6, Hero.Scrap);
             Assert.AreEqual(4, Hero.VeiledCrystals);
             Assert.AreEqual(chisel + 1, Hero.Currency[(int)CurrencyOrbId.SocketChisel]);
             Assert.AreEqual(6, grants.Count);
             Use(Prop(ExtractionPortal));
             Assert.AreEqual(4, Run.Summary.ChestsOpened);
             Assert.AreEqual(Hero.Gold - 100, Run.Summary.Gold);
-            Assert.AreEqual(Hero.Experience, Run.Summary.Experience);
+            int xp = 25 + 55 + 60 + 95 + 45 + 25 * level + Hero.Gold - gold;
+            Assert.AreEqual(xp, Run.Summary.Experience);
+            Assert.AreEqual(xp / 2, Run.Summary.ExtractionBonusXp);
+            Assert.Zero(Run.Summary.Kills);
+            Assert.AreEqual(xp + xp / 2, Hero.Experience + Enumerable.Range(1, Hero.Level - 1).Sum(l => 60 + l * 40));
         }
     }
 }

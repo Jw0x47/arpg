@@ -19,22 +19,42 @@ namespace Ashenfall.Game
         VaultUiData Vault => Data.Vault;
         bool Running => run != null && Playing && Combat.IsAlive;
 
-        public bool OpenVault(int? seed = null, VaultObjectiveKind? objective = null)
+        static string ThemeDisplayName(VaultTheme theme) => theme switch
+        {
+            VaultTheme.SunkenCrypts => "Sunken Crypts",
+            VaultTheme.FrostspireCaverns => "Frostspire Caverns",
+            VaultTheme.CinderforgeFoundry => "Cinderforge Foundry",
+            VaultTheme.VerdantOvergrowth => "Verdant Overgrowth",
+            _ => "Astral Citadel"
+        };
+
+        public bool OpenVault(int? seed = null, VaultObjectiveKind? objective = null, VaultTheme? theme = null)
         {
             if (Hero?.Act != ActId.Sanctuary || !Combat.IsAlive ||
-                (State != GameState.Sanctuary && !At(PanelId.Waypoint) && !At(PanelId.Quests) &&
-                    !At(PanelId.BountyTable)) ||
-                (objective.HasValue && (uint)objective.Value > (uint)GuardianHunt)) return false;
+                (State != GameState.Sanctuary && !AtAltar && !At(PanelId.BountyTable)) ||
+                (objective.HasValue && (uint)objective.Value > (uint)GuardianHunt) ||
+                (theme.HasValue && (uint)theme.Value > (uint)VaultTheme.AstralCitadel)) return false;
 
+            if (Hero.SelectedVaultObjective >= 0) objective ??= (VaultObjectiveKind)Hero.SelectedVaultObjective;
+            if (Hero.SelectedVaultTheme >= 0) theme ??= (VaultTheme)Hero.SelectedVaultTheme;
             int next = seed ?? unchecked(Current.Seed + Hero.VaultRoll * 7919);
             Hero.VaultRoll++;
-            Enter(ActId.AstralRift, vault: DungeonGenerator3D.GenerateVault(next, objective));
+            Enter(DungeonGenerator3D.GenerateVault(next, objective, theme: theme));
             Save();
             return true;
         }
 
         void BeginVault()
         {
+            // A rare bonus encounter at a guarded cluster. Use an independent stream so
+            // entering the same seed always yields the same layout and encounter.
+            var encounter = new DeterministicRng(Layout.Seed ^ 0x3dab);
+            if (encounter.Chance(.125f))
+            {
+                var guard = Layout.Spawns.First(s => s.Rank == MonsterRank.Normal);
+                Layout.Spawns.Add(new MonsterSpawnData { Archetype = MonsterArchetype.TreasureGoblin,
+                    Position = guard.Position + Vector3.right * 1.6f });
+            }
             run = new VaultRunSummaryData { Objective = Layout.Objective, Seed = Layout.Seed };
             Vault.RemainingSeconds = GameLimits.VaultSeconds;
             Vault.Bingo = VaultChallenges.GenerateBingo(Layout.Seed);
@@ -78,6 +98,9 @@ namespace Ashenfall.Game
         public void TickVault(float seconds)
         {
             if (!Running || seconds <= 0 || float.IsNaN(seconds) || float.IsInfinity(seconds)) return;
+            var feed = Vault.PlunderFeed;
+            for (int i = feed.Count - 1; i >= 0; i--)
+                if ((feed[i].RemainingSeconds -= seconds) <= 0) feed.RemoveAt(i);
             if (!Data.Options.RelaxedVaultTimer)
             {
                 seconds = Mathf.Min(seconds, Vault.RemainingSeconds);
@@ -105,15 +128,20 @@ namespace Ashenfall.Game
             return Layout.Objective switch
             {
                 Monoliths => "Ignite the monoliths. Use H with the Objectives filter to find them.",
-                Braziers => "Ignite braziers and defeat both waves at each one.",
-                ScavengerHunt => "Goblets from Wooden or Ornate, Idols from Gilded, Spores from Living and Crests from Champions. Turn in at Entry.",
+                Braziers => "Hold each lit brazier for 8s within 9m or defeat both waves.",
+                ScavengerHunt => "Goblets from Wooden or Ornate, Idols from Gilded, Spores from Living and Runic Geodes from Vault Ore. Turn in at Entry.",
                 GuardianHunt => "Defeat the Guardian in the northern Sanctum.",
-                _ => "Collect elixir from kills and treasure. Touch the Purple Lodestone at 100% to extract."
+                _ => "Collect elixir from treasure. Touch the Purple Lodestone at 100% to extract."
             };
         }
 
         void VaultInteraction(VaultInteractionEvent e)
         {
+            if (e.Kind == VaultInteractionKind.VaultPortal && State == GameState.Sanctuary)
+            {
+                OpenVault();
+                return;
+            }
             if (e.Kind == VaultInteractionKind.BountyTable && State == GameState.Sanctuary)
             {
                 ShowPanel(PanelId.BountyTable);
@@ -139,7 +167,7 @@ namespace Ashenfall.Game
                     break;
                 case VaultInteractionKind.ScavengerAltar when Layout.Objective == ScavengerHunt:
                     if (Vault.ObjectiveProgress == Vault.ObjectiveGoal) ProgressObjective(0, true);
-                    else UI.Notify("Relics missing  •  See J for sources");
+                    else UI.Notify("Relics missing  •  Check the scavenger checklist");
                     break;
                 case VaultInteractionKind.Lodestone when Layout.Objective == ElixirRush &&
                     Vault.ObjectiveProgress == Vault.ObjectiveGoal:
@@ -212,27 +240,8 @@ namespace Ashenfall.Game
             if (Layout.Objective != ScavengerHunt || Vault.ScavengerCounts[i] >= Layout.ScavengerNeeds[i]) return;
             ++Vault.ScavengerCounts[i];
             ProgressObjective(1);
-            UI.Notify($"Scavenged  •  {id}  {Vault.ScavengerCounts[i]} / {Layout.ScavengerNeeds[i]}");
-        }
-
-        void VaultKill(MonsterKilledEvent e, int gold, int xp)
-        {
-            run.Gold += gold;
-            run.Experience += xp;
-            run.Kills++;
-            Track(Kills);
-            Elixir(Kills, e.Position, 3);
-            if (e.Monster.Rank is MonsterRank.Champion or MonsterRank.Rare)
-            {
-                run.Champions++;
-                Track(Champions);
-                Elixir(Champions, e.Position, 6);
-                Relic(ScavengerItemId.ChampionCrest);
-            }
-            if (e.Monster.Rank != MonsterRank.Boss) return;
-            Track(Guardians);
-            if (Layout.Objective == GuardianHunt) ProgressObjective(1);
-            if (Vault.ObjectiveComplete) UI.Notify("Guardian defeated  •  Return to the Entry Portal when ready");
+            string name = id == ScavengerItemId.ChampionCrest ? "Runic Geode" : id.ToString();
+            UI.Notify($"Scavenged  •  {name}  {Vault.ScavengerCounts[i]} / {Layout.ScavengerNeeds[i]}");
         }
 
         void Spawner(SpawnerEvent e)
