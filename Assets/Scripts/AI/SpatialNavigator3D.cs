@@ -35,14 +35,35 @@ namespace Ashenfall.AI
             return room.Center + new Vector3(Mathf.Clamp(d.x, -x, x), 0, Mathf.Clamp(d.z, -z, z));
         }
 
-        static Vector3 InPassage(RoomConnection link, Vector3 p, float margin)
+        Vector3 InPassage(RoomConnection link, Vector3 p, float margin)
         {
             Vector3 span = link.End - link.Start;
             var axis = new Vector3(span.x, 0, span.z);
             float t = Mathf.Clamp01(Vector3.Dot(p - link.Start, axis) / Mathf.Max(.001f, axis.sqrMagnitude));
             var side = Vector3.Cross(Vector3.up, axis.normalized);
-            float width = Mathf.Max(0, 3 - margin);
-            return link.Start + t * span + side * Mathf.Clamp(Vector3.Dot(p - link.Start, side), -width, width);
+            bool tunnel = surfaces != null && link.Type == ConnectionType.Passage;
+            float width = Mathf.Max(0, (tunnel ? 4 : 3) - margin);
+            float lateral = Mathf.Clamp(Vector3.Dot(p - link.Start, side), -width, width);
+            if (tunnel)
+            {
+                // The 2.2 m square pier sits 0.4 m to the right of the tunnel axis.
+                float clearance = 1.1f + margin;
+                if (Mathf.Abs(t - .5f) * axis.magnitude < clearance && Mathf.Abs(lateral - .4f) < clearance)
+                    lateral = .4f + (lateral > .4f ? clearance : -clearance);
+            }
+            return link.Start + t * span + side * lateral;
+        }
+
+        Vector3 PassageWaypoint(RoomConnection edge, Vector3 from, Vector3 goal)
+        {
+            if (surfaces == null || edge.Type != ConnectionType.Passage) return goal;
+            Vector3 mid = (edge.Start + edge.End) * .5f;
+            Vector3 axis = (edge.End - edge.Start).normalized;
+            // Choose the same wider lane in both directions, including on a leash return.
+            Vector3 lane = mid - Vector3.Cross(Vector3.up, axis) * 2.3f;
+            if (Vector3.Dot(from - mid, axis) * Vector3.Dot(goal - mid, axis) >= 0 ||
+                (lane - from).sqrMagnitude < 1) return goal;
+            return lane;
         }
 
         float RoomDistance(int index, Vector3 p, float best, out Vector3 point)
@@ -112,7 +133,7 @@ namespace Ashenfall.AI
                         if (edge.From != start && edge.To != start) continue;
                         var aim = InPassage(edge,target,0);
                         if ((aim-target).sqrMagnitude > .01f || CanTraverse?.Invoke(edge) == false) continue;
-                        if ((InPassage(edge,from,0)-from).sqrMagnitude < .49f) return aim;
+                        if ((InPassage(edge,from,0)-from).sqrMagnitude < .49f) return PassageWaypoint(edge,from,aim);
                     }
                 }
                 return local;
@@ -138,7 +159,7 @@ namespace Ashenfall.AI
                         var delta = from - near;
                         // Once inside the doorway keep advancing across the ramp.
                         if (delta.sqrMagnitude < .36f || (Vector3.Dot(delta, far - near) > 0 &&
-                            (surfaces == null || Mathf.Abs(delta.y) < .5f))) return far;
+                            (surfaces == null || Mathf.Abs(delta.y) < .5f))) return PassageWaypoint(edge,from,far);
                         return surfaces == null ? near : surfaces[start].Waypoint(from, near);
                     }
                     queue[tail++] = next;

@@ -5,6 +5,11 @@ using static Ashenfall.Core.LegendaryPower;
 
 namespace Ashenfall.Combat
 {
+    public interface IMeleeInterruptible
+    {
+        void InterruptMelee();
+    }
+
     public sealed partial class CombatEngine
     {
         static bool Valid(IDamageable t) => t != null && (t is not Object obj || obj) && t.IsAlive && t.Faction != Faction.Player;
@@ -87,10 +92,12 @@ namespace Ashenfall.Combat
                 Point = point, Source = gameObject, Faction = Faction.Player, Direction = direction,
                 Damage = s.Damage * factor, Knockback = s.Knockback, Skill = s.Skill,
                 Element = s.Element, Flags = s.Flags | (crit ? HitFlags.Critical : 0),
-                Ailment = s.Status, AilmentDuration = s.Status == Ailment.Freeze ? 1.1f : 3
+                Ailment = s.Status, AilmentDuration = s.Status == Ailment.Freeze ? s.FreezeDuration : 3
             };
             var result = Deliver(target, hit);
             if (proc || result.Evaded || result.Parried) return;
+
+            if (s.Interrupt && target is IMeleeInterruptible guard) guard.InterruptMelee();
 
             // Keep distinct resistance rolls for added elements. Additional components
             // never roll another crit, knock back, or trigger the item a second time.
@@ -156,6 +163,12 @@ namespace Ashenfall.Combat
                 Burst(Proc(SkillId.FrostNova, Element.Cold, 2, 6, Ailment.Freeze), transform.position + Vector3.up);
             if (!hit.Source) return;
             var attacker = hit.Source.GetComponentInParent<IDamageable>();
+            if (result.Parried && Valid(attacker))
+            {
+                if (attacker is IMeleeInterruptible guard) guard.InterruptMelee();
+                hit.Ailment = null;
+                ApplyStatus(attacker, hit, Ailment.Chill);
+            }
             if (result.Blocked && Has(ShockOnBlock)) ApplyStatus(attacker, hit, Ailment.Shock);
             if (Has(Thorns) && Valid(attacker))
             {
@@ -174,7 +187,6 @@ namespace Ashenfall.Combat
         void OnKill(MonsterKilledEvent e)
         {
             if (!IsAlive || e.Killer != gameObject) return;
-            if (++killCount % 3 == 0) Refill(1);
             if (procDepth > 0) return;
             if (Has(LeechOnKill)) Heal(MaxLife * .1f);
             if (Has(ManaOnKill)) RecoverMana(baseline.MaxMana * .15f);

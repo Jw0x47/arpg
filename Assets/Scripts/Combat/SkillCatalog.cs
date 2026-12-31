@@ -12,6 +12,8 @@ namespace Ashenfall.Combat
         public Ailment? Status;
         public float Damage, Radius, Cooldown, Cost, Knockback, Leech;
         public float Fire, Cold, Lightning, Chaos;
+        public float FreezeDuration;
+        public bool SnapChill, Interrupt, GhostVeil;
         public int Projectiles, Chains, Pierce, Fork, Repeats, Summons;
         public bool IsSpell => (Flags & HitFlags.Spell) != 0;
         public bool IsSlam => (Flags & HitFlags.Slam) != 0;
@@ -28,6 +30,7 @@ namespace Ashenfall.Combat
             Element = element;
             Status = status;
             Knockback = force;
+            FreezeDuration = 1.1f;
             Projectiles = Summons = 1;
         }
     }
@@ -55,7 +58,7 @@ namespace Ashenfall.Combat
             SkillId.IncinerateBeam => new(id, .67f, .38f, .14f, 1, Bolt, Element.Fire, Ailment.Ignite) { Pierce = 4 },
             SkillId.RaiseBoneSentinel => new(id, 1, 14, 4, 12, Spell),
             SkillId.LeapSlam => new(id, 3.1f, 4.2f, 2, 7, Slam, force: 7),
-            SkillId.ArcaneBlink => new(id, 1.8f, 3.1f, 1.55f, 6, Spell, Element.Lightning, Ailment.Shock),
+            SkillId.ArcaneBlink => new(id, 1.8f, 3.1f, 1.55f, 6, Spell, Element.Lightning),
             SkillId.WhirlingBlades => new(id, 2.2f, 2.6f, 1.25f, 5, Blade, status: Ailment.Bleed),
             _ => throw new System.ArgumentOutOfRangeException(nameof(id))
         };
@@ -84,12 +87,35 @@ namespace Ashenfall.Combat
                 switch (support)
                 {
                     case SupportGemId.MultipleProjectiles: s.Projectiles += 2; break;
-                    case SupportGemId.Chain: s.Chains += 2; break;
+                    case SupportGemId.Chain: s.Chains += s.Skill == SkillId.ChainLightning ? 3 : 2; break;
                     case SupportGemId.Pierce: s.Pierce += 3; break;
                     case SupportGemId.Fork: s.Fork = 1; break;
-                    case SupportGemId.GreaterArea: area += 40; break;
-                    case SupportGemId.ConcentratedForce: area -= 25; s.Damage *= 1.6f; break;
-                    case SupportGemId.FasterAttacksCasting: speed += 40; break;
+                    case SupportGemId.GreaterArea:
+                        if (s.Skill == SkillId.LeapSlam) { s.Radius *= 1.45f; s.Knockback = 13; }
+                        else if (s.Skill == SkillId.Fireball) { s.Radius *= 1.5f; s.Knockback = 8; }
+                        else if (s.Skill == SkillId.FrostNova) { s.Radius *= 1.4f; s.FreezeDuration = 2.4f; }
+                        else area += 40;
+                        break;
+                    case SupportGemId.ConcentratedForce:
+                        if (s.Skill == SkillId.SpectralThrow) s.Knockback = 15;
+                        else area -= 25;
+                        s.Damage *= 1.6f;
+                        break;
+                    case SupportGemId.FasterAttacksCasting:
+                        s.SnapChill = s.Skill == SkillId.FrostNova;
+                        s.Interrupt = s.Skill == SkillId.ChainLightning;
+                        s.GhostVeil = s.Skill == SkillId.ArcaneBlink;
+                        if (s.SnapChill || s.Interrupt || s.GhostVeil) s.Cooldown *= .7f;
+                        else speed += 40;
+                        break;
+                    case SupportGemId.AddedFireDamage when s.Skill == SkillId.LeapSlam:
+                        s.Element = Element.Fire;
+                        s.Status = Ailment.Ignite;
+                        break;
+                    case SupportGemId.AddedLightningDamage when s.Skill == SkillId.ArcaneBlink:
+                        s.Radius *= 1.5f;
+                        s.Status = Ailment.Shock;
+                        break;
                     case SupportGemId.SpellEchoMultistrike: s.Repeats++; break;
                     case SupportGemId.LifeLeech: s.Leech += 12; break;
                 }

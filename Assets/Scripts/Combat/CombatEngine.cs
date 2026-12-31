@@ -21,9 +21,9 @@ namespace Ashenfall.Combat
         public bool Paused { get; set; }
         public float RecoveryMultiplier { get; set; } = 1;
         public bool Blocking { get; private set; }
-        public bool Parrying => Blocking && guardAge < .19f;
+        public bool Parrying => Blocking && guardAge < .22f;
         public bool Frozen => StatusTime(Ailment.Freeze) > 0;
-        public bool Phasing => FlaskTime(FlaskId.Quartz) > 0 || phase > 0;
+        public bool Phasing => phase > 0 || blinkTime > 0;
         public float MovementMultiplier => Frozen ? 0 :
             (Blocking ? .55f : 1) * (StatusTime(Ailment.Chill) > 0 ? .55f : 1) *
             Mathf.Max(.1f, 1 + Stats.MoveSpeedPercent * .01f);
@@ -34,10 +34,12 @@ namespace Ashenfall.Combat
 
         StatBlock baseline;
         DeterministicRng rng;
-        readonly float[] cooldown = new float[6], period = new float[6], flask = new float[5],
+        readonly float[] cooldown = new float[6], period = new float[6],
             shrine = new float[5], status = new float[6], potency = new float[6];
         float guardAge, guardRecovery, entropy, wardDelay, immunity, phase, dotClock;
-        int poisonStacks, killCount;
+        int poisonStacks;
+        float potionTime;
+        float blinkTime, blinkSpeed, coldWardTime, coldWard;
         Element? previous;
 
         public StatBlock Stats
@@ -45,9 +47,8 @@ namespace Ashenfall.Combat
             get
             {
                 var s = baseline;
-                if (FlaskTime(FlaskId.Quicksilver) > 0) s.MoveSpeedPercent += 55;
-                if (FlaskTime(FlaskId.Granite) > 0) s.Armor += 300 + Hero.Level * 30;
-                if (FlaskTime(FlaskId.Quartz) > 0) s.CritChance += 25;
+                if (blinkTime > 0) s.MoveSpeedPercent += blinkSpeed;
+                s.MaxWard += coldWard;
                 if (ShrineTime(ShrineType.Haste) > 0) s.MoveSpeedPercent += 45;
                 if (ShrineTime(ShrineType.Frenzy) > 0)
                 {
@@ -87,9 +88,10 @@ namespace Ashenfall.Combat
         public void SetStats(StatBlock resolved)
         {
             baseline = resolved;
+            SyncWeapon();
             Hero.Life = Mathf.Clamp(Life, 0, MaxLife);
             Hero.Mana = Mathf.Clamp(Mana, 0, baseline.MaxMana);
-            Hero.Ward = Mathf.Clamp(Ward, 0, baseline.MaxWard);
+            Hero.Ward = Mathf.Clamp(Ward, 0, baseline.MaxWard + coldWard);
         }
 
         public void RestoreFull()
@@ -100,52 +102,47 @@ namespace Ashenfall.Combat
             Hero.Ward = baseline.MaxWard;
             Hero.IsDead = false;
             Refill();
-            foreach (var a in new[] { cooldown, flask, status, shrine, potency }) Array.Clear(a, 0, a.Length);
+            foreach (var a in new[] { cooldown, status, shrine, potency }) Array.Clear(a, 0, a.Length);
             Blocking = false;
             previous = null;
-            killCount = poisonStacks = 0;
+            poisonStacks = 0;
+            potionTime = blinkTime = coldWardTime = coldWard = 0;
             DashCooldown = guardRecovery = phase = immunity = wardDelay = dotClock = 0;
         }
 
         public float Cooldown(SkillSlot slot) => cooldown[(int)slot];
         public float CooldownFraction(SkillSlot slot) => Cooldown(slot) / Mathf.Max(.001f, period[(int)slot]);
         public float StatusTime(Ailment id) => status[(int)id];
-        public float FlaskTime(FlaskId id) => flask[(int)id];
+        public float FlaskTime(FlaskId id) => id == FlaskId.Crimson ? potionTime : 0;
         public float ShrineTime(ShrineType id) => shrine[(int)id];
         bool Has(LegendaryPower id) => Hero.HasPower(id);
-        void OnShrine(ShrineActivatedEvent e) => shrine[(int)e.Shrine] = e.Duration;
-
-        void Refill(int amount = MaxCharges)
+        void OnShrine(ShrineActivatedEvent e)
         {
-            for (int i = 0; i < flask.Length; i++)
-                Hero.FlaskCharges[i] = Mathf.Min(MaxCharges, Hero.FlaskCharges[i] + amount);
+            shrine[(int)e.Shrine] = e.Duration;
+            Refill(1);
         }
+
+        void Refill(int amount = MaxCharges) =>
+            Hero.FlaskCharges[0] = Mathf.Clamp(Hero.FlaskCharges[0] + amount, 0, MaxCharges);
 
         void Heal(float amount) => Hero.Life = Mathf.Min(MaxLife, Life + amount * RecoveryMultiplier);
         void RecoverMana(float amount) => Hero.Mana = Mathf.Min(baseline.MaxMana, Mana + amount * RecoveryMultiplier);
 
         public bool UseFlask(FlaskId id)
         {
-            if (!IsAlive || Paused || Hero.FlaskCharges[(int)id] <= 0) return false;
-            if (id == FlaskId.Crimson)
-            {
-                if (Life >= MaxLife) return false;
-                Heal(MaxLife * .45f);
-                status[(int)Ailment.Bleed] = 0;
-            }
-            if (id == FlaskId.Azure)
-            {
-                if (Mana >= baseline.MaxMana) return false;
-                RecoverMana(baseline.MaxMana * .55f);
-            }
-            Hero.FlaskCharges[(int)id]--;
-            flask[(int)id] = 5;
+            if (id != FlaskId.Crimson || !IsAlive || Paused || Hero.FlaskCharges[0] <= 0) return false;
+            if (Life >= MaxLife && StatusTime(Ailment.Bleed) <= 0 && StatusTime(Ailment.Poison) <= 0) return false;
+            Heal(MaxLife * .45f);
+            status[(int)Ailment.Bleed] = status[(int)Ailment.Poison] = 0;
+            poisonStacks = 0;
+            Hero.FlaskCharges[0]--;
+            potionTime = 3;
             return true;
         }
 
         public void SetBlocking(bool held)
         {
-            held &= IsAlive && !Frozen;
+            held &= IsAlive && !Paused && !Frozen && MainHand != WeaponType.Bow;
             if (held && !Blocking)
             {
                 guardAge = guardRecovery > 0 ? 1 : 0;
@@ -162,15 +159,19 @@ namespace Ashenfall.Combat
 
             bool direct = (hit.Flags & HitFlags.DamageOverTime) == 0;
             var stats = Stats;
-            if (direct && Parrying) r.Blocked = r.Parried = true;
+            Vector3 source = hit.Source ? hit.Source.transform.position : transform.position - hit.Direction;
+            Vector3 toward = Vector3.ProjectOnPlane(source - transform.position, Vector3.up);
+            bool guarded = direct && Blocking &&
+                Vector3.Dot(transform.forward, toward.normalized) >= Mathf.Cos(52.5f * Mathf.Deg2Rad);
+            if (guarded && Parrying) r.Blocked = r.Parried = true;
             else if (direct && StatMath.Evade(stats.Evasion, 130 + Hero.Level * 8, ref entropy)) r.Evaded = true;
-            else if (direct) r.Blocked = Blocking || rng.Chance(stats.BlockChance * .01f);
+            else r.Blocked = guarded;
 
             if (!r.Evaded && !r.Parried)
             {
                 float damage = StatMath.Mitigate(hit.Damage, hit.Element, stats);
                 if (StatusTime(Ailment.Shock) > 0) damage *= 1.3f;
-                if (r.Blocked) damage *= .3f;
+                if (r.Blocked) damage *= 1 - Mathf.Lerp(.65f, .85f, stats.BlockChance * .01f);
                 if (Has(LegendaryPower.ManaShield))
                 {
                     float shield = Mathf.Min(Mana, damage * .3f);
@@ -180,6 +181,7 @@ namespace Ashenfall.Combat
                 }
                 float ward = Mathf.Min(Ward, damage);
                 Hero.Ward -= ward;
+                coldWard = Mathf.Max(0, coldWard - ward);
                 r.Absorbed += ward;
                 r.DamageDealt = Mathf.Min(Life, damage - ward);
                 Hero.Life -= r.DamageDealt;
@@ -196,16 +198,22 @@ namespace Ashenfall.Combat
                 if (!r.Parried)
                     Bus.Publish(new ThreatIndicatorEvent
                     {
-                        SourcePosition = hit.Source ? hit.Source.transform.position : transform.position - hit.Direction,
+                        SourcePosition = source,
                         Duration = .65f, Intensity = Mathf.Clamp01(.25f + hit.Damage / MaxLife), DamageTaken = true
                     });
             }
-            if (r.DamageDealt > 0)
+            if (r.DamageDealt > 0 || r.Absorbed > 0)
+            {
+                Bus.Publish(new PlayerDamagedEvent
+                {
+                    SourcePosition = source, DamageDealt = r.DamageDealt, Absorbed = r.Absorbed, MaxLife = MaxLife
+                });
                 Bus.Publish(new DamageNumberEvent
                 {
-                    Position = transform.position + Vector3.up, Amount = r.DamageDealt, OnPlayer = true,
+                    Position = transform.position + Vector3.up, Amount = r.DamageDealt + r.Absorbed, OnPlayer = true,
                     Element = hit.Element, Ailment = hit.Ailment, Critical = (hit.Flags & HitFlags.Critical) != 0
                 });
+            }
             Bus.Publish(new HitEvent { Target = this, Hit = hit, Result = r });
             return r;
         }
@@ -241,6 +249,13 @@ namespace Ashenfall.Combat
             wardDelay -= dt;
             immunity -= dt;
             phase -= dt;
+            blinkTime -= dt;
+            coldWardTime -= dt;
+            if (coldWardTime <= 0 && coldWard > 0)
+            {
+                Hero.Ward -= coldWard;
+                coldWard = 0;
+            }
             DashCooldown = Mathf.Max(0, DashCooldown - dt);
             dotClock += dt;
             while (dotClock >= .5f)
@@ -252,13 +267,14 @@ namespace Ashenfall.Combat
             }
             if (!IsAlive) return;
             Decay(cooldown, dt);
-            Decay(flask, dt);
+            float potionSeconds = Mathf.Min(dt, potionTime);
+            potionTime -= potionSeconds;
             Decay(status, dt);
             Decay(shrine, dt);
             if (StatusTime(Ailment.Poison) <= 0) poisonStacks = 0;
-            Heal((baseline.LifeRegen + (FlaskTime(FlaskId.Crimson) > 0 ? MaxLife * .04f : 0)) * dt);
-            RecoverMana((3 + baseline.ManaRegen + (FlaskTime(FlaskId.Azure) > 0 ? baseline.MaxMana * .08f : 0)) * dt);
-            if (wardDelay <= 0) Hero.Ward = Mathf.Min(baseline.MaxWard, Ward + baseline.MaxWard * .24f * dt * RecoveryMultiplier);
+            Heal(baseline.LifeRegen * dt + MaxLife * .05f * potionSeconds);
+            RecoverMana((3 + baseline.ManaRegen) * dt);
+            if (wardDelay <= 0) Hero.Ward = Mathf.Min(baseline.MaxWard + coldWard, Ward + baseline.MaxWard * .24f * dt * RecoveryMultiplier);
             AdvanceSkills(dt);
         }
 

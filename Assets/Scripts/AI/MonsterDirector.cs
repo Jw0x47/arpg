@@ -30,7 +30,9 @@ namespace Ashenfall.AI
         internal IGameEventBus Bus { get; private set; }
         internal DeterministicRng Random { get; private set; }
         internal Vector3 Target => Player.Transform.position;
-        internal bool Has(WaystoneModifier mod) => layout.Waystone?.Modifiers?.Contains(mod) == true;
+        internal bool IsVault => layout.IsVault;
+        internal bool Has(WaystoneModifier mod) => layout.Waystone?.Modifiers?.Contains(mod) == true ||
+            (layout.IsVault && layout.Modifiers?.Contains(mod) == true);
 
         public void Initialize(DungeonLayoutData layout, IDamageable player, IGameEventBus bus,
             Action<MonsterActor> buildModel = null, int level = 0)
@@ -56,7 +58,7 @@ namespace Ashenfall.AI
         {
             foreach (var data in layout.Spawns)
                 if (layout.IsVault || data.Rank != MonsterRank.Boss || data.Boss != BossId.AstralRiftGuardian)
-                    Spawn(data);
+                    Spawn(data, standing: true);
         }
 
         void Interaction(VaultInteractionEvent e)
@@ -75,7 +77,9 @@ namespace Ashenfall.AI
                 actor.Rush(rushRemaining);
         }
 
-        public MonsterActor Spawn(MonsterSpawnData data)
+        public MonsterActor Spawn(MonsterSpawnData data) => Spawn(data, standing: false);
+
+        MonsterActor Spawn(MonsterSpawnData data, bool standing)
         {
             if (container == null) throw new InvalidOperationException("Initialize the encounter before spawning.");
             if (data == null) throw new ArgumentNullException(nameof(data));
@@ -103,7 +107,7 @@ namespace Ashenfall.AI
             {
                 // World schedules cage and defence waves. Never re-spawn them
                 // from a bus notification or wait for sight across a floor.
-                actor.Engage();
+                if (!standing) actor.Engage();
                 Rush(actor);
                 if (data.Rank == MonsterRank.Champion)
                     actor.Crown = ArticulatedModelBuilder.Crown(root.transform,actor.Height);
