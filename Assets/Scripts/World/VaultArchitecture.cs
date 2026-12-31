@@ -156,8 +156,20 @@ namespace Ashenfall.World
                 s.Box(p,new Vector3(2.4f,4.6f,.2f),Cloth,yaw);
                 s.Box(p,new Vector3(1.5f,1.5f,.3f),Gold,yaw,45);
                 s.Box(p,new Vector3(1.1f,1.1f,.4f),Accent(room),yaw,45);
+                // Stop the stringcourses at the jambs so no beam crosses an open passage.
                 for (int j = 0; j < 4; ++j)
-                    s.Box(q*new Vector3(a*10,-4+j*6,19.93f),new Vector3(20,.28f,.3f),Basalt,yaw);
+                {
+                    float y = -4+j*6;
+                    float start = destination != null && j == 1 ? 3 : 0;
+                    void Beam(float x0, float x1) => s.Box(q*new Vector3(a*(x0+x1)/2,y,19.93f),
+                        new Vector3(x1-x0,.28f,.3f),Basalt,yaw);
+                    if (door != null && a > 0 && y >= door.Position.y && y <= door.Position.y+4)
+                    {
+                        Beam(start,8);
+                        Beam(12,20);
+                    }
+                    else Beam(start,20);
+                }
             }
             // Buttresses carry the upper galleries and frame the lower hall.
             for (int j = -1; j <= 1; j+=2)
@@ -194,6 +206,7 @@ namespace Ashenfall.World
                     for (int j = -1; j <= 1; j+=2)
                     {
                         var p = q*new Vector3(j*3,0,17);
+                        s.Halo(p+up*2.9f,4.6f,new Color(.68f,.17f,.02f));
                         s.Pillar(p,.67f,.42f,1.5f,Iron);
                         s.Pillar(p+up*1.5f,.34f,.93f,.55f,Gold);
                         s.Pillar(p+up*2,.74f,.01f,2.7f,hue);
@@ -335,10 +348,22 @@ namespace Ashenfall.World
                 case ForgeFoundry:
                 case SkyForgeOmega:
                     var anvil = new Vector3(0,13,-2);
+                    s.Ring(anvil+up*.04f,1.85f,.12f,.06f,hue,16,true);
                     s.Pillar(anvil,1.5f,.67f,1.2f,Iron);
-                    s.Pillar(anvil+up*1.2f,.65f,1.45f,.64f,hue);
+                    s.Pillar(anvil+up*.12f,1.5f,1.36f,.17f,Gold);
+                    s.Pillar(anvil+up*.94f,.94f,.86f,.12f,Bronze);
+                    s.Pillar(anvil+up*1.2f,.65f,1.45f,.64f,Flame);
+                    s.Halo(anvil+up*2.35f,4,new Color(.65f,.25f,.04f));
+                    for (int i = 0; i < 20; i++)
+                    {
+                        var spark = anvil+new Vector3(Mathf.Sin(i*4f)*1.65f,2.5f+i*.095f,Mathf.Cos(i*3f)*.66f);
+                        s.Box(spark,new Vector3(.035f,.08f,.035f),Heart,tilt:i*33);
+                    }
                     s.Box(anvil+up*2,new Vector3(3.6f,.55f,1.7f),Iron);
-                    s.Box(anvil+up*2.3f,new Vector3(3.6f,.07f,1.7f),Gold);
+                    s.Box(anvil+up*2.3f,new Vector3(3.6f,.07f,1.7f),Flame);
+                    s.Box(anvil+up*1.81f,new Vector3(3.63f,.08f,1.74f),Gold);
+                    for (int j = -3; j <= 3; ++j)
+                        s.Box(anvil+new Vector3(j*.49f,2.04f,0),new Vector3(.18f,.18f,1.74f),hue,tilt:45);
                     s.Solid(anvil+up*1.15f,new Vector3(2.6f,2.3f,1.6f));
                     var wheel = anvil+up*2.45f+forward*1.2f;
                     s.Ring(wheel,2.15f,.34f,.34f,Bronze,24);
@@ -350,11 +375,18 @@ namespace Ashenfall.World
                         s.Box(wheel+d*1.71f,new Vector3(.13f,.38f,.16f),hue,tilt:i*30);
                     }
                     // A suspended forge hammer and a pair of incandescent chain hoists.
-                    s.Box(anvil+new Vector3(.35f,3.38f,0),new Vector3(.19f,2.46f,.2f),Wood,tilt:-38);
-                    s.Box(anvil+new Vector3(-.27f,2.73f,0),new Vector3(1.43f,.66f,.73f),Iron,tilt:-38);
+                    var head = anvil+new Vector3(-.35f,3.16f,0);
+                    var tilt = Quaternion.Euler(0,0,-32);
+                    s.Box(head+tilt*up*.91f,new Vector3(.22f,2.12f,.23f),Oak,tilt:-32);
+                    for (int i = 0; i < 4; i++)
+                        s.Box(head+tilt*up*(.52f+.45f*i),new Vector3(.3f,.13f,.31f),Gold,tilt:-32);
+                    s.Box(head,new Vector3(1.55f,.69f,.73f),Iron,tilt:-32);
+                    s.Box(head,new Vector3(.49f,.49f,.77f),Gold,tilt:13);
+                    s.Box(head,new Vector3(.34f,.34f,.8f),Green,tilt:13);
                     for (int j = -1; j <= 1; j+=2)
                     {
-                        s.Box(anvil+new Vector3(-.27f+j*.39f,2.73f-j*.30f,0),new Vector3(.13f,.72f,.76f),hue,tilt:-38);
+                        s.Box(head+tilt*right*(j*.72f),new Vector3(.27f,.85f,.88f),Gold,tilt:-32);
+                        s.Box(head+tilt*right*(j*.51f),new Vector3(.12f,.73f,.76f),hue,tilt:-32);
                         var chain = anvil+right*j*2.38f;
                         for (int i = 0; i < 8; i++)
                         {
@@ -362,6 +394,7 @@ namespace Ashenfall.World
                             s.Box(link,new Vector3(i%2 == 0 ? .19f : .09f,.43f,.11f),i%2 == 0 ? Gold : Bronze);
                         }
                         s.Pillar(chain+up*2,.04f,.27f,.53f,hue,5);
+                        s.Halo(chain+up*2.2f,1.25f,new Color(.56f,.31f,.07f));
                     }
                     LightPool(s,anvil+up*3+back*2,new Color(1,.5f,.12f),11);
                     for (int j = -1; j <= 1; j+=2)

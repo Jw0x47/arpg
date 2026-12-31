@@ -17,9 +17,9 @@ namespace Ashenfall.World
     // rows have an emission mask so the scene still reads with vertex lights only.
     internal sealed class WorldPalette
     {
-        public readonly Material Material;
+        public readonly Material Material, HaloMaterial;
         public readonly Color Fog;
-        readonly Texture2D albedo, emission;
+        readonly Texture2D albedo;
         readonly List<Mesh> meshes = new();
 
         public WorldPalette(ActId act)
@@ -39,13 +39,14 @@ namespace Ashenfall.World
                 " ff7218 fff591 ffd68a ff3817 ffffff 489aff ffdf42 ff7711 21ff88 ff113d b91d14 b643ff 36efff").Split(' ');
             const int tile = 64, width = tile * 8, height = tile * 4;
             albedo = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            emission = new Texture2D(width, height, TextureFormat.RGBA32, false);
             var paint = new Color32[width * height];
-            var glow = new Color32[paint.Length];
             var rng = new DeterministicRng(715);
             for (int i = 0; i < colors.Length; i++)
             {
                 Color c = Hex(colors[i]);
+                var finish = (Finish)i;
+                float mask = finish is Finish.Gold or Finish.Bronze or Finish.Iron ? .5f :
+                    finish >= Finish.Pool && finish != Finish.Scarlet ? 1 : 0;
                 for (int y = 0; y < tile; y++)
                 for (int x = 0; x < tile; x++)
                 {
@@ -53,24 +54,19 @@ namespace Ashenfall.World
                     float grain = Mathf.PerlinNoise(x * .13f + i, y * .13f) - .5f;
                     float factor = .83f + rng.NextFloat() * .12f + grain * .32f;
                     if (i == (int)Finish.Pool) factor *= .72f + grain;
-                    paint[index] = c * factor;
-                    if (i >= (int)Finish.Pool && i != (int)Finish.Scarlet) glow[index] = c * factor;
+                    Color texel = c * factor;
+                    texel.a = mask;
+                    paint[index] = texel;
                 }
             }
             albedo.SetPixels32(paint);
-            emission.SetPixels32(glow);
             albedo.Apply(false, true);
-            emission.Apply(false, true);
-            Material = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")) { mainTexture = albedo };
-            if (Material.HasProperty("_Glossiness"))
-            {
-                Material.SetFloat("_Glossiness", .06f);
-                Material.SetFloat("_GlossyReflections", 0);
-                Material.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
-                Material.EnableKeyword("_EMISSION");
-                Material.SetTexture("_EmissionMap", emission);
-                Material.SetColor("_EmissionColor", Color.white * .85f);
-            }
+            // The player can strip Standard's emission variant when the material only exists at runtime.
+            var shader = Resources.Load<Shader>("Shaders/Stonework");
+            if (!shader || !shader.isSupported) shader = Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+            Material = new Material(shader) { mainTexture = albedo };
+            var halo = Resources.Load<Shader>("Shaders/Halo");
+            if (halo && halo.isSupported) HaloMaterial = new Material(halo);
         }
 
         static Color Hex(string value)
@@ -96,8 +92,8 @@ namespace Ashenfall.World
         {
             foreach (var mesh in meshes) Release(mesh);
             Release(Material);
+            if (HaloMaterial) Release(HaloMaterial);
             Release(albedo);
-            Release(emission);
         }
     }
 
@@ -191,8 +187,52 @@ namespace Ashenfall.World
             return box;
         }
 
+        // All stationary halos on a prop share one draw and disappear with their parent.
+        List<(Vector3 center, float radius, Color tint)> halos;
+        public void Halo(Vector3 center, float radius, Color tint)
+        {
+            halos ??= new();
+            halos.Add((center, radius, tint));
+        }
+
+        void BuildHalos()
+        {
+            var pos = new Vector3[4 * halos.Count];
+            var corners = new List<Vector3>(pos.Length);
+            var tints = new Color32[pos.Length];
+            var quads = new int[pos.Length];
+            float extent = 0;
+            foreach (var (center, radius, tint) in halos)
+            {
+                extent = Mathf.Max(extent, radius);
+                for (int i = 0; i < 4; i++)
+                {
+                    int n = corners.Count;
+                    pos[n] = center;
+                    tints[n] = tint;
+                    quads[n] = n;
+                    corners.Add(new Vector3(i == 0 || i == 3 ? -1 : 1, i < 2 ? -1 : 1, radius));
+                }
+            }
+            var mesh = palette.NewMesh();
+            mesh.vertices = pos;
+            mesh.colors32 = tints;
+            mesh.SetUVs(0, corners);
+            mesh.SetIndices(quads, MeshTopology.Quads, 0);
+            var bounds = mesh.bounds;
+            bounds.Expand(2 * extent);
+            mesh.bounds = bounds;
+            var host = new GameObject("Inlay light");
+            host.transform.SetParent(Root, false);
+            host.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = host.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.sharedMaterial = palette.HaloMaterial;
+        }
+
         public Mesh FinishMesh(Mesh shared = null)
         {
+            if (halos != null && palette.HaloMaterial) BuildHalos();
             var mesh = shared ?? palette.NewMesh();
             if (!shared)
             {

@@ -83,6 +83,7 @@ namespace Ashenfall.World
 
         void Fire(Stonework s, Vector3 p, bool cold)
         {
+            s.Halo(p + up * 1.75f,1.85f,cold ? new Color(.03f,.18f,.38f) : new Color(.48f,.16f,.02f));
             LightPool(s,p + up * 1.9f,cold ? new Color(.12f,.54f,1) : new Color(1,.29f,.04f),7);
             s.Pillar(p, .45f, .21f, .22f, Bronze);
             s.Pillar(p + up * .22f, .16f, .23f, .8f, Iron);
@@ -411,7 +412,7 @@ namespace Ashenfall.World
                     var stripe = j % 2 == 0 ? (i % 2 == 0 ? Banner : Stone) : Cloth;
                     stall.Box(new Vector3(j * .49f,3.4f,-.55f),new Vector3(.49f,.11f,2.65f),stripe,pitch:15);
                     stall.Box(new Vector3(j * .49f,2.97f,.7f),new Vector3(.47f,.36f,.1f),stripe);
-                    stall.Box(new Vector3(j * .49f,2.79f,.7f),new Vector3(.33f,.33f,.1f),Gold,tilt:45);
+                    stall.Box(new Vector3(j * .49f,2.79f,.7f),new Vector3(.33f,.33f,.14f),Gold,tilt:45);
                 }
                 stall.Box(new Vector3(0,.55f,-1.15f),new Vector3(3.9f,1.1f,.95f),Wood);
                 stall.Box(new Vector3(0,1.1f,-1.15f),new Vector3(4.2f,.13f,1.16f),Oak);

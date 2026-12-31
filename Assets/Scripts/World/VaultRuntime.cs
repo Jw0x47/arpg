@@ -94,7 +94,7 @@ namespace Ashenfall.World
             if (room.Tier == VaultRoomTier.Boss)
             {
                 eye = room.Center + new Vector3(0,1.72f,-10);
-                aim = Layout.BossSpawn + up*3.2f;
+                aim = Layout.BossSpawn + up*2.65f;
             }
             else if (room.Tier == VaultRoomTier.Omega)
             {
@@ -106,8 +106,8 @@ namespace Ashenfall.World
                 else
                 {
                     bool living = room.Template == VaultRoomTemplate.LivingCanopyOmega;
-                    eye = room.Center + new Vector3(living ? -6 : 7,14.72f,-9);
-                    aim = room.Center + new Vector3(living ? -10 : 3,14.4f,-2);
+                    eye = room.Center + (living ? new Vector3(-6,14.72f,-9) : new Vector3(2.5f,15.5f,-9));
+                    aim = room.Center + (living ? new Vector3(-10,14.4f,-2) : new Vector3(1.9f,13.56f,-2));
                 }
             }
             return new Pose(eye,Quaternion.LookRotation(aim-eye));

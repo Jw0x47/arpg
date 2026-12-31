@@ -62,6 +62,7 @@ namespace Ashenfall.World
         public static void Cage(Stonework s, bool champion)
         {
             var hue = champion ? Crimson : Violet;
+            s.Halo(up*1.2f,2.5f,champion ? new Color(.55f,.03f,.07f) : new Color(.38f,.05f,.55f));
             s.Ring(up*.03f,1.4f,.11f,.05f,hue,12,true);
             s.Pillar(zero,1.14f,.96f,.32f,Iron);
             s.Pillar(up*.32f,.98f,.98f,.08f,hue);
@@ -81,6 +82,7 @@ namespace Ashenfall.World
 
         public static void Pad(Stonework s)
         {
+            s.Halo(up*.55f,2.8f,new Color(.03f,.38f,.55f));
             s.Pillar(zero,1.55f,1.42f,.09f,Iron,12);
             s.Ring(up*.1f,1.3f,.12f,.05f,Cyan,16,true);
             s.Ring(up*.11f,.82f,.06f,.06f,Gold,8,true);

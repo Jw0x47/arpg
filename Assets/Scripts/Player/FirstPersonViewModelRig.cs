@@ -15,7 +15,7 @@ namespace Ashenfall.Player
         public float CurrentSwingPhase { get; private set; }
         readonly Armory forge = new();
         readonly List<Transform> fingers = new();
-        Transform left, right, main, off, arrow;
+        Transform left, right, main, off, arrow, leftSleeve, rightSleeve;
         LineRenderer cord;
         TrailRenderer ribbon;
         Material glow;
@@ -46,8 +46,8 @@ namespace Ashenfall.Player
             key.intensity = 1.45f;
             left = Armory.Joint(Overlay.transform, "Left grip");
             right = Armory.Joint(Overlay.transform, "Right grip");
-            forge.Hand(left, -1, fingers);
-            forge.Hand(right, 1, fingers);
+            leftSleeve = forge.Hand(left, -1, fingers);
+            rightSleeve = forge.Hand(right, 1, fingers);
             glow = new Material(Shader.Find("Sprites/Default") ?? Shader.Find("Standard"));
             cord = Armory.Joint(left, "Bowstring").gameObject.AddComponent<LineRenderer>();
             cord.useWorldSpace = false;
@@ -158,6 +158,15 @@ namespace Ashenfall.Player
             release = Mathf.Max(0, release - dt * 4.5f);
         }
 
+        // A turning wrist should not swing the elbow over the top of the camera.
+        static void AimForearm(Transform sleeve, Transform grip, int side)
+        {
+            var elbow = new Vector3(side * .53f, -.52f, .12f);
+            var toElbow = Quaternion.Inverse(grip.localRotation) * (elbow - grip.localPosition).normalized;
+            sleeve.localPosition = toElbow * .085f;
+            sleeve.localRotation = Quaternion.FromToRotation(Vector3.down, toElbow);
+        }
+
         void Pose(float phase, int combo = 0, bool offSlash = false, float guard = 0, float recoil = 0,
             float flash = 0, float release = 0, float stride = 0, float bob = 0, float draw = 0)
         {
@@ -172,8 +181,8 @@ namespace Ashenfall.Player
             float breathe = sample.HasValue ? 0 : .008f * Mathf.Sin(Time.time * 2);
             var sway = new Vector3(.024f * bob * Mathf.Cos(stride), breathe + .017f * bob * Mathf.Sin(2*stride),0);
             right.localPosition = sway + new Vector3(.515f - .39f * sweep - .11f * guard,
-                -.303f + .13f * pulse + .066f * recoil, .69f + .22f * thrust - .1f * recoil);
-            right.localRotation = Quaternion.Euler(32 + pulse * 47 - recoil * 21, -8, 1 + 65 * sweep + guard * 48);
+                -.303f + .246f * pulse + .066f * recoil, .69f + .22f * thrust - .1f * recoil);
+            right.localRotation = Quaternion.Euler(32 + pulse * 30 - recoil * 21, -8, 1 + 55 * sweep + guard * 48);
             left.localPosition = sway + new Vector3(-.566f + .37f * guard + .08f * spell,
                 -.33f + guard * .133f + .076f * spell, .715f - .074f * flash + .14f * spell);
             left.localRotation = Quaternion.Euler(-7 + flash * 12, 10 - guard * 8, -11 + guard * 15);
@@ -199,6 +208,8 @@ namespace Ashenfall.Player
                 cord.SetPosition(1,left.InverseTransformPoint(arrow.position));
                 cord.SetPosition(2,new Vector3(0,-.76f,-.25f));
             }
+            AimForearm(rightSleeve, right, 1);
+            AimForearm(leftSleeve, left, -1);
             for (int i = 0; i < fingers.Count; i++)
             {
                 float open = (casting && i < 4 ? spell : 0) + (bow && i >= 4 ? release : 0);

@@ -90,8 +90,7 @@ namespace Ashenfall.Player
 
         public Transform Hand(Transform wrist, int sign, List<Transform> fingers)
         {
-            var sleeve = Joint(wrist, "Vambrace", new Vector3(sign * .05f,-.045f,-.08f));
-            sleeve.localRotation = Quaternion.Euler(63, -sign * 18, 0);
+            var sleeve = Joint(wrist, "Vambrace");
             Part(sleeve, Ink, 0,-.27f,0, .23f,.63f,.21f,0,.67f);
             for (int i = 0; i < 3; i++)
             {
@@ -116,7 +115,7 @@ namespace Ashenfall.Player
             }
             Part(palm, Leather,-.015f*sign,.04f,-.051f,.065f,.124f,.063f, -sign*53);
             Part(palm, Brass,-.046f*sign,.06f,-.051f,.061f,.04f,.066f,-sign*53);
-            return palm;
+            return sleeve;
         }
 
         public void Weapon(Transform root, WeaponType type)

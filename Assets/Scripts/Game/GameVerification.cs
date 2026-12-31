@@ -437,10 +437,16 @@ namespace Ashenfall.Game
             Rig.HunterEnabled = true;
 
             var cage = Layout.Spawners.First(s => s.RoomIndex == 1);
-            Aim(cage.Position + new Vector3(-1, 0, -4.6f), cage.Position + Vector3.up * 1.4f);
+            Aim(cage.Position + new Vector3(-1, 0, -4.6f), cage.Position + new Vector3(-2.55f, 1.3f, 0));
             var view = Rig.View;
             view.SampleSwing(0);
             var rest = view.OffHandLocalPos;
+            // Advance the real trail along the approach to the held half-swing.
+            for (int step = 1; step < 5; step++)
+            {
+                view.SampleSwing(step * .1f);
+                yield return null;
+            }
             view.SampleSwing(.5f);
             UI.Notify("Melee swing   t = 0.50     •     Shield at rest");
             yield return null;
@@ -459,7 +465,7 @@ namespace Ashenfall.Game
             FrameView(World.BossShowcase);
             var boss = Monsters.Monsters.Single(m => m.IsBoss);
             boss.Engage();
-            for (int i = 0; i < 8; i++) yield return null;
+            for (int i = 0; i < 13; i++) yield return null;
             yield return end;
             Require(boss.IsAlive && Data.Target?.Rank == MonsterRank.Boss, "live boss");
             Capture(directory, "07-vault-boss-sanctum-tiers");
@@ -500,6 +506,7 @@ namespace Ashenfall.Game
             Use(VaultProp(VaultInteractionKind.DungeonDoor));
             Use(Chest(VaultChestKind.Altar));
             ClearDefenders();
+            FrameView(World.OmegaShowcase);
             UI.Bind(Data, Actions, Events);
             ShowPanel(PanelId.Bingo);
             yield return null;
