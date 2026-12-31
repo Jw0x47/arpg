@@ -26,11 +26,13 @@ namespace Ashenfall.Combat
 
         readonly List<Missile> shots = new();
         readonly List<Field> fields = new();
-        readonly List<(float delay, Action action)> pending = new();
+        readonly List<(float delay, bool travel, Action action)> pending = new();
         CombatVisuals visuals;
         CombatVisuals Visuals => visuals ??= new CombatVisuals();
         float travelTime, travelDuration, travelLength;
         Vector3 heading;
+        float launchY;
+        bool plunging;
         SkillSpec? travelSkill;
         readonly HashSet<IDamageable> passed = new();
 
@@ -75,7 +77,8 @@ namespace Ashenfall.Combat
             for (int n = 1; n <= s.Repeats; n++)
             {
                 Vector3 offset = origin - transform.position;
-                pending.Add((n * (s.Skill >= SkillId.LeapSlam ? .55f : .18f),
+                bool travel = s.Skill >= SkillId.LeapSlam;
+                pending.Add((n * (travel ? .55f : .18f), travel,
                     () => Cast(slot, s, transform.position + offset, direction)));
             }
             return true;
@@ -110,7 +113,10 @@ namespace Ashenfall.Combat
                     if (!Traveling)
                     {
                         bool blink = s.Skill == SkillId.ArcaneBlink;
-                        StartTravel(flat, blink ? .075f : s.IsSlam ? .46f : .26f, blink ? 8 : 6, s);
+                        // A steep downward aim shortens the leap for near-vertical plunges.
+                        Vector3 aimDirection = blink ? direction : flat;
+                        if (s.IsSlam && direction.y < 0) aimDirection = Vector3.ProjectOnPlane(direction, Vector3.up);
+                        StartTravel(aimDirection, blink ? .075f : s.IsSlam ? .46f : .26f, blink ? 8 : 6, s);
                         if (blink) phase = .25f;
                     }
                     break;
@@ -165,7 +171,8 @@ namespace Ashenfall.Combat
             SetBlocking(false);
             DashCooldown = (Hero.Keystones.Contains(KeystoneId.TempestStep) ? .55f : 1.1f) /
                 Mathf.Max(.25f, 1 + Stats.CooldownRecoveryPercent * .01f);
-            StartTravel(Horizontal(direction), .17f, 4.6f, null);
+            Vector3 aim = direction.sqrMagnitude < .001f ? transform.forward : direction.normalized;
+            StartTravel(aim, .17f, 4.6f, null);
             if (Has(LegendaryPower.PhasingOnDash)) phase = 2;
             Dashed?.Invoke(heading);
             return true;
@@ -175,6 +182,8 @@ namespace Ashenfall.Combat
         {
             passed.Clear();
             heading = direction;
+            launchY = transform.position.y;
+            plunging = false;
             travelTime = travelDuration = duration;
             travelLength = length;
             travelSkill = skill;
@@ -183,12 +192,21 @@ namespace Ashenfall.Combat
 
         void MoveStep(float dt)
         {
-            float start = 1 - travelTime / travelDuration;
+            if (plunging)
+            {
+                Descend(dt);
+                return;
+            }
+            float remaining = travelTime;
+            float start = 1 - remaining / travelDuration;
             travelTime = Mathf.Max(0, travelTime - dt);
             float end = 1 - travelTime / travelDuration;
             Vector3 delta = heading * ((end - start) * travelLength);
             if (travelSkill?.Skill == SkillId.LeapSlam)
                 delta.y = 6 * (end * (1 - end) - start * (1 - start));
+            // Keep the full forward displacement. Taper the lift to zero for vertical aim.
+            if (!travelSkill.HasValue)
+                delta.y += .85f * (1 - Mathf.Abs(heading.y)) * (end - start);
             bool trail = !travelSkill.HasValue && Has(LegendaryPower.FireTrailOnDash);
             for (int i = Mathf.FloorToInt(start * 5); trail && i < Mathf.FloorToInt(end * 5); i++)
                 AddField(Proc(SkillId.Fireball, Element.Fire, .65f, 1.3f, Ailment.Ignite),
@@ -202,7 +220,58 @@ namespace Ashenfall.Combat
                 foreach (var t in Nearby(p, s.Radius))
                     if (passed.Add(t)) Strike(s, t, heading);
             }
+            else if (!Traveling && s.Skill == SkillId.LeapSlam)
+            {
+                // Probe after collision-resolved travel, so hitting a wall cannot select
+                // a floor on the far side. Keep the motor suspended until touchdown.
+                float depth = float.PositiveInfinity;
+                foreach (var hit in Physics.RaycastAll(transform.position + Vector3.up * .2f,
+                    Vector3.down, 32, -1, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.collider.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<IDamageable>() != null) continue;
+                    depth = Mathf.Min(depth, hit.distance - .2f);
+                }
+                if (depth > .06f && float.IsFinite(depth))
+                {
+                    plunging = true;
+                    travelTime = depth / PlungeSpeed;
+                    if (dt > remaining) Descend(dt - remaining);
+                }
+                else LandSlam();
+            }
             else if (!Traveling) Impact(s, p, heading);
+        }
+
+        const float PlungeSpeed = 42;
+
+        void Descend(float dt)
+        {
+            float fall = Mathf.Min(dt, travelTime) * PlungeSpeed;
+            float before = transform.position.y;
+            travelTime = Mathf.Max(0, travelTime - dt);
+            MoveBy?.Invoke(Vector3.down * fall);
+            if (!Traveling || before - transform.position.y < fall - .01f) LandSlam();
+        }
+
+        void LandSlam()
+        {
+            plunging = false;
+            travelTime = 0;
+            var slam = ScalePlunge(travelSkill.Value, launchY - transform.position.y);
+            Impact(slam, transform.position + Vector3.up, Horizontal(heading));
+        }
+
+        public static SkillSpec ScalePlunge(SkillSpec slam, float drop)
+        {
+            float fraction = Mathf.Clamp01(drop / 13f);
+            float multiplier = 1 + .75f * fraction;
+            slam.Damage *= multiplier;
+            slam.Fire *= multiplier;
+            slam.Cold *= multiplier;
+            slam.Lightning *= multiplier;
+            slam.Chaos *= multiplier;
+            slam.Radius *= 1 + .45f * fraction;
+            return slam;
         }
 
         void Impact(SkillSpec s, Vector3 p, Vector3 direction)
@@ -353,8 +422,9 @@ namespace Ashenfall.Combat
             if (Traveling) MoveStep(dt);
             for (int i = pending.Count - 1; i >= 0; i--)
             {
-                var (delay, action) = pending[i];
-                if (delay > dt) pending[i] = (delay - dt, action);
+                var (delay, travel, action) = pending[i];
+                // A long plunge can outlast the normal echo delay.
+                if (delay > dt || (travel && Traveling)) pending[i] = (delay - dt, travel, action);
                 else { pending.RemoveAt(i); action(); }
             }
             for (int i = fields.Count - 1; i >= 0; i--)

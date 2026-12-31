@@ -16,6 +16,39 @@ namespace Ashenfall.Player
         public float Pitch { get; private set; }
         public float Trauma { get; private set; }
         public float BowDraw { get; private set; }
+        public float HunterSeconds { get; private set; }
+        bool hunterEnabled;
+        public bool HunterEnabled
+        {
+            get => hunterEnabled;
+            set
+            {
+                hunterEnabled = value;
+                if (!value) HunterSeconds = 0;
+            }
+        }
+
+        bool CanUseHunter => HunterEnabled && Combat && Combat.IsAlive && !Combat.Paused && !Combat.Frozen;
+
+        public bool TryHunterPulse()
+        {
+            if (!CanUseHunter) return false;
+            HunterSeconds = GameLimits.HunterPulseSeconds;
+            bus.Publish(new HunterPulseEvent
+            {
+                Origin = transform.position, Filter = Combat.Hero.HunterFilter, Duration = HunterSeconds
+            });
+            return true;
+        }
+
+        public bool CycleHunterFilter()
+        {
+            if (!CanUseHunter) return false;
+            var filter = Combat.Hero.HunterFilter;
+            Combat.Hero.HunterFilter = filter >= HunterFilter.Spawners ? HunterFilter.All : filter + 1;
+            return true;
+        }
+
         static readonly KeyCode[] Keys = { KeyCode.Mouse0, KeyCode.Mouse1, KeyCode.Q, KeyCode.E, KeyCode.R, KeyCode.F };
         IGameEventBus bus;
         float yaw, roll, stopUntil, resumeScale, bob;
@@ -28,9 +61,9 @@ namespace Ashenfall.Player
             Combat = gameObject.AddComponent<CombatEngine>();
             Combat.Initialize(hero, resolved, events, seed);
             Motor = gameObject.AddComponent<FirstPersonMotor>();
-            Motor.Initialize(Combat);
             Camera = new GameObject("Eyes").AddComponent<Camera>();
             Camera.transform.SetParent(transform, false);
+            Motor.Initialize(Combat, Camera.transform);
             Camera.transform.localPosition = Vector3.up * 1.62f;
             Camera.tag = "MainCamera";
             Camera.nearClipPlane = .045f;
@@ -105,6 +138,7 @@ namespace Ashenfall.Player
         {
             if (stopUntil > 0 && Time.unscaledTime >= stopUntil) Resume();
             if (!Combat || !Combat.IsAlive || Combat.Paused || Time.deltaTime <= 0) return;
+            HunterSeconds = Mathf.Max(0, HunterSeconds - Time.deltaTime);
             bool input = InputEnabled && stopUntil == 0;
             var axes = Vector2.zero;
             if (input)
@@ -117,6 +151,11 @@ namespace Ashenfall.Player
                 for (int i = 0; i < GameLimits.Flasks; i++)
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i)) Combat.UseFlask((FlaskId)i);
                 Combat.SetBlocking(Input.GetKey(KeyCode.C));
+                if (Input.GetKeyDown(KeyCode.H))
+                {
+                    if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) CycleHunterFilter();
+                    else TryHunterPulse();
+                }
             }
             Motor.Step(axes, input && Input.GetKey(KeyCode.LeftShift), input && Input.GetKeyDown(KeyCode.Space),
                 input && (Input.GetKeyDown(KeyCode.LeftAlt) || Input.GetKeyDown(KeyCode.V)), Time.deltaTime);

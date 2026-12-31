@@ -10,6 +10,9 @@ namespace Ashenfall.Player
         public WeaponType MainHand { get; private set; }
         public WeaponType OffHand { get; private set; }
         public Camera Overlay { get; private set; }
+        public bool IsOffHandVisible => off && off.gameObject.activeInHierarchy;
+        public Vector3 OffHandLocalPos => left.localPosition;
+        public float CurrentSwingPhase { get; private set; }
         readonly Armory forge = new();
         readonly List<Transform> fingers = new();
         Transform left, right, main, off, arrow;
@@ -20,7 +23,8 @@ namespace Ashenfall.Player
         IGameEventBus events;
         float swing, guard, flash, recoil, release, comboWindow;
         int combo;
-        bool casting;
+        bool casting, offSlash;
+        float? sample;
 
         public void Initialize(Camera eyes, CombatEngine combat)
         {
@@ -84,16 +88,28 @@ namespace Ashenfall.Player
         {
             MainHand = Equipped(Slot.MainHand);
             OffHand = Equipped(Slot.OffHand);
-            if (main) Armory.Free(main.gameObject);
-            if (off) Armory.Free(off.gameObject);
+            if (main)
+            {
+                main.gameObject.SetActive(false);
+                Armory.Free(main.gameObject);
+            }
+            if (off)
+            {
+                off.gameObject.SetActive(false);
+                Armory.Free(off.gameObject);
+            }
+            offSlash = false;
+            comboWindow = swing = recoil = release = 0;
+            ribbon.Clear();
             bool bow = MainHand == WeaponType.Bow;
             main = Armory.Joint(bow ? left : right, MainHand.ToString());
-            off = Armory.Joint(bow ? right : left, OffHand.ToString());
+            off = Armory.Joint(left, OffHand.ToString());
+            off.gameObject.SetActive(!MainHand.IsTwoHanded() && OffHand != WeaponType.None);
             // Keep the striking edge clear of the crosshair and the NPC labels at rest.
             if (!bow) main.localScale = Vector3.one * .87f;
             off.localScale = Vector3.one * .84f;
             forge.Weapon(main, MainHand);
-            forge.Weapon(off, OffHand);
+            if (off.gameObject.activeSelf) forge.Weapon(off, OffHand);
             cord.enabled = bow;
             arrow.gameObject.SetActive(bow);
         }
@@ -104,6 +120,8 @@ namespace Ashenfall.Player
             var spec = SkillCatalog.Base(e.Skill);
             if ((spec.Flags & HitFlags.Melee) != 0)
             {
+                bool dual = OffHand == WeaponType.Dagger && MainHand is WeaponType.Axe or WeaponType.Dagger or WeaponType.Wand;
+                offSlash = dual && comboWindow > 0 && !offSlash;
                 combo = comboWindow > 0 ? (combo+1)%3 : 0;
                 comboWindow = .96f;
                 swing = 1;
@@ -118,16 +136,40 @@ namespace Ashenfall.Player
             if (ReferenceEquals(e.Target, engine) && e.Result.Blocked) flash = e.Result.Parried ? 1 : .45f;
         }
 
+        // Hold the same main-hand animation used in play, without time-dependent sway.
+        public void SampleSwing(float phase)
+        {
+            sample = Mathf.Clamp01(phase);
+            Animate(0, 0, 0, 0);
+        }
+
+        public void ReleaseSwingSample() => sample = null;
+
         public void Animate(float dt, float stride, float bob, float draw)
         {
             if (MainHand != Equipped(Slot.MainHand) || OffHand != Equipped(Slot.OffHand)) RefreshEquipment();
             guard = Mathf.MoveTowards(guard, engine.Blocking ? 1 : 0, dt * 10);
-            float pulse = Mathf.Sin(swing * Mathf.PI);
+            if (sample.HasValue) Pose(sample.Value);
+            else Pose(1 - swing, combo, offSlash, guard, recoil, flash, release, stride, bob, draw);
+            comboWindow -= dt;
+            swing = Mathf.Max(0, swing - dt * 2.9f);
+            flash = Mathf.Max(0, flash - dt * 4);
+            recoil = Mathf.Max(0, recoil - dt * 3.7f);
+            release = Mathf.Max(0, release - dt * 4.5f);
+        }
+
+        void Pose(float phase, int combo = 0, bool offSlash = false, float guard = 0, float recoil = 0,
+            float flash = 0, float release = 0, float stride = 0, float bob = 0, float draw = 0)
+        {
+            CurrentSwingPhase = phase;
+            float arc = Mathf.Sin(phase * Mathf.PI);
+            float slash = offSlash ? arc : 0;
+            float pulse = offSlash ? 0 : arc;
             float sweep = (combo == 1 ? -1 : 1) * pulse;
             float thrust = combo == 2 ? pulse : 0;
-            float spell = Mathf.Sin(recoil * Mathf.PI);
+            float spell = casting && !off.gameObject.activeSelf ? Mathf.Sin(recoil * Mathf.PI) : 0;
             bool bow = MainHand == WeaponType.Bow;
-            float breathe = .008f * Mathf.Sin(Time.time * 2);
+            float breathe = sample.HasValue ? 0 : .008f * Mathf.Sin(Time.time * 2);
             var sway = new Vector3(.024f * bob * Mathf.Cos(stride), breathe + .017f * bob * Mathf.Sin(2*stride),0);
             right.localPosition = sway + new Vector3(.515f - .39f * sweep - .11f * guard,
                 -.303f + .13f * pulse + .066f * recoil, .69f + .22f * thrust - .1f * recoil);
@@ -135,14 +177,15 @@ namespace Ashenfall.Player
             left.localPosition = sway + new Vector3(-.566f + .37f * guard + .08f * spell,
                 -.33f + guard * .133f + .076f * spell, .715f - .074f * flash + .14f * spell);
             left.localRotation = Quaternion.Euler(-7 + flash * 12, 10 - guard * 8, -11 + guard * 15);
-            // Let heavy equipment settle below the sightline between swings and blocks.
-            float rest = (1 - guard) * (1 - pulse) * (1 - recoil);
-            if (OffHand is WeaponType.HeaterShield or WeaponType.TowerShield)
-                left.localPosition += new Vector3(-.052f, -.13f, 0) * rest;
+            left.localPosition += new Vector3(.39f, .15f, .14f) * slash;
+            left.localRotation *= Quaternion.Euler(51 * slash, 0, -62 * slash);
+            if (off.gameObject.activeSelf && OffHand is WeaponType.HeaterShield or WeaponType.TowerShield)
+                left.localPosition += new Vector3(-.052f, -.13f, 0) * (1 - guard);
             if (MainHand is WeaponType.Axe or WeaponType.Warhammer or WeaponType.Greatsword)
             {
-                right.localPosition += new Vector3(.086f, -.11f, 0) * rest;
-                right.localRotation *= Quaternion.Euler(38 * rest, 0, -24 * rest);
+                float rightRest = (1 - guard) * (1 - pulse) * (1 - recoil);
+                right.localPosition += new Vector3(.086f, -.11f, 0) * rightRest;
+                right.localRotation *= Quaternion.Euler(38 * rightRest, 0, -24 * rightRest);
             }
             if (bow)
             {
@@ -162,14 +205,11 @@ namespace Ashenfall.Player
                 fingers[i].localRotation = Quaternion.Euler(0, (i < 4 ? -1 : 1) * open * 83, (i%4 - 1.5f) * open * 8);
             }
             glow.color = Color.Lerp(Color.white, Color.cyan, flash);
-            ribbon.emitting = swing > .2f && swing < .93f || flash > .55f;
+            var grip = offSlash ? left : right;
+            if (ribbon.transform.parent != grip) ribbon.transform.SetParent(grip, false);
+            ribbon.emitting = phase > .07f && phase < .8f || flash > .55f;
             if (flash > .55f) ribbon.transform.localPosition = new Vector3(-.22f, .3f * flash,.05f);
-            else ribbon.transform.localPosition = new Vector3(0, MainHand == WeaponType.Dagger ? .35f : .58f,0);
-            comboWindow -= dt;
-            swing = Mathf.Max(0, swing - dt * 2.9f);
-            flash = Mathf.Max(0, flash - dt * 4);
-            recoil = Mathf.Max(0, recoil - dt * 3.7f);
-            release = Mathf.Max(0, release - dt * 4.5f);
+            else ribbon.transform.localPosition = new Vector3(0, offSlash || MainHand == WeaponType.Dagger ? .35f : .58f,0);
         }
     }
 }
