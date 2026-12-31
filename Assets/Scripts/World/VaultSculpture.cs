@@ -138,6 +138,8 @@ namespace Ashenfall.World
         {
             if (kind == CoinPile || kind == VaultOre)
             {
+                float height = kind == CoinPile ? .8f : 1.55f;
+                s.Solid(up*(height/2),new Vector3(1.4f,height,1.4f));
                 for (int j = 0; j < 7; j++)
                 {
                     var p = j == 0 ? zero : Quaternion.Euler(0,j*60,0)*forward*.46f;

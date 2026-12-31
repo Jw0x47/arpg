@@ -24,8 +24,11 @@ namespace Ashenfall.World
         {
             public WorldObject Prop;
             public int RemainingWaves, Size, Living;
+            public float RemainingTime = 8;
+            public readonly List<MonsterSpawnData> Units = new();
         }
 
+        readonly List<Trial> trials = new();
         readonly List<Cage> cages = new();
         readonly Dictionary<MonsterSpawnData, Trial> defenders = new();
         readonly List<WorldObject> vaultChests = new();
@@ -76,6 +79,15 @@ namespace Ashenfall.World
             obj.Use = _ => UseVault(obj);
             if (kind != UseKind.BountyTable)
                 Mark(obj.gameObject,kind,label,height,kind == UseKind.Chest ? Layout.Chests[index].Kind : default);
+            if (kind is UseKind.Chest or UseKind.CoinPile or UseKind.VaultOre)
+            {
+                var target = obj.gameObject.AddComponent<WorldTarget>();
+                targets.Add(target);
+                target.Initialize(TargetKind.Plunder,bus,_ => UseVault(obj));
+                bool simple = kind == UseKind.CoinPile || kind == UseKind.Chest &&
+                    Layout.Chests[index].Kind == VaultChestKind.Wooden;
+                target.Plunder(simple ? 1 : 2,() => Sparks(obj.transform.position));
+            }
             return obj;
         }
 
@@ -89,26 +101,42 @@ namespace Ashenfall.World
         public Pose VaultView(int roomIndex)
         {
             var room = Layout.Rooms[roomIndex];
-            var eye = room.Center + new Vector3(1,1.72f,-13);
-            var aim = room.Center + new Vector3(7,4,-3);
+            var eye = room.Center + new Vector3(0,1.72f,-18);
+            var aim = room.Center + new Vector3(-1,4,-7);
             if (room.Tier == VaultRoomTier.Boss)
             {
-                eye = room.Center + new Vector3(0,1.72f,-10);
-                aim = Layout.BossSpawn + up*2.65f;
+                eye = room.Center + new Vector3(1,1.72f,-4);
+                aim = Layout.BossSpawn + up*2.5f;
             }
             else if (room.Tier == VaultRoomTier.Omega)
             {
-                if (room.Template == VaultRoomTemplate.MotherlodeOmega)
+                eye = room.Center + new Vector3(16,14.72f,-14);
+                aim = room.Center + new Vector3(15,14,-8);
+                if (room.Template == VaultRoomTemplate.SkyForgeOmega)
                 {
-                    eye = room.Center + new Vector3(-10,-4.28f,1);
-                    aim = room.Center + new Vector3(-11,-3,10);
+                    eye = room.Center + new Vector3(0,14.72f,-11);
+                    aim = room.Center + new Vector3(0,15,-2);
                 }
-                else
+                else if (room.Template == VaultRoomTemplate.LivingCanopyOmega)
                 {
-                    bool living = room.Template == VaultRoomTemplate.LivingCanopyOmega;
-                    eye = room.Center + (living ? new Vector3(-6,14.72f,-9) : new Vector3(2.5f,15.5f,-9));
-                    aim = room.Center + (living ? new Vector3(-10,14.4f,-2) : new Vector3(1.9f,13.56f,-2));
+                    eye = room.Center + new Vector3(-13,14.72f,-9);
+                    aim = room.Center + new Vector3(-7,15,-4);
                 }
+            }
+            else if (room.Template == VaultRoomTemplate.CentralSpire)
+            {
+                eye = room.Center + new Vector3(-13,1.72f,-2);
+                aim = room.Center + new Vector3(-4,4,.5f);
+            }
+            else if (room.Template == VaultRoomTemplate.ForgeFoundry)
+            {
+                eye = room.Center + new Vector3(12,1.72f,-13);
+                aim = room.Center + new Vector3(5.5f,5,-4);
+            }
+            else if (room.Template == VaultRoomTemplate.SplitCanyon)
+            {
+                eye = room.Center + new Vector3(2,1.72f,-14);
+                aim = room.Center + new Vector3(-2,4,-5);
             }
             return new Pose(eye,Quaternion.LookRotation(aim-eye));
         }
@@ -155,12 +183,12 @@ namespace Ashenfall.World
             for (int i = 0; i < Layout.Chests.Count; ++i)
             {
                 var chest = Layout.Chests[i];
-                string label = $"{chest.Kind} Chest";
+                string label = chest.GuardianLocked ? "Guardian Hoard" : $"{chest.Kind} Chest";
                 var s = new Stonework(Palette,transform,label,chest.Position);
                 WorldSculpture.Reliquary(s,chest.Kind);
                 var obj = Bind(s,UseKind.Chest,i,label,1.7f,WorldObjectKind.Chest);
                 vaultChests.Add(obj);
-                obj.gameObject.SetActive(chest.DungeonDoorIndex < 0 && chest.AltarIndex < 0);
+                obj.gameObject.SetActive(!chest.GuardianLocked && chest.DungeonDoorIndex < 0 && chest.AltarIndex < 0);
             }
             for (int i = 0; i < Layout.Pois.Count; ++i)
             {
@@ -179,7 +207,7 @@ namespace Ashenfall.World
             for (int i = 0; i < Layout.Altars.Count; ++i)
             {
                 var data = Layout.Altars[i];
-                string label = $"Trial of {data.Patron} • {data.RequiredKills} kills";
+                string label = $"Trial of {data.Patron} • Hold for 8s or defeat defenders";
                 var s = new Stonework(Palette,transform,label,data.Position);
                 WorldSculpture.Relic(s,UseKind.PatronAltar,data.Patron);
                 Bind(s,UseKind.PatronAltar,i,label,2.8f);
@@ -222,10 +250,10 @@ namespace Ashenfall.World
 
         void UseVault(WorldObject obj)
         {
+            if (obj.Use == null) return;
             var kind = obj.VaultKind.Value;
             int index = obj.VaultIndex;
             var p = obj.transform.position;
-            if (hooks.Spawn == null && kind is (UseKind.PatronAltar or UseKind.Brazier)) return;
             if (kind is not (UseKind.BountyTable or UseKind.ExtractionPortal or UseKind.ScavengerAltar))
             {
                 obj.Use = null; // Consume before publishing to the synchronous session bus.
@@ -236,6 +264,7 @@ namespace Ashenfall.World
             {
                 bus.Publish(new VaultLootEvent { Kind = kind, Index = index, Position = p,
                     ChestKind = kind == UseKind.Chest ? Layout.Chests[index].Kind : default });
+                if (isActiveAndEnabled) Fountain(p,kind);
                 return;
             }
             Signal(kind,index,p);
@@ -255,6 +284,7 @@ namespace Ashenfall.World
                     Defend(new Trial { Prop = obj, RemainingWaves = Layout.ObjectiveProps[index].DefenseWaves, Size = 3 });
                     break;
                 case UseKind.PatronAltar:
+                    Ignite(obj);
                     Defend(new Trial { Prop = obj, RemainingWaves = 1, Size = Layout.Altars[index].RequiredKills });
                     break;
             }
@@ -283,6 +313,13 @@ namespace Ashenfall.World
         {
             if (!Layout.IsVault || !hooks.Player || Paused || !isActiveAndEnabled || deltaTime <= 0) return;
             var p = hooks.Player.position;
+            for (int i = trials.Count-1; i >= 0; --i)
+            {
+                var trial = trials[i];
+                if ((trial.Prop.transform.position-p).sqrMagnitude > 9*9) continue;
+                trial.RemainingTime -= deltaTime;
+                if (trial.RemainingTime <= 0) CompleteTrial(trial);
+            }
             int pad = -1;
             for (int i = 0; i < Layout.Updrafts.Count; ++i)
             {
@@ -310,7 +347,7 @@ namespace Ashenfall.World
                 }
                 if (cage.Finished || (cage.Delay -= deltaTime) > 0) continue;
                 if (cage.Remaining == 0) { FinishCage(cage,SpawnerEventKind.Fizzled); continue; }
-                cage.Delay = 4;
+                cage.Delay = 2.4f;
                 --cage.Remaining;
                 Report(cage,SpawnerEventKind.Wave);
                 for (int j = 0; j < data.WaveSize && !cage.Finished; ++j)
@@ -353,22 +390,43 @@ namespace Ashenfall.World
 
         void Defend(Trial trial)
         {
+            if (!trials.Contains(trial))
+            {
+                trials.Add(trial);
+                hooks.Notify?.Invoke("Stay within 9m for 8s or defeat the defenders");
+            }
+            if (hooks.Spawn == null) return;
             trial.Living = trial.Size;
             --trial.RemainingWaves;
-            hooks.Notify?.Invoke($"{trial.Prop.name} • Defeat the guardians");
             for (int j = 0; j < trial.Size; ++j)
             {
                 var unit = Enemy(trial.Prop.transform.position,j,trial.Size,j == 0);
+                trial.Units.Add(unit);
                 defenders.Add(unit,trial);
                 hooks.Spawn(unit);
             }
         }
 
+        public void UnsealGuardianHoard()
+        {
+            if (guardianMarker) guardianMarker.SetActive(false);
+            for (int i = 0; i < vaultChests.Count; ++i)
+                if (Layout.Chests[i].GuardianLocked && vaultChests[i].Use != null)
+                    vaultChests[i].gameObject.SetActive(true);
+        }
+
         void VaultKill(MonsterSpawnData unit)
         {
-            if (unit.Rank == MonsterRank.Boss && guardianMarker) guardianMarker.SetActive(false);
+            if (unit.Rank == MonsterRank.Boss) UnsealGuardianHoard();
             if (!defenders.Remove(unit,out var trial) || --trial.Living > 0) return;
             if (trial.RemainingWaves > 0) { Defend(trial); return; }
+            CompleteTrial(trial);
+        }
+
+        void CompleteTrial(Trial trial)
+        {
+            if (!trials.Remove(trial)) return;
+            foreach (var unit in trial.Units) defenders.Remove(unit);
             int index = trial.Prop.VaultIndex;
             if (trial.Prop.VaultKind == UseKind.Brazier) hooks.BrazierCompleted?.Invoke(index);
             else

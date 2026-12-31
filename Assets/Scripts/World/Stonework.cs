@@ -18,11 +18,11 @@ namespace Ashenfall.World
     internal sealed class WorldPalette
     {
         public readonly Material Material, HaloMaterial;
-        public readonly Color Fog;
+        public readonly Color Fog, Sun, Ambient;
         readonly Texture2D albedo;
         readonly List<Mesh> meshes = new();
 
-        public WorldPalette(ActId act)
+        public WorldPalette(ActId act, VaultTheme? biome = null)
         {
             var theme = act switch
             {
@@ -32,9 +32,22 @@ namespace Ashenfall.World
                 ActId.AstralRift => "241a49 3b335b 635d8c 421984 b93ccd 7024d2 ff81ef",
                 _ => "303349 494859 776876 801e2b c14333 144548 2bf5ea"
             };
+            // Fog, wall, stone, cloth, banner, pool, rune, paver, ash, key light, ambient.
+            theme = biome switch
+            {
+                VaultTheme.SunkenCrypts => "163439 2c4749 58807b 155145 45ae84 0e605d 35ffce 6d8279 456566 bcf5de 405962",
+                VaultTheme.FrostspireCaverns => "344f73 577fad a8cce0 224baa 477ed8 2b70b4 83faff bcddeb 8298ca beeaff 576f8a",
+                VaultTheme.CinderforgeFoundry => "471d1a 473a3c 68545a 6e1122 cb4721 ea3307 ff9a24 73524c 513c44 ffa575 6c4845",
+                VaultTheme.VerdantOvergrowth => "394628 72743f c8a673 256238 66af37 7cbb34 dfff60 ba9768 737843 ffe399 5d663d",
+                VaultTheme.AstralCitadel => "231d53 353053 66608c 412493 f4c75a 553aba ffd068 675c8e 544670 d7c6ff 514574",
+                _ => theme
+            };
             var t = theme.Split(' ');
+            Sun = biome.HasValue ? Hex(t[9]) : Color.white;
+            Ambient = biome.HasValue ? Hex(t[10]) : Color.gray;
+            var flooring = biome.HasValue ? t[7]+" "+t[8] : "88818a 686675";
             Fog = Hex(t[0]);
-            var colors = ("100f19 23222e " + t[1] + " " + t[2] + " 88818a 686675 353447 a66334 f8be56 4b2923 97502e "
+            var colors = ("100f19 23222e " + t[1] + " " + t[2] + " " + flooring + " 353447 a66334 f8be56 4b2923 97502e "
                 + t[3] + " " + t[4] + " 444554 e6f8ff ca8257 " + t[5] + " " + t[6] +
                 " ff7218 fff591 ffd68a ff3817 ffffff 489aff ffdf42 ff7711 21ff88 ff113d b91d14 b643ff 36efff").Split(' ');
             const int tile = 64, width = tile * 8, height = tile * 4;

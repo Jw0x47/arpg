@@ -57,7 +57,7 @@ namespace Ashenfall.Tests.EditMode
             Assert.Greater(maps.Select(m => string.Join(",", m.Rooms.Select(r => r.GridCoord))).Distinct().Count(), 4);
             CollectionAssert.AreEquivalent(Enum.GetValues(typeof(VaultObjectiveKind)), maps.Select(m => m.Objective).Distinct());
             CollectionAssert.AreEquivalent(new[] { VaultProgressKind.CoinPiles, VaultProgressKind.VaultOres,
-                VaultProgressKind.Chests, VaultProgressKind.Kills, VaultProgressKind.Champions },
+                VaultProgressKind.Chests, VaultProgressKind.GildedChests, VaultProgressKind.OrnateChests, VaultProgressKind.LivingChests },
                 maps.Select(m => m.ElixirJackpot).Distinct());
         }
 
@@ -100,6 +100,63 @@ namespace Ashenfall.Tests.EditMode
             }
         }
 
+        [Test]
+        public void SeededBiomesCanBeOverriddenWithoutChangingRooms()
+        {
+            CollectionAssert.AreEquivalent(Enum.GetValues(typeof(VaultTheme)),Sample().Select(m => m.Theme).Distinct());
+            foreach (VaultTheme theme in Enum.GetValues(typeof(VaultTheme)))
+            {
+                var map = DungeonGenerator3D.GenerateVault(12,theme:theme);
+                Assert.AreEqual(theme,map.Theme);
+                CollectionAssert.AreEqual(DungeonGenerator3D.GenerateVault(12).Rooms.Select(r => r.Template),
+                    map.Rooms.Select(r => r.Template));
+            }
+        }
+
+        [Test]
+        public void EveryClusterAndGuardHasWalkableGroundAndEveryDeckIsConnected()
+        {
+            foreach (var m in Sample().Take(12))
+            {
+                var nav = new Ashenfall.AI.SpatialNavigator3D(m);
+                var positions = m.Pois.Select(p => p.Position).Concat(m.Chests.Select(c => c.Position))
+                    .Concat(m.Spawns.Select(s => s.Position)).Concat(m.ObjectiveProps.Select(p => p.Position))
+                    .Concat(m.Updrafts.Select(p => p.Position)).Concat(m.Altars.Select(a => a.Position));
+                foreach (var point in positions)
+                    Assert.Less((point-nav.Project(point)).sqrMagnitude,.001f,$"{m.Seed} {point}");
+                for (int i = 0; i < m.Rooms.Count; i++)
+                {
+                    var room = m.Rooms[i];
+                    var plan = new VaultRoomCatalog(room,m.DungeonDoors.Find(d => d.RoomIndex == i));
+                    var seen = new HashSet<int>();
+                    void Visit(int node)
+                    {
+                        if (!seen.Add(node)) return;
+                        foreach (var (a,b,_) in plan.Links)
+                            if (a == node) Visit(b);
+                            else if (b == node) Visit(a);
+                    }
+                    Visit(0);
+                    for (int j = 0; j < plan.Decks.Count; j++)
+                        Assert.True(seen.Contains(j),$"{room.Template} {room.Tier} {plan.Decks[j].Center}");
+                    if (room.Tier == Omega)
+                    {
+                        int nodes = m.Pois.Count(p => p.RoomIndex == i &&
+                            p.Kind is PoiKind.CoinPile or PoiKind.VaultOre);
+                        Assert.That(nodes + m.Chests.Count(c => c.RoomIndex == i),Is.InRange(10,14));
+                    }
+                }
+                foreach (var group in m.Chests.Where(c => c.PoiIndex >= 0).GroupBy(c => c.PoiIndex))
+                {
+                    Assert.That(group.Count(),Is.InRange(2,4));
+                    var poi = m.Pois[group.Key];
+                    Assert.True(group.All(c => Vector3.Distance(poi.Position,c.Position) < 3));
+                    if (m.Rooms[poi.RoomIndex].Tier == Entry || group.First().Kind == VaultChestKind.Wooden) continue;
+                    Assert.That(m.Spawns.Count(s => Vector3.Distance(s.Position,poi.Position) < 3),Is.InRange(1,2));
+                }
+            }
+        }
+
         static CompassDirection Direction(Vector2Int v) => v.x == 1 ? CompassDirection.East :
             v.x == -1 ? CompassDirection.West : v.y == 1 ? CompassDirection.North : CompassDirection.South;
 
@@ -126,7 +183,7 @@ namespace Ashenfall.Tests.EditMode
                 Assert.AreEqual(room.Size.x, room.Size.z);
                 Assert.GreaterOrEqual(room.Size.y, 24);
                 var pois = m.Pois.Where(p => p.RoomIndex == i).ToArray();
-                Assert.That(pois.Length, Is.InRange(5, 8));
+                Assert.That(pois.Length, Is.InRange(5, template == MotherlodeOmega ? 14 : 10));
                 CollectionAssert.AreEquivalent(new[] { -6f, 0, 6.5f, 13 }, pois.Select(p => p.Position.y).Distinct());
                 var cages = m.Spawners.Where(s => s.RoomIndex == i && s.DungeonDoorIndex < 0).ToList();
                 Assert.AreEqual(pois.Count(p => p.Kind == PoiKind.Combat), cages.Count);
@@ -149,7 +206,7 @@ namespace Ashenfall.Tests.EditMode
                 }
                 if (tier == Challenge || template == SkyForgeOmega)
                 {
-                    Assert.That(chests.Count, Is.InRange(6, 8));
+                    Assert.That(chests.Count, tier == Omega ? Is.InRange(10,12) : Is.InRange(16,32));
                     CollectionAssert.AreEquivalent(new[] { VaultChestKind.Ornate, VaultChestKind.Gilded },
                         chests.Select(c => c.Kind).Distinct());
                 }
@@ -202,7 +259,7 @@ namespace Ashenfall.Tests.EditMode
                     free.Count(c => c.Kind is VaultChestKind.Wooden or VaultChestKind.Ornate),
                     free.Count(c => c.Kind == VaultChestKind.Gilded),
                     free.Count(c => c.Kind == VaultChestKind.Living),
-                    m.Spawners.Count(c => c.Champion && c.DungeonDoorIndex < 0)
+                    m.Pois.Count(p => p.Kind == PoiKind.VaultOre)
                 };
                 for (int i = 0; i < 4; ++i)
                     Assert.That(m.ScavengerNeeds[i], Is.InRange(1, available[i]), $"{m.Seed} {(ScavengerItemId)i}");
@@ -220,7 +277,7 @@ namespace Ashenfall.Tests.EditMode
             var m = DungeonGenerator3D.GenerateVault(700, kind);
             Assert.AreEqual(kind, m.Objective);
             Assert.AreEqual(m.Exit, m.ObjectiveProps.Single(p => p.Kind == VaultInteractionKind.ExtractionPortal).Position);
-            var boss = m.Spawns.Single();
+            var boss = m.Spawns.Single(s => s.Rank == MonsterRank.Boss);
             Assert.AreEqual(BossId.AstralRiftGuardian, boss.Boss);
             Assert.AreEqual(MonsterRank.Boss, boss.Rank);
             Assert.AreEqual(m.Rooms.Single(r => r.Tier == Boss).Center, boss.Position);

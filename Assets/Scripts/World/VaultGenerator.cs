@@ -12,7 +12,7 @@ namespace Ashenfall.World
     {
         // Keep campaign/rift save travel and their gate contracts separate from timed runs.
         public static DungeonLayoutData GenerateVault(int seed, VaultObjectiveKind? objective = null,
-            ActId act = ActId.AstralRift, int floor = 1, WaystoneData waystone = null)
+            ActId act = ActId.AstralRift, int floor = 1, WaystoneData waystone = null, VaultTheme? theme = null)
         {
             if (act <= ActId.Sanctuary || act > ActId.AstralRift) throw new ArgumentOutOfRangeException(nameof(act));
             if (floor < 1 || floor > 2) throw new ArgumentOutOfRangeException(nameof(floor));
@@ -22,12 +22,15 @@ namespace Ashenfall.World
             var roll = (VaultObjectiveKind)r.Range(0,5);
             var map = new DungeonLayoutData
             {
-                IsVault = true, Seed = seed, Act = act, Floor = floor, Objective = objective ?? roll,
+                IsVault = true, Seed = seed, Theme = theme ?? (VaultTheme)new DeterministicRng(seed ^ 0x6cab).Range(0,5),
+                CrystalTier = waystone?.Tier ?? 1, Act = act, Floor = floor, Objective = objective ?? roll,
                 Waystone = act == ActId.AstralRift ? waystone ?? new WaystoneData { Seed = seed } : null,
                 PlayerSpawn = back * 3, Exit = back * 10, ElixirGoal = 100,
-                ElixirJackpot = new[] { VaultProgressKind.Kills, VaultProgressKind.Chests,
-                    VaultProgressKind.CoinPiles, VaultProgressKind.VaultOres, VaultProgressKind.Champions }[r.Range(0,5)]
+                ElixirJackpot = new[] { VaultProgressKind.OrnateChests, VaultProgressKind.Chests,
+                    VaultProgressKind.CoinPiles, VaultProgressKind.VaultOres, VaultProgressKind.GildedChests,
+                    VaultProgressKind.LivingChests }[r.Range(0,6)]
             };
+            if (map.Waystone?.Modifiers != null) map.Modifiers.AddRange(map.Waystone.Modifiers);
             for (int i = 0; i < map.ScavengerNeeds.Length; ++i) map.ScavengerNeeds[i] = r.Range(1,3);
 
             int mirror = r.Chance(.5f) ? 1 : -1;
@@ -96,38 +99,15 @@ namespace Ashenfall.World
             var room = map.Rooms[i];
             bool challenge = room.Tier == Challenge, jackpot = room.Tier == Omega;
             var c = room.Center;
-            void Pad(float x, float z) => map.Updrafts.Add(new UpdraftPadData
-                { RoomIndex = i, Position = c + new Vector3(x,0,z) });
-            Pad(11,-9);
-            if (room.Tier == Boss) Pad(-12.5f,9);
+            var plan = new VaultRoomCatalog(room);
+            void Pad(Vector3 p) => map.Updrafts.Add(new UpdraftPadData { RoomIndex = i, Position = c+p });
+            Pad(plan.Pad);
+            if (room.Tier == Boss) Pad(plan.SecondPad);
             bool combat = challenge || room.Tier == Common;
-            int count = challenge ? 8 : jackpot ? r.Range(6,9) : r.Range(5,8);
-            Vector3[] spots =
-            {
-                new(6,0,-6), new(-12,-6,8), new(16,6.5f,7), new(-9,13,17),
-                new(16,13,-8), new(-16,6.5f,9), new(7,-6,-12), new(-16,13,-8)
-            };
-            // The upper gardens grow along the two boughs at the western end of the bridge.
-            if (room.Template == LivingCanopyOmega)
-            {
-                spots[3] = new Vector3(-11,13,-2);
-                spots[4] = new Vector3(-6,13,-2);
-                spots[5] = new Vector3(-16,13,-2);
-            }
-            if (room.Template == SkyForgeOmega)
-            {
-                spots[3] = new Vector3(-4,13,-2);
-                spots[4] = new Vector3(4,13,-2);
-                spots[5] = new Vector3(8,13,-2);
-            }
+            int count = challenge ? 8 : jackpot ? 6 : r.Range(5,8);
             for (int j = 0; j < count; j++)
             {
-                var pos = c + spots[j];
-                // Vary the approach along each gallery without leaving its walkable footprint.
-                if (j == 2) pos.z += r.Range(0,4);
-                if (j == 7) pos.z -= r.Range(0,3);
-                if (j == 1) pos.z += r.Range(-2,2);
-                if (j == 6) pos.x += r.Range(-2,3);
+                var pos = c + plan.PoiClusters[j];
                 bool cage = combat && (j == 0 || j == 1 || challenge && (j == 2 || j == 4));
                 var kind = cage ? PoiKind.Combat : PoiKind.Treasure;
                 if (room.Template == MotherlodeOmega) kind = j%2 == 0 ? PoiKind.VaultOre : PoiKind.CoinPile;
@@ -142,7 +122,13 @@ namespace Ashenfall.World
                     map.Spawners.Add(new SpawnerData { RoomIndex = i, PoiIndex = index, Position = pos,
                         WaveBudget = challenge ? 3 : 2, WaveSize = challenge ? 4 : 3,
                         Champion = challenge || j == 1 || map.Waystone?.Modifiers.Contains(WaystoneModifier.ExtraElites) == true });
-                if (!cage && kind != PoiKind.Treasure) continue;
+                if (kind is PoiKind.CoinPile or PoiKind.VaultOre)
+                {
+                    // Ore and coin nodes are individually addressable via PoiIndex.
+                    map.Pois.Add(new PoiData { RoomIndex = i, Position = pos+right*1.6f, Kind = kind });
+                    continue;
+                }
+                if (kind == PoiKind.Hourglass) continue;
                 var chest = room.Template switch
                 {
                     LivingCanopyOmega => Living,
@@ -150,8 +136,19 @@ namespace Ashenfall.World
                     _ when challenge => j%2 == 0 ? Gilded : Ornate,
                     _ => (VaultChestKind)((i+j)%4)
                 };
-                map.Chests.Add(new VaultChestData { RoomIndex = i, Position = pos + (cage ? right*2.5f : zero),
-                    Kind = chest, PoiIndex = index });
+                int amount = jackpot || cage ? 2 : r.Range(2,5);
+                for (int k = 0; k < amount; k++)
+                {
+                    var offset = right*(k%2 == 0 ? -1.05f : 1.05f) + forward*(k/2*1.5f+(cage ? 1.85f : 0));
+                    map.Chests.Add(new VaultChestData { RoomIndex = i, Position = pos+offset,
+                        Kind = chest, PoiIndex = index });
+                }
+                if (room.Tier == Entry || chest == Wooden) continue;
+                int guards = challenge ? 2 : 1;
+                for (int g = 0; g < guards; g++)
+                    map.Spawns.Add(new MonsterSpawnData { Position = pos+back*2+right*g*1.6f,
+                        Archetype = g == 1 ? MonsterArchetype.ShieldKnight :
+                            pos.y > 0 ? MonsterArchetype.Archer : MonsterArchetype.Swarmer });
             }
         }
 
@@ -187,6 +184,9 @@ namespace Ashenfall.World
             map.BossSpawn = map.Rooms[boss].Center;
             map.Spawns.Add(new MonsterSpawnData { Rank = MonsterRank.Boss, Boss = (BossId)((int)map.Act-1),
                 Position = map.BossSpawn });
+            for (int n = -1; n <= 1; n++)
+                map.Chests.Add(new VaultChestData { RoomIndex = boss, GuardianLocked = true,
+                    Position = map.BossSpawn + new Vector3(n*2.2f,0,11), Kind = Altar });
             Prop(0,map.Exit,VaultInteractionKind.ExtractionPortal);
             Prop(boss,zero,VaultInteractionKind.Guardian);
             switch (map.Objective)
@@ -195,14 +195,14 @@ namespace Ashenfall.World
                 case VaultObjectiveKind.Braziers:
                     bool defense = map.Objective == VaultObjectiveKind.Braziers;
                     int count = defense ? 3 : r.Range(3,6);
-                    Vector3[] anchors = { new(0,0,9), new(8,-6,9), new(-16,13,6), new(-8,6.5f,-16), new(16,13,9) };
+                    Vector3[] anchors = { new(-2.5f,0,-16), new(8,-6,9), new(-16,13,2), new(-8,6.5f,-16), new(16,13,9) };
                     int start = r.Range(0,6);
                     for (int i = 0; i < count; i++)
                         Prop(1+(start+i)%6,anchors[i],defense ? VaultInteractionKind.Brazier : VaultInteractionKind.Monolith,
                             defense ? 2 : 0);
                     break;
                 case VaultObjectiveKind.ElixirRush:
-                    Prop(4,forward*8,VaultInteractionKind.Lodestone);
+                    Prop(4,back*16,VaultInteractionKind.Lodestone);
                     break;
                 case VaultObjectiveKind.ScavengerHunt:
                     Prop(0,forward*8,VaultInteractionKind.ScavengerAltar);
