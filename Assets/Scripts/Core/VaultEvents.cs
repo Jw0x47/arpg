@@ -42,6 +42,13 @@ namespace Ashenfall.Core
         public Vector3 Position;
     }
 
+    // One cosmetic token arrival. Rewards are already committed by VaultLootEvent.
+    public struct PlunderPopEvent
+    {
+        public Vector3 Position;
+        public float Pitch; // 1.00 to 1.36 within a fountain.
+    }
+
     // Game publishes the following notifications after applying changes. Reference
     // payloads belong to the session and are read-only to listeners.
     public struct ObjectiveProgressEvent

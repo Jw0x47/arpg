@@ -6,6 +6,7 @@ namespace Ashenfall.Core
     [Flags]
     public enum CompassDirection { None = 0, North = 1, East = 2, South = 4, West = 8 }
 
+    public enum VaultTheme { SunkenCrypts, FrostspireCaverns, CinderforgeFoundry, VerdantOvergrowth, AstralCitadel }
     public enum VaultRoomTier { Common, Challenge, Omega, Boss, Entry }
     public enum VaultRoomTemplate
     {
@@ -26,7 +27,7 @@ namespace Ashenfall.Core
     public enum VaultInteractionKind
     {
         Poi, Chest, Spawner, CoinPile, VaultOre, Hourglass, Updraft, DungeonDoor, PatronAltar,
-        Monolith, Brazier, Lodestone, ScavengerAltar, Guardian, ExtractionPortal, BountyTable
+        Monolith, Brazier, Lodestone, ScavengerAltar, Guardian, ExtractionPortal, BountyTable, VaultPortal
     }
 
     // Generation data only. World owns runtime state (opened, broken, active, etc.).
@@ -63,6 +64,7 @@ namespace Ashenfall.Core
         public VaultChestKind Kind;
         // Set at most one lock. -1 means no corresponding prerequisite.
         public int DungeonDoorIndex = -1, AltarIndex = -1;
+        public bool GuardianLocked; // Guardian Hoard, unlocked on boss defeat.
     }
 
     [Serializable]

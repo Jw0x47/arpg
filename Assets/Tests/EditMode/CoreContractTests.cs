@@ -30,6 +30,7 @@ namespace Ashenfall.Tests.EditMode
             finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
 
+        [TestCase(typeof(VaultTheme), 5)]
         [TestCase(typeof(SkillId), 18)]
         [TestCase(typeof(SupportGemId), 12)]
         [TestCase(typeof(LegendaryPower), 24)]
@@ -46,22 +47,144 @@ namespace Ashenfall.Tests.EditMode
             for (int i = 0; i < count; ++i) Assert.AreEqual(i, Convert.ToInt32(values.GetValue(i)));
         }
 
-        [TestCase(Class.Vanguard, SkillId.CleavingStrike, SupportGemId.GreaterArea, SkillId.ShieldBash, SkillId.LeapSlam)]
-        [TestCase(Class.Spellweaver, SkillId.Fireball, SupportGemId.MultipleProjectiles, SkillId.FrostNova, SkillId.ArcaneBlink)]
-        [TestCase(Class.Shadowblade, SkillId.PhantomArrow, SupportGemId.Pierce, SkillId.WhirlingBlades, SkillId.VenomTrap)]
-        public void StarterLoadoutSurvivesJson(Class heroClass, SkillId primary, SupportGemId support, SkillId second, SkillId third)
+        [TestCase(Class.Vanguard, SkillId.CleavingStrike, SkillId.LeapSlam, SkillId.SpectralThrow, SkillId.FrostNova)]
+        [TestCase(Class.Spellweaver, SkillId.GlacialSpike, SkillId.Fireball, SkillId.FrostNova, SkillId.ArcaneBlink)]
+        [TestCase(Class.Shadowblade, SkillId.PhantomArrow, SkillId.SpectralThrow, SkillId.ArcaneBlink, SkillId.ChainLightning)]
+        public void StarterLoadoutSurvivesJson(Class heroClass, SkillId attack, SkillId q, SkillId e, SkillId f)
         {
             var save = new SaveData { Character = CharacterState.Create(heroClass, "Test", true) };
             var hero = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(save)).Character;
             Assert.IsTrue(hero.Hardcore);
             Assert.AreEqual(heroClass, hero.Class);
-            CollectionAssert.AreEqual(new[] { primary, second, third }, hero.Skills);
-            CollectionAssert.AreEqual(new[] { support }, hero.SkillBar[0].Supports);
-            for (int i = 0; i < GameLimits.SkillSlots; ++i)
+            Assert.AreEqual(.35f, hero.BaseStats.LifeRegen);
+            Assert.AreEqual(6, hero.SkillBar.Length);
+            Assert.AreEqual(6, hero.Skills.Count);
+            Assert.IsTrue(hero.SkillBar[0].HasSkill);
+            Assert.AreEqual(attack, hero.SkillBar[0].Skill);
+            Assert.IsEmpty(hero.SkillBar[0].Supports);
+            Assert.IsFalse(hero.SkillBar[1].HasSkill);
+            Assert.IsFalse(hero.SkillBar[4].HasSkill);
+            foreach (var (index, skill) in new[] { (2, q), (3, e), (5, f) })
             {
-                Assert.AreEqual(i < 3, hero.SkillBar[i].HasSkill);
-                if (i < 3) Assert.AreEqual(hero.Skills[i], hero.SkillBar[i].Skill);
+                Assert.IsTrue(hero.SkillBar[index].HasSkill);
+                Assert.AreEqual(skill, hero.SkillBar[index].Skill);
+                CollectionAssert.AreEqual(new[] { VaultAbilityCatalog.Get(skill).AugmentA }, hero.SkillBar[index].Supports);
             }
+        }
+
+        [TestCase(SkillId.LeapSlam, SupportGemId.GreaterArea, SupportGemId.AddedFireDamage)]
+        [TestCase(SkillId.FrostNova, SupportGemId.GreaterArea, SupportGemId.FasterAttacksCasting)]
+        [TestCase(SkillId.SpectralThrow, SupportGemId.MultipleProjectiles, SupportGemId.ConcentratedForce)]
+        [TestCase(SkillId.Fireball, SupportGemId.MultipleProjectiles, SupportGemId.GreaterArea)]
+        [TestCase(SkillId.ChainLightning, SupportGemId.Chain, SupportGemId.FasterAttacksCasting)]
+        [TestCase(SkillId.ArcaneBlink, SupportGemId.FasterAttacksCasting, SupportGemId.AddedLightningDamage)]
+        public void BothAugmentsAreUnlockedAndMutuallyExclusive(SkillId skill, SupportGemId a, SupportGemId b)
+        {
+            var hero = CharacterState.Create(Class.Vanguard, "Test");
+            Assert.AreEqual(6, VaultAbilityCatalog.All.Count);
+            var ability = VaultAbilityCatalog.Get(skill);
+            Assert.AreEqual(a, ability.AugmentA);
+            Assert.AreEqual(b, ability.AugmentB);
+            CollectionAssert.Contains(hero.Skills, skill);
+            foreach (var augment in new[] { a, b })
+            {
+                CollectionAssert.Contains(hero.Supports, augment);
+                Assert.True(VaultAbilityCatalog.TryEquip(hero, SkillSlot.F, skill, augment));
+                Assert.AreEqual(skill, hero.SkillBar[5].Skill);
+                CollectionAssert.AreEqual(new[] { augment }, hero.SkillBar[5].Supports);
+            }
+        }
+
+        [Test]
+        public void InvalidKitChangesLeaveBarIntact()
+        {
+            var hero = CharacterState.Create(Class.Shadowblade, "Test");
+            var before = JsonUtility.ToJson(hero);
+            foreach (var slot in new[] { SkillSlot.LMB, SkillSlot.RMB, SkillSlot.R })
+                Assert.False(VaultAbilityCatalog.TryEquip(hero, slot, SkillId.LeapSlam, SupportGemId.GreaterArea));
+            Assert.False(VaultAbilityCatalog.TryEquip(hero, SkillSlot.Q, SkillId.ShieldBash, SupportGemId.GreaterArea));
+            Assert.False(VaultAbilityCatalog.TryEquip(hero, SkillSlot.Q, SkillId.FrostNova, SupportGemId.Chain));
+            Assert.AreEqual(before, JsonUtility.ToJson(hero));
+        }
+
+        [Test]
+        public void ResetUsesEquippedWeaponAndPreservesLegacyUnlocks()
+        {
+            var hero = new CharacterState { Skills = { SkillId.WhirlwindCyclone }, Supports = { SupportGemId.Pierce } };
+            hero.Equipment[0] = new ItemData { Id = "wand", Weapon = WeaponType.Wand };
+            VaultAbilityCatalog.ApplyDefaults(hero);
+            VaultAbilityCatalog.ApplyDefaults(hero);
+            Assert.AreEqual(SkillId.GlacialSpike, hero.SkillBar[0].Skill);
+            Assert.AreEqual(7, hero.Skills.Count);
+            CollectionAssert.Contains(hero.Skills, SkillId.WhirlwindCyclone);
+            CollectionAssert.Contains(hero.Supports, SupportGemId.Pierce);
+            CollectionAssert.AllItemsAreUnique(hero.Supports);
+        }
+
+        [Test]
+        public void OldSaveDefaultsToRandomAltarSelections()
+        {
+            var save = new SaveData();
+            JsonUtility.FromJsonOverwrite("{\"Character\":{\"Name\":\"Legacy\"}}", save);
+            Assert.AreEqual("Legacy", save.Character.Name);
+            Assert.AreEqual(-1, save.Character.SelectedVaultTheme);
+            Assert.AreEqual(-1, save.Character.SelectedVaultObjective);
+            Assert.AreEqual(15, (int)VaultInteractionKind.BountyTable);
+            Assert.AreEqual(16, (int)VaultInteractionKind.VaultPortal);
+            Assert.AreEqual(3, (int)ScavengerItemId.ChampionCrest);
+        }
+
+        [Test]
+        public void AltarSelectionAndBonusSurviveSave()
+        {
+            var hero = new CharacterState
+            {
+                SelectedVaultTheme = (int)VaultTheme.VerdantOvergrowth,
+                SelectedVaultObjective = (int)VaultObjectiveKind.GuardianHunt,
+                PendingVaultSummary = new VaultRunSummaryData { ExtractionBonusXp = 125 }
+            };
+            hero = JsonUtility.FromJson<CharacterState>(JsonUtility.ToJson(hero));
+            Assert.AreEqual((int)VaultTheme.VerdantOvergrowth, hero.SelectedVaultTheme);
+            Assert.AreEqual((int)VaultObjectiveKind.GuardianHunt, hero.SelectedVaultObjective);
+            Assert.AreEqual(125, hero.PendingVaultSummary.ExtractionBonusXp);
+        }
+
+        [Test]
+        public void CrystalModifiersRemainIndependentOfWaystone()
+        {
+            var layout = new DungeonLayoutData
+            {
+                Theme = VaultTheme.AstralCitadel, Modifiers = { WaystoneModifier.MonsterLife },
+                Waystone = new WaystoneData { Tier = 5, Modifiers = { WaystoneModifier.ExtraElites } },
+                Chests = { new VaultChestData { GuardianLocked = true } }
+            };
+            layout = JsonUtility.FromJson<DungeonLayoutData>(JsonUtility.ToJson(layout));
+            Assert.AreEqual(1, layout.CrystalTier);
+            Assert.AreEqual(VaultTheme.AstralCitadel, layout.Theme);
+            Assert.True(layout.Chests[0].GuardianLocked);
+            CollectionAssert.AreEqual(new[] { WaystoneModifier.MonsterLife }, layout.Modifiers);
+            CollectionAssert.AreEqual(new[] { WaystoneModifier.ExtraElites }, layout.Waystone.Modifiers);
+        }
+
+        [Test]
+        public void VaultActionsUpdateTheCurrentHero()
+        {
+            var hero = CharacterState.Create(Class.Spellweaver, "Test");
+            var actions = new VaultUiActions
+            {
+                EquipAbility = (slot, skill, augment) => VaultAbilityCatalog.TryEquip(hero, slot, skill, augment),
+                SelectCrystal = (theme, objective) =>
+                {
+                    hero.SelectedVaultTheme = theme;
+                    hero.SelectedVaultObjective = objective;
+                }
+            };
+            actions.EquipAbility(SkillSlot.E, SkillId.LeapSlam, SupportGemId.AddedFireDamage);
+            actions.SelectCrystal((int)VaultTheme.AstralCitadel, -1);
+            Assert.AreEqual(SkillId.LeapSlam, hero.SkillBar[3].Skill);
+            CollectionAssert.AreEqual(new[] { SupportGemId.AddedFireDamage }, hero.SkillBar[3].Supports);
+            Assert.AreEqual((int)VaultTheme.AstralCitadel, hero.SelectedVaultTheme);
+            Assert.AreEqual(-1, hero.SelectedVaultObjective);
         }
 
         [Test]

@@ -106,6 +106,10 @@ namespace Ashenfall.Core
         public VaultRunSummaryData PendingVaultSummary;
         public List<ItemData> PendingItems = new();
 
+        // -1 asks the Vault Altar to roll this selection from the expedition seed.
+        public int SelectedVaultTheme = -1;
+        public int SelectedVaultObjective = -1;
+
         public CharacterState()
         {
             for (int i = 0; i < SkillBar.Length; ++i) SkillBar[i] = new GemLinkState();
@@ -121,31 +125,8 @@ namespace Ashenfall.Core
         public static CharacterState Create(Class heroClass, string name, bool hardcore = false)
         {
             var hero = new CharacterState { Class = heroClass, Name = name, Hardcore = hardcore };
-            switch (heroClass)
-            {
-                case Class.Vanguard:
-                    hero.StartWith(SkillId.CleavingStrike, SkillId.ShieldBash, SkillId.LeapSlam, SupportGemId.GreaterArea);
-                    break;
-                case Class.Spellweaver:
-                    hero.StartWith(SkillId.Fireball, SkillId.FrostNova, SkillId.ArcaneBlink, SupportGemId.MultipleProjectiles);
-                    break;
-                case Class.Shadowblade:
-                    hero.StartWith(SkillId.PhantomArrow, SkillId.WhirlingBlades, SkillId.VenomTrap, SupportGemId.Pierce);
-                    break;
-                default: throw new ArgumentOutOfRangeException(nameof(heroClass));
-            }
+            VaultAbilityCatalog.ApplyDefaults(hero);
             return hero;
-        }
-
-        void StartWith(SkillId primary, SkillId secondary, SkillId third, SupportGemId support)
-        {
-            Skills.Add(primary);
-            Skills.Add(secondary);
-            Skills.Add(third);
-            Supports.Add(support);
-            for (int i = 0; i < Skills.Count; ++i)
-                SkillBar[i] = new GemLinkState { HasSkill = true, Skill = Skills[i] };
-            SkillBar[0].TryLink(support);
         }
     }
 

@@ -77,5 +77,8 @@ namespace Ashenfall.Core
         public int ElixirGoal = 100;
         public VaultProgressKind ElixirJackpot;
         public int[] ScavengerNeeds = new int[GameLimits.ScavengerItems]; // Indexed by ScavengerItemId.
+        public VaultTheme Theme;
+        public int CrystalTier = 1;
+        public List<WaystoneModifier> Modifiers = new();
     }
 }

@@ -48,6 +48,13 @@ namespace Ashenfall.Core
         public bool Critical, Healing, OnPlayer;
     }
 
+    // Includes ward-only hits. SourcePosition is the attacker's world position.
+    public struct PlayerDamagedEvent
+    {
+        public Vector3 SourcePosition;
+        public float DamageDealt, Absorbed, MaxLife;
+    }
+
     public struct ThreatIndicatorEvent
     {
         public Vector3 SourcePosition;
