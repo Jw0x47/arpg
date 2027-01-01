@@ -33,7 +33,7 @@ A single-player, first-person 3D Vault Hunter action RPG built in Unity 6. Enter
 | Left Shift / Space | Sprint / jump. Press Space again in midair for an air jump. Tempest Step gives a second air jump. |
 | Left Alt or V | Dash where you aim in 3D, including up or down |
 | Left mouse (`LMB`) | Equipped weapon attack (0 mana). Smashes chests, coin piles, ores, and Runic Cages. |
-| Right mouse (`RMB`) or C | Hold to guard and reduce frontal damage (0.22s opening **Perfect Parry** window). With a bow, hold `RMB` to zoom and draw a power shot. |
+| Right mouse (`RMB`) or C | Hold to guard and reduce frontal damage (0.22s opening **Perfect Parry** window) with any equipped weapon. |
 | Q / E / F | Cast your three slotted Vault Abilities |
 | R or 1 | Drink your refillable **Vault Healing Potion** (3 charges; cleanses Bleed & Poison) |
 | G | Interact with portals, NPCs, chests, altars, and ground items |
@@ -54,9 +54,9 @@ Vaults use a branching, looping N/S/E/W grid of **10 distinct open-sky ruined va
 | --- | --- |
 | [![Open-sky valley courtyard, 24m causeways, 2-story village houses and bell-tower vista](docs/screenshots/03-open-valley-village-vista.png)](docs/screenshots/03-open-valley-village-vista.png) | [![Inside an enclosed roofed chamber looking at a guarded multi-chest cluster under a solid ceiling](docs/screenshots/04-enclosed-crypt-or-interior-room.png)](docs/screenshots/04-enclosed-crypt-or-interior-room.png) |
 
-**Traversal and Hunter Sense.** Step onto a cyan **Arcane Updraft** to launch 13 metres up to catwalks and roofs. Move into a reachable lip while descending to mantle automatically — there is no fall damage. Press **H** to reveal chests, ores, coin piles, spawners, updrafts, and objectives through walls (**▲** above, **▼** below, **●** level).
+**Traversal and Hunter Sense.** Step onto a cyan **Arcane Updraft** (with rising wind-rings and glowing `+13m` landing gateposts overhead) to launch 13 metres straight up through open sky onto the adjacent upper Sky-Terrace balcony. Ground-supported staircases sit over continuous solid floor slabs and stepped stone plinths with no void holes beneath. Move into a reachable lip while descending to mantle automatically — there is no fall damage. Press **H** to reveal chests, ores, coin piles, spawners, updrafts, and objectives through walls (**▲** above, **▼** below, **●** level).
 
-**Combat lethality and defenses.** Guards are fast, lunge with tracking melee swings, and leash back to their guarded post if you break line of sight and flee past `36m`. Block only works while actively holding **RMB** or **C** facing the hit; taking damage triggers a vivid crimson edge vignette, directional hit wedge, camera roll kick, non-spatial impact crunch, and trailing LIFE orb drain bar. Below 38% life, a pulsing crimson warning prompts **[ R ] DRINK POTION**.
+**Combat lethality and defenses.** Guarded non-wooden chest clusters are watched by mixed packs of 2–3 standing guards (3 in Challenge rooms) that share `9.5m` unobstructed pack aggro, close aggressively with tracking melee swings, resist chain-freezing (`1.6s` post-thaw Chill conversion), and scale quadratically across Levels 1–50 so packs stay dangerous and survive ability openers. Block only works while actively holding **RMB** or **C** facing the hit; Ward waits `5s` before recharging at `12%/s`. Taking damage triggers a vivid crimson edge vignette, directional hit wedge, camera roll kick, non-spatial impact crunch, and trailing LIFE orb drain bar. Below 38% life, a pulsing crimson warning prompts **[ R ] DRINK POTION**.
 
 [![Pixel-aligned 1600x900 Tab compass map showing open districts, building footprints and vertical targets](docs/screenshots/09-vault-tab-compass-map-1600x900.png)](docs/screenshots/09-vault-tab-compass-map-1600x900.png)
 
@@ -95,7 +95,7 @@ The **Bounty Table** in Emberhold holds three persistent plunder/exploration/obj
 
 ## Abilities and builds
 
-Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** weapon attack and **RMB/C** Guard/Parry (or Bow power shot) follow your equipped weapon. All **6 curated Vault Abilities** are unlocked from level one for your three active slots (**Q**, **E**, **F**), each with two freely toggleable Augments:
+Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** weapon attack and **RMB/C** Guard/Parry follow your equipped weapon (Shadowblade starts with dual daggers; player bows are retired and legacy saved bows migrate automatically to daggers). All **6 curated Vault Abilities** are unlocked from level one for your three active slots (**Q**, **E**, **F**), each with two freely toggleable Augments:
 
 - **Vault Leap** (*Tremor* / *Magma Crater*) — 3D plunge slam that scales harder from higher ledges.
 - **Frost Nova** (*Deep Freeze* / *Snap Chill*) — Freeze guards solid around treasure or gain temporary Cold Ward.
@@ -138,8 +138,8 @@ CAP_DIR="$(mktemp -d)"
 ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/xvfb-capture.sh Builds/Linux64/Ashenfall.x86_64 "$CAP_DIR"
 ```
 
-Current verified test gates: **EditMode 251/251** (`failed="0"`), **PlayMode 112/112** (`failed="0"`, covering open-sky valleys, `24m` causeways, enclosed buildings, roofed `-6m` crypts, `SpatialNavigator3D`, `Item Lock`, `Sell All`, and `Salvage All`). The release pipeline above builds `Linux64` & `Win64` standalone players, runs `ASHENFALL_BATCH_SMOKE_PASS`, and captures the `10` `1600×900` showcase PNGs (`ASHENFALL_VISUAL_SHOWCASE_PASS`).
+Current verified test gates: **EditMode 255/255** (`failed="0"`), **PlayMode 112/112** (`failed="0"`, covering solid under-stair floors, open-sky updraft `+13m` sky-terraces, `24m` causeways, enclosed buildings, roofed `-6m` crypts, `SpatialNavigator3D`, bow removal/migration, Level 1–50 combat scaling, `Item Lock`, `Sell All`, and `Salvage All`). The release pipeline above builds `Linux64` & `Win64` standalone players, runs `ASHENFALL_BATCH_SMOKE_PASS`, and captures the `10` `1600×900` showcase PNGs (`ASHENFALL_VISUAL_SHOWCASE_PASS`).
 
 ## Architecture
 
-14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3, §7 for v4) and [INTEGRATION.md](docs/INTEGRATION.md).
+14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3, §7 for v4, §8 for v5) and [INTEGRATION.md](docs/INTEGRATION.md).

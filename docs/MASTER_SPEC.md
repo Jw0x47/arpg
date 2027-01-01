@@ -360,3 +360,27 @@
   8. `08-vault-abilities-streamlined-ui.png`
   9. `09-vault-tab-compass-map-1600x900.png`
   10. `10-passive-constellation-1600x900.png`
+
+---
+
+## 8. v5 Playtest Hardening — Solid Under-Stair Floors, Open-Sky Updraft Terraces, Player Bow Removal & Level 1–50 Combat Lethality
+
+### 8.1 Under-Stair Floor Holes & Updraft `+13m` Sky-Terraces (`Ashenfall.World`)
+- **Zero Void Holes Under Ground-Supported Stairs (`VaultArchitecture.cs`, `VaultRoomCatalog.cs`)**:
+  - `VaultRoomCatalog` retains `plan.Decks` cutouts for AI `VaultSurfaces` ramp disambiguation while `VaultArchitecture.VaultRoom` always emits continuous physical floor slabs under the `-6 -> 0` crypt stairs (`[-11, -7] × [-16, -4]` at `y = -6`) and the `0 -> 6.5` courtyard stairs (`[7, 11] × [3, 14]` at `y = 0`), backed by 6-slice stepped `Basalt` under-stair plinths stopping `0.36m` below the treads.
+  - `BossLayout` SW Bastion doorway moves to its North wall `(0, -15, 3.4)` away from the `-6 -> 0` stairwell drop, with a courtyard cover pillar at `(-14.5, 0, 1.4)`.
+- **Unobstructed Updraft Launch Shafts & `+13m` Sky-Terrace Landings (`VaultRoomCatalog.cs`, `VaultSculpture.cs`, `VaultRuntime.cs`)**:
+  - Every `Pad` (and `Boss` `SecondPad`) across all 12 room layouts (`Entry`, `Boss`, and all 10 `VaultRoomTemplate`s) has a `1.45m` XZ vertical launch cylinder clear of `Walls`, `Roofs`, and upper `Decks` (`y = 0.2..18m`) adjacent to a connected `+13m` landing balcony (`PadLanding` / `SecondPadLanding`).
+  - `WorldSculpture.Pad` adds non-colliding rising cyan/gold wind-rings and vertical filaments reaching `y = 12.4m`; `VaultArchitecture.VaultRoom` flanks each `+13m` landing lip with `1.9m` glowing Sky-Landing Beacon Gateposts; Hunter markers label pads `"Updraft • +13m Sky Terrace"`.
+- **Guarded Pack Density (`VaultGenerator.cs`)**: Guarded non-Wooden, non-Entry chest clusters spawn `2` standing guards (`3` in `Challenge` rooms) with mixed `Archer`/`Hound`, `Brute`/`ShieldKnight`, and `Revenant` packs.
+
+### 8.2 Player Bow Removal & Save-Safe Migration (`Ashenfall.Core`, `Items`, `Combat`, `Player`, `UI`, `Game`)
+- `WeaponType.Bow` preserves its enum ordinal in `GameIds.cs` for JSON save safety (and remains untouched on 3rd-person monster `Archer` visuals), while `IsTwoHanded` covers only `{ Greatsword, Warhammer, Staff }`.
+- `ItemGenerator` excludes `WeaponType.Bow` from `MainHandWeapons`; `Swallowtail` (`SplitArrowsOnCrit`) becomes a `WeaponType.Dagger` relic splitting twin `SkillId.SpectralThrow` blades on `Projectile | Melee` crits; **Shadowblade** starts with dual `WeaponType.Dagger` (`MainHand` + `OffHand`).
+- `InventoryService.ResolveHands` and `InventoryService.NormalizeStash` migrate any legacy saved `WeaponType.Bow` items across `Equipment`, `Inventory`, `PendingItems`, and `Stash` to `WeaponType.Dagger`.
+- `FirstPersonCameraRig`, `FirstPersonViewModelRig`, `Armory`, `CombatEngine`, `SkillExecution`, `UiHud`, and `UiProgression` remove player bow-draw/bowstring/arrow state so `RMB` / `C` universally Guards/Parries (`0.22s` parry window). `UiHud.Orb` fixes integer rounding so displayed `LIFE`/`MANA` never exceeds max.
+
+### 8.3 Level 1–50 Combat Lethality Rebalance (`Ashenfall.AI`, `Ashenfall.Combat`)
+- Raised base monster HP/power and replaced linear level scaling with quadratic curves (`hpScale = 1 + .14*L + .0068*L^2`, `powerScale = 1 + .10*L + .0020*L^2`, rank multipliers `3.0` Rare / `1.85` Champion, Boss base `1320`/`950` HP and `42` power) so neither geared nor undergeared packs die in 1 shot and unblocked hits remain threatening across Levels 1–50.
+- Added `1.6s` post-thaw `freezeImmune` diminishing returns (converting immediate re-freeze to `Chill`), `MonsterDirector.AlertPack` (`9.5m` unobstructed aggro propagation), `21m` sight range (`24m` boss), and tighter enemy attack cooldowns.
+- Rebalanced skill spam/CC/Ward: `FrostNova` (`1.55x`, `5.4m`, `4.2s` CD, `0.85s` / `1.45s` freeze, `Snap Chill` `10%` Cold Ward), `LeapSlam` (`2.25x`, `3.0s` CD), `Fireball` (`1.3x`, `0.65s` CD), `SpectralThrow` (`1.35x`, `0.65s` CD), `CleavingStrike` (`1.45x`), `.72x` per-bolt multiplier on `MultipleProjectiles` Vault abilities, and Ward recovery (`wardDelay = 5s`, `12%/s`).
