@@ -69,7 +69,8 @@ namespace Ashenfall.UI
         public Action<int> Load, Delete;
         public Action<OptionsData> ApplyOptions;
         public Action OpenVault, Respawn, ReturnToTitle, ContinueVictory, Quit, Save;
-        public Action<int> Equip, Salvage, Buy, Sell, OpenRift, RerollWaystone, CraftWaystone;
+        public Action<int> Equip, Salvage, Buy, Sell, OpenRift, RerollWaystone, CraftWaystone, ToggleLock;
+        public Action<Rarity> SellBulk, SalvageBulk;
         public Action<Slot> Unequip, Gamble;
         public Action<int, CurrencyOrbId, EssenceType> Craft;
         public Action<int, int> Deposit, Withdraw; // tab, item index

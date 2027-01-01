@@ -144,5 +144,151 @@ namespace Ashenfall.Tests.EditMode
             Assert.False(saves.Save(data));
             Assert.AreEqual(7, saves.Load(0).Character.Currency.Length);
         }
+
+        [Test]
+        public void ToggleLockBlocksSellAndSalvage()
+        {
+            var hero = data.Character;
+            var item = loot.Generate(10, Rarity.Rare);
+            hero.Inventory.Add(item);
+
+            Assert.False(InventoryService.ToggleLock(hero, -1));
+            Assert.False(InventoryService.ToggleLock(hero, 1));
+            Assert.True(InventoryService.ToggleLock(hero, 0));
+            Assert.True(item.Locked);
+
+            int startGold = hero.Gold;
+            Assert.False(InventoryService.Sell(hero, 0));
+            Assert.False(loot.Salvage(hero, 0));
+            Assert.AreEqual(1, hero.Inventory.Count);
+            Assert.AreEqual(startGold, hero.Gold);
+
+            Assert.True(InventoryService.ToggleLock(hero, 0));
+            Assert.False(item.Locked);
+            Assert.True(InventoryService.Sell(hero, 0));
+            Assert.AreEqual(0, hero.Inventory.Count);
+            Assert.AreEqual(startGold + InventoryService.Price(item) / 4, hero.Gold);
+        }
+
+        [Test]
+        public void PreviewAndSellBulkRespectLockRarityAndDeliverPending()
+        {
+            var hero = data.Character;
+            var common = loot.Generate(4, Rarity.Common);
+            var magic = loot.Generate(8, Rarity.Magic);
+            var lockedMagic = loot.Generate(8, Rarity.Magic);
+            lockedMagic.Locked = true;
+            var rare = loot.Generate(12, Rarity.Rare);
+            var mythic = loot.Generate(20, Rarity.Mythic);
+            var pending = loot.Generate(15, Rarity.Legendary);
+
+            hero.Inventory.AddRange(new[] { common, magic, lockedMagic, rare, mythic });
+            hero.PendingItems.Add(pending);
+
+            int expectedMagicGold = InventoryService.Price(common) / 4 + InventoryService.Price(magic) / 4;
+            int expectedRareGold = expectedMagicGold + InventoryService.Price(rare) / 4;
+            int expectedAllGold = expectedRareGold + InventoryService.Price(mythic) / 4;
+
+            Assert.AreEqual((2, expectedMagicGold), InventoryService.PreviewSellBulk(hero, Rarity.Magic));
+            Assert.AreEqual((3, expectedRareGold), InventoryService.PreviewSellBulk(hero, Rarity.Rare));
+            Assert.AreEqual((4, expectedAllGold), InventoryService.PreviewSellBulk(hero, Rarity.Mythic));
+
+            int startGold = hero.Gold;
+            var soldMagic = InventoryService.SellBulk(hero, Rarity.Magic);
+            Assert.AreEqual((2, expectedMagicGold), soldMagic);
+            Assert.AreEqual(startGold + expectedMagicGold, hero.Gold);
+            Assert.AreEqual(0, hero.PendingItems.Count);
+            CollectionAssert.AreEqual(new[] { lockedMagic.Id, rare.Id, mythic.Id, pending.Id },
+                hero.Inventory.ConvertAll(i => i.Id));
+
+            int rareGain = InventoryService.Price(rare) / 4;
+            Assert.AreEqual((1, rareGain), InventoryService.SellBulk(hero, Rarity.Rare));
+            Assert.AreEqual(startGold + expectedMagicGold + rareGain, hero.Gold);
+
+            int allGain = InventoryService.Price(mythic) / 4 + InventoryService.Price(pending) / 4;
+            Assert.AreEqual((2, allGain), InventoryService.SellBulk(hero, Rarity.Mythic));
+            Assert.AreEqual(startGold + expectedMagicGold + rareGain + allGain, hero.Gold);
+            Assert.AreEqual(1, hero.Inventory.Count);
+            Assert.AreEqual(lockedMagic.Id, hero.Inventory[0].Id);
+            Assert.AreEqual((0, 0), InventoryService.SellBulk(hero, Rarity.Mythic));
+        }
+
+        [Test]
+        public void CountAndSalvageBulkRespectLockRarityAndDeliverPending()
+        {
+            var hero = data.Character;
+            var common = loot.Generate(5, Rarity.Common);
+            var magic = loot.Generate(10, Rarity.Magic);
+            var lockedRare = loot.Generate(15, Rarity.Rare);
+            lockedRare.Locked = true;
+            var rare = loot.Generate(15, Rarity.Rare);
+            var legendary = loot.Generate(25, Rarity.Legendary);
+            var pending = loot.Generate(30, Rarity.Mythic);
+
+            hero.Inventory.AddRange(new[] { common, magic, lockedRare, rare, legendary });
+            hero.PendingItems.Add(pending);
+
+            Assert.AreEqual(2, ItemGenerator.CountSalvageBulk(hero, Rarity.Magic));
+            Assert.AreEqual(3, ItemGenerator.CountSalvageBulk(hero, Rarity.Rare));
+            Assert.AreEqual(4, ItemGenerator.CountSalvageBulk(hero, Rarity.Mythic));
+
+            // Compare bulk orb/material totals against sequential single-item salvages with same seed.
+            var bulkGen = new ItemGenerator(99);
+            var singleGen = new ItemGenerator(99);
+            var refSingleHero = ProgressionService.Create(Class.Spellweaver, "Ref");
+            refSingleHero.Inventory.AddRange(new[] { common, magic });
+            Assert.True(singleGen.Salvage(refSingleHero, 0));
+            Assert.True(singleGen.Salvage(refSingleHero, 0));
+
+            var resMagic = bulkGen.SalvageBulk(hero, Rarity.Magic);
+            Assert.AreEqual((2, refSingleHero.Scrap, refSingleHero.ArcaneDust, refSingleHero.VeiledCrystals), resMagic);
+            CollectionAssert.AreEqual(refSingleHero.Currency, hero.Currency);
+            Assert.AreEqual(0, hero.PendingItems.Count);
+            CollectionAssert.AreEqual(new[] { lockedRare.Id, rare.Id, legendary.Id, pending.Id },
+                hero.Inventory.ConvertAll(i => i.Id));
+
+            var resRare = bulkGen.SalvageBulk(hero, Rarity.Rare);
+            Assert.AreEqual((1, 1 + 15 / 5 + (int)Rarity.Rare, (int)Rarity.Rare, (int)Rarity.Rare - 1), resRare);
+
+            var resAll = bulkGen.SalvageBulk(hero, Rarity.Mythic);
+            int expectedAllScrap = (1 + 25 / 5 + (int)Rarity.Legendary) + (1 + 30 / 5 + (int)Rarity.Mythic);
+            int expectedAllDust = (int)Rarity.Legendary + (int)Rarity.Mythic;
+            int expectedAllCrystals = ((int)Rarity.Legendary - 1) + ((int)Rarity.Mythic - 1);
+            Assert.AreEqual((2, expectedAllScrap, expectedAllDust, expectedAllCrystals), resAll);
+            Assert.AreEqual(1, hero.Inventory.Count);
+            Assert.AreEqual(lockedRare.Id, hero.Inventory[0].Id);
+            Assert.AreEqual((0, 0, 0, 0), bulkGen.SalvageBulk(hero, Rarity.Mythic));
+        }
+
+        [Test]
+        public void SellBulkRejectsGoldOverflow()
+        {
+            var hero = data.Character;
+            var item = loot.Generate(10, Rarity.Rare);
+            hero.Inventory.Add(item);
+            int price = InventoryService.Price(item) / 4;
+            hero.Gold = int.MaxValue - price + 1;
+
+            Assert.AreEqual((0, 0), InventoryService.SellBulk(hero, Rarity.Mythic));
+            Assert.AreEqual(1, hero.Inventory.Count);
+            Assert.AreEqual(int.MaxValue - price + 1, hero.Gold);
+        }
+
+        [Test]
+        public void ItemLockedStateRoundTripsThroughSaveManager()
+        {
+            var lockedItem = loot.Generate(20, Rarity.Legendary);
+            lockedItem.Locked = true;
+            var unlockedItem = loot.Generate(20, Rarity.Rare);
+            data.Character.Inventory.Add(lockedItem);
+            data.Character.Inventory.Add(unlockedItem);
+
+            Assert.True(saves.Save(data), saves.LastError);
+            var loaded = saves.Load(0);
+            Assert.NotNull(loaded, saves.LastError);
+            Assert.AreEqual(2, loaded.Character.Inventory.Count);
+            Assert.True(loaded.Character.Inventory[0].Locked);
+            Assert.False(loaded.Character.Inventory[1].Locked);
+        }
     }
 }

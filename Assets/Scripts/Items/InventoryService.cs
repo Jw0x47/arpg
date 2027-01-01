@@ -110,12 +110,58 @@ namespace Ashenfall.Items
 
         public static bool Sell(CharacterState hero, int index)
         {
-            if ((uint)index >= hero.Inventory.Count) return false;
-            int value = Price(hero.Inventory[index]) / 4;
+            if (hero == null || (uint)index >= hero.Inventory.Count) return false;
+            var item = hero.Inventory[index];
+            if (ItemData.IsEmpty(item) || item.Locked) return false;
+            int value = Price(item) / 4;
             if (hero.Gold > int.MaxValue - value) return false;
             hero.Gold += value;
             hero.Inventory.RemoveAt(index);
             return true;
+        }
+
+        public static bool ToggleLock(CharacterState hero, int index)
+        {
+            if (hero == null || (uint)index >= hero.Inventory.Count || ItemData.IsEmpty(hero.Inventory[index])) return false;
+            hero.Inventory[index].Locked = !hero.Inventory[index].Locked;
+            return true;
+        }
+
+        static bool MatchesBulk(ItemData item, Rarity maxRarity) =>
+            !ItemData.IsEmpty(item) && !item.Locked && item.Rarity <= maxRarity;
+
+        public static (int count, int gold) PreviewSellBulk(CharacterState hero, Rarity maxRarity)
+        {
+            if (hero == null) return (0, 0);
+            int count = 0;
+            long totalGold = 0;
+            foreach (var item in hero.Inventory)
+            {
+                if (!MatchesBulk(item, maxRarity)) continue;
+                count++;
+                totalGold += Math.Max(0, Price(item) / 4);
+            }
+            return (count, (int)Math.Min(int.MaxValue, totalGold));
+        }
+
+        public static (int count, int gold) SellBulk(CharacterState hero, Rarity maxRarity)
+        {
+            if (hero == null) return (0, 0);
+            int count = 0;
+            long sum = 0;
+            foreach (var item in hero.Inventory)
+            {
+                if (!MatchesBulk(item, maxRarity)) continue;
+                count++;
+                sum += Math.Max(0, Price(item) / 4);
+            }
+            if (count == 0 || sum > int.MaxValue) return (0, 0);
+            int totalGold = (int)sum;
+            if (hero.Gold > int.MaxValue - totalGold) return (0, 0);
+            hero.Gold += totalGold;
+            hero.Inventory.RemoveAll(item => MatchesBulk(item, maxRarity));
+            DeliverPending(hero);
+            return (count, totalGold);
         }
 
         public const int GemPrice = 20;

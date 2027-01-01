@@ -67,17 +67,52 @@ namespace Ashenfall.Items
 
         public bool Salvage(CharacterState hero, int index)
         {
-            if ((uint)index >= hero.Inventory.Count) return false;
+            if (hero == null || (uint)index >= hero.Inventory.Count) return false;
             var item = hero.Inventory[index];
-            if (ItemData.IsEmpty(item)) return false;
-            int quality = (int)item.Rarity;
+            if (ItemData.IsEmpty(item) || item.Locked) return false;
             hero.Inventory.RemoveAt(index);
+            ApplySalvageRewards(hero, item);
+            return true;
+        }
+
+        static bool MatchesSalvageBulk(ItemData item, Rarity maxRarity) =>
+            !ItemData.IsEmpty(item) && !item.Locked && item.Rarity <= maxRarity;
+
+        public static int CountSalvageBulk(CharacterState hero, Rarity maxRarity)
+        {
+            if (hero == null) return 0;
+            int count = 0;
+            foreach (var item in hero.Inventory)
+                if (MatchesSalvageBulk(item, maxRarity)) count++;
+            return count;
+        }
+
+        public (int count, int scrap, int dust, int crystals) SalvageBulk(CharacterState hero, Rarity maxRarity)
+        {
+            if (hero == null) return (0, 0, 0, 0);
+            int count = 0;
+            int startScrap = hero.Scrap, startDust = hero.ArcaneDust, startCrystals = hero.VeiledCrystals;
+            for (int i = 0; i < hero.Inventory.Count; i++)
+            {
+                var item = hero.Inventory[i];
+                if (!MatchesSalvageBulk(item, maxRarity)) continue;
+                count++;
+                ApplySalvageRewards(hero, item);
+            }
+            if (count == 0) return (0, 0, 0, 0);
+            hero.Inventory.RemoveAll(item => MatchesSalvageBulk(item, maxRarity));
+            InventoryService.DeliverPending(hero);
+            return (count, hero.Scrap - startScrap, hero.ArcaneDust - startDust, hero.VeiledCrystals - startCrystals);
+        }
+
+        void ApplySalvageRewards(CharacterState hero, ItemData item)
+        {
+            int quality = (int)item.Rarity;
             hero.Scrap = Credit(hero.Scrap, 1 + item.Level / 5 + quality);
             hero.ArcaneDust = Credit(hero.ArcaneDust, quality);
             hero.VeiledCrystals = Credit(hero.VeiledCrystals, Mathf.Max(0, quality - 1));
             int orb = rng.Range(0, GameLimits.CurrencyTypes);
             hero.Currency[orb] = Credit(hero.Currency[orb], 1 + quality / 3);
-            return true;
         }
 
         static int Credit(int current, int amount) => Mathf.Min(current, int.MaxValue - amount) + amount;

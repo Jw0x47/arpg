@@ -135,8 +135,38 @@ namespace Ashenfall.Game
             Craft = (i, orb, essence) => Feedback(At(PanelId.Crafting) && items.Craft(Hero, i, orb, essence),
                 "That orb cannot modify the selected item.", "Craft complete."),
             Salvage = i => Feedback(At(PanelId.Crafting) && items.Salvage(Hero, i), "Select gear to salvage.", "Materials recovered."),
+            SalvageBulk = maxRarity =>
+            {
+                if (!At(PanelId.Crafting)) return;
+                var (count, scrap, dust, crystals) = items.SalvageBulk(Hero, maxRarity);
+                UI.Notify(count > 0
+                    ? $"Salvaged {count} items  •  +{scrap} Scrap, +{dust} Dust, +{crystals} Crystals"
+                    : "No matching unlocked gear to salvage.");
+            },
             Buy = i => Feedback(At(PanelId.Vendor) && InventoryService.Buy(Hero, Data.Stock, i), "Check your gold and bag space."),
-            Sell = i => Feedback(At(PanelId.Vendor) && InventoryService.Sell(Hero, i), "Select gear to sell."),
+            Sell = i =>
+            {
+                bool locked = At(PanelId.Vendor) && (uint)i < Hero.Inventory.Count &&
+                    !ItemData.IsEmpty(Hero.Inventory[i]) && Hero.Inventory[i].Locked;
+                Feedback(At(PanelId.Vendor) && InventoryService.Sell(Hero, i),
+                    locked ? "Item is locked. Unlock it first." : "Select gear to sell.");
+            },
+            SellBulk = maxRarity =>
+            {
+                if (!At(PanelId.Vendor)) return;
+                var (count, gold) = InventoryService.SellBulk(Hero, maxRarity);
+                UI.Notify(count > 0 ? $"Sold {count} items  •  +{gold} gold" : "No matching unlocked gear to sell.");
+            },
+            ToggleLock = i =>
+            {
+                if (State != GameState.Paused || !Combat.IsAlive ||
+                    UI.Panel is not (PanelId.Inventory or PanelId.Vendor or PanelId.Crafting or PanelId.Stash)) return;
+                if (InventoryService.ToggleLock(Hero, i))
+                {
+                    var item = Hero.Inventory[i];
+                    UI.Notify((item.Locked ? "Locked  •  " : "Unlocked  •  ") + item.Name);
+                }
+            },
             Gamble = slot => Feedback(At(PanelId.Gambling) && items.Gamble(Hero, slot),
                 "Check your gold and bag space.", "New equipment added to bag."),
             Deposit = (tab, i) => Transfer(tab, i, true),
