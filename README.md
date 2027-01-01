@@ -41,25 +41,24 @@ A single-player, first-person 3D Vault Hunter action RPG built in Unity 6. Enter
 | H / Shift+H | Pulse Hunter Sense for 10 seconds / cycle All, Objectives, Ornate, Gilded, Living, and Spawners |
 | Tab / B | Toggle the transparent compass map / open or close Vault Bingo |
 | I / K / P / J | Gear and stats / Vault Abilities & Augments / Passives / Vault Altar (in hub) or Bingo (in vault) |
+| Right-click (`RMB` in UI grid) | Toggle **Item Lock** on any bag slot (protects gear from single and bulk sell/salvage) |
 | Esc / F1 | Close a panel or pause / options |
 
 Opening a menu pauses combat and releases the cursor. Options include field of view (75–110°), head bob, sensitivity, inverted look, volume, and **Relaxed Vault Timer**.
 
 ## Vaults
 
-Vaults use a branching, looping N/S/E/W grid of **10 distinct, sightline-breaking 3D room architectures** across **5 biome palettes**: *Sunken Crypts*, *Frostspire Caverns*, *Cinderforge Foundry*, *Verdant Overgrowth*, and *Astral Citadel*. Connecting tunnels include central baffle piers, and every non-entry room breaks doorway-to-doorway sightlines with multi-story structures, enclosed buildings, canyon bluffs, blast furnaces, glacier mazes, or concentric tomb walls spanning four vertical levels (`-6m`, `0m`, `+6.5m`, `+13m`).
+Vaults use a branching, looping N/S/E/W grid of **10 distinct open-sky ruined valley room architectures** across **5 biome palettes**: *Sunken Crypts*, *Frostspire Caverns*, *Cinderforge Foundry*, *Verdant Overgrowth*, and *Astral Citadel*. Open-air `24m`-wide stone causeways span a sunken horizon basin framed by distant mountain crags and aqueduct ruins, while every non-entry district pairs open-sky courtyards (`y = 0`) and upper terraces (`+6.5m`, `+13m`) with **enterable roofed buildings** (village houses, sluicehouses, smeltery halls, chapels, bastions, and hollow world-trees) and a continuous, torchlit **roofed `-6m` subterranean crypt** beneath.
 
-| Verdant Overgrowth — Village Keep | Cinderforge Foundry — Split Canyon |
+| Verdant Overgrowth — Open Valley Village | Cinderforge Foundry — Enclosed Interior Hall |
 | --- | --- |
-| [![Two-story village buildings, lit windows and sky-bridges breaking sightlines](docs/screenshots/03-vault-sightlines-village-keep.png)](docs/screenshots/03-vault-sightlines-village-keep.png) | [![Jagged rock mesa walls, stairs and magma palette in Cinderforge Foundry](docs/screenshots/04-vault-distinct-biome-canyon-or-foundry.png)](docs/screenshots/04-vault-distinct-biome-canyon-or-foundry.png) |
+| [![Open-sky valley courtyard, 24m causeways, 2-story village houses and bell-tower vista](docs/screenshots/03-open-valley-village-vista.png)](docs/screenshots/03-open-valley-village-vista.png) | [![Inside an enclosed roofed chamber looking at a guarded multi-chest cluster under a solid ceiling](docs/screenshots/04-enclosed-crypt-or-interior-room.png)](docs/screenshots/04-enclosed-crypt-or-interior-room.png) |
 
 **Traversal and Hunter Sense.** Step onto a cyan **Arcane Updraft** to launch 13 metres up to catwalks and roofs. Move into a reachable lip while descending to mantle automatically — there is no fall damage. Press **H** to reveal chests, ores, coin piles, spawners, updrafts, and objectives through walls (**▲** above, **▼** below, **●** level).
 
 **Combat lethality and defenses.** Guards are fast, lunge with tracking melee swings, and leash back to their guarded post if you break line of sight and flee past `36m`. Block only works while actively holding **RMB** or **C** facing the hit; taking damage triggers a vivid crimson edge vignette, directional hit wedge, camera roll kick, non-spatial impact crunch, and trailing LIFE orb drain bar. Below 38% life, a pulsing crimson warning prompts **[ R ] DRINK POTION**.
 
-| Hunter Sense through walls | Transparent compass map |
-| --- | --- |
-| [![Hunter Sense beacons with distances and elevation markers](docs/screenshots/07-vault-hunter-sense-beacons.png)](docs/screenshots/07-vault-hunter-sense-beacons.png) | [![Pixel-aligned 1600x900 Tab compass map showing room tiers and vertical targets](docs/screenshots/09-vault-tab-compass-map-1600x900.png)](docs/screenshots/09-vault-tab-compass-map-1600x900.png) |
+[![Pixel-aligned 1600x900 Tab compass map showing open districts, building footprints and vertical targets](docs/screenshots/09-vault-tab-compass-map-1600x900.png)](docs/screenshots/09-vault-tab-compass-map-1600x900.png)
 
 ## Plunder and loot
 
@@ -107,9 +106,11 @@ Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** weapon atta
 
 | Streamlined Vault Abilities (`K`) | Passive Constellation (`P`) |
 | --- | --- |
-| [![Vault Abilities panel with LMB/RMB summary, Q/E/F slots and 6 two-augment cards](docs/screenshots/08-vault-abilities-streamlined-ui.png)](docs/screenshots/08-vault-abilities-streamlined-ui.png) | [![Pixel-aligned 1600x900 Passive Constellation web with Elemental Equilibrium selected](docs/screenshots/10-passive-constellation-or-summary-1600x900.png)](docs/screenshots/10-passive-constellation-or-summary-1600x900.png) |
+| [![Vault Abilities panel with LMB/RMB summary, Q/E/F slots and 6 two-augment cards](docs/screenshots/08-vault-abilities-streamlined-ui.png)](docs/screenshots/08-vault-abilities-streamlined-ui.png) | [![Pixel-aligned 1600x900 Passive Constellation web with Elemental Equilibrium selected](docs/screenshots/10-passive-constellation-1600x900.png)](docs/screenshots/10-passive-constellation-1600x900.png) |
 
-**Equipment & Crafting.** Equip 10 gear slots from your 60-slot bag or 3-tab Shared Stash, featuring 24 legendary powers, dual-power Mythics, and three 4-piece Sets. Two-handed weapons occupy both hands and keep shields/off-hands safely hidden and unequipped (a shield stays low at rest during main-hand swings). Visit **Brom** to salvage gear and craft with *Transmutation*, *Alteration*, *Regal*, *Chaos*, *Exalted*, *Socket Chisel*, and *Essence*.
+**Equipment, Item Lock & Bulk Store/Salvage.** Equip 10 gear slots from your 60-slot bag or 3-tab Shared Stash, featuring 24 legendary powers, dual-power Mythics, and three 4-piece Sets. Two-handed weapons occupy both hands and keep shields/off-hands safely hidden and unequipped (a shield stays low at rest during main-hand swings). Right-click any bag slot (or use the **Lock / Unlock** button) to mark keepers with a gold **Item Lock** that persists across saves and blocks single or bulk selling/salvaging. At the **Quartermaster**, use **`Sell ≤ Magic`**, **`Sell ≤ Rare`**, or **`Sell All`** (with two-click confirmation when unlocked `Legendary+` gear is present); at **Forge-Master Brom**, use **`Salvage ≤ Magic`**, **`Salvage ≤ Rare`**, or **`Salvage All`** alongside orb crafting (*Transmutation*, *Alteration*, *Regal*, *Chaos*, *Exalted*, *Socket Chisel*, and *Essence*). Both bulk actions skip locked items and auto-deliver any queued `PendingItems` into freed bag slots.
+
+[![Quartermaster Trade panel with gold-locked bag items and live Sell <= Magic, Sell <= Rare and Sell All buttons](docs/screenshots/07-quartermaster-sell-all-locked-gear.png)](docs/screenshots/07-quartermaster-sell-all-locked-gear.png)
 
 **Passives.** Allocate points on the 48-node radial constellation (**P**), drag to pan and scroll to zoom, and unlock 6 build-defining Keystones. Paragon levels continue past level 50.
 
@@ -137,8 +138,8 @@ CAP_DIR="$(mktemp -d)"
 ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/xvfb-capture.sh Builds/Linux64/Ashenfall.x86_64 "$CAP_DIR"
 ```
 
-Current verified gates on `main`: **EditMode 245/245**, **PlayMode 108/108**, `Linux64` & `Win64` standalone builds green, `ASHENFALL_BATCH_SMOKE_PASS`, and `ASHENFALL_VISUAL_SHOWCASE_PASS` (`10` PNGs at `1600×900`, `Melee t=0.50` shield rest matched `(-0.62, -0.46, 0.72)`).
+Current verified test gates: **EditMode 251/251** (`failed="0"`), **PlayMode 112/112** (`failed="0"`, covering open-sky valleys, `24m` causeways, enclosed buildings, roofed `-6m` crypts, `SpatialNavigator3D`, `Item Lock`, `Sell All`, and `Salvage All`). The release pipeline above builds `Linux64` & `Win64` standalone players, runs `ASHENFALL_BATCH_SMOKE_PASS`, and captures the `10` `1600×900` showcase PNGs (`ASHENFALL_VISUAL_SHOWCASE_PASS`).
 
 ## Architecture
 
-14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3) and [INTEGRATION.md](docs/INTEGRATION.md).
+14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3, §7 for v4) and [INTEGRATION.md](docs/INTEGRATION.md).
