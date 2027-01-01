@@ -169,21 +169,36 @@ namespace Ashenfall.World
             if (room.Tier == VaultRoomTier.Boss)
                 SkyLandingGateposts(plan.SecondPad, plan.SecondPadLanding);
 
+            var slabs = new List<VaultRoomCatalog.Deck>(plan.Decks.Count + 2);
+            foreach (var d in plan.Decks)
+                if (!d.Ramp) slabs.Add(d);
+            slabs.Add(new VaultRoomCatalog.Deck(-11, -7, -16, -4, -6));
+            slabs.Add(new VaultRoomCatalog.Deck(7, 11, 3, 14, 0));
+
             foreach (var wall in plan.Walls)
             {
-                if (wall.min.y > 0 && wall.min.y < 6f)
+                s.Solid(wall.center, wall.size);
+                // Upper story sculpted sky-forge anvil uses collider only.
+                if (room.Template == SkyForgeOmega && wall.min.y > 13f) continue;
+
+                float visMaxY = wall.max.y;
+                foreach (var slab in slabs)
                 {
-                    Facade(s, room, wall);
+                    if (Mathf.Abs(slab.Floor - wall.max.y) < .02f &&
+                        wall.max.x > slab.Left + .01f && wall.min.x < slab.Right - .01f &&
+                        wall.max.z > slab.South + .01f && wall.min.z < slab.North - .01f)
+                    {
+                        visMaxY = wall.max.y - .602f;
+                        break;
+                    }
                 }
-                else if (wall.min.y > 0)
+
+                if (visMaxY > wall.min.y + .15f)
                 {
-                    // Upper story building walls or sculpted sky-forge anvil.
-                    if (room.Template == SkyForgeOmega && wall.min.y > 13f) s.Solid(wall.center, wall.size);
-                    else Facade(s, room, wall);
-                }
-                else
-                {
-                    Facade(s, room, wall);
+                    var visualBounds = new Bounds(
+                        new Vector3(wall.center.x, (wall.min.y + visMaxY) * .5f, wall.center.z),
+                        new Vector3(wall.size.x, visMaxY - wall.min.y, wall.size.z));
+                    FacadeVisual(s, room, visualBounds);
                 }
             }
 
@@ -207,9 +222,10 @@ namespace Ashenfall.World
 
         static void BuildRoof(Stonework s, RoomData room, Bounds roof, Finish trim)
         {
+            bool peaked = roof.size.y > .9f;
+            if (!peaked && room.Tier != VaultRoomTier.Entry) return;
             s.Solid(roof.center, roof.size);
             var t = room.Template;
-            bool peaked = roof.size.y > .9f;
             if (peaked)
             {
                 // Pitched gable roof with ridge beam and timber eaves.
@@ -259,27 +275,34 @@ namespace Ashenfall.World
             var q = Quaternion.Euler(pitch, 0, 0);
             var middle = start + q * forward * (length / 2);
             s.Solid(middle + q * down * .22f, new Vector3(4, .44f, length), pitch);
-            s.Box(middle + q * down * .4f, new Vector3(4, .4f, length), Basalt, pitch: pitch);
+            s.Box(middle + q * down * .4f, new Vector3(3.92f, .4f, length), Basalt, pitch: pitch);
             for (int i = 0; i < 26; ++i)
             {
                 var p = start + q * forward * (length * (i + .5f) / 26);
-                s.Box(p + down * .19f, new Vector3(4, .38f, run / 26), i % 2 == 0 ? Stone : Ash);
-                s.Box(p + back * .17f, new Vector3(4, .02f, .05f), Bronze);
+                s.Box(p + down * .19f, new Vector3(3.92f, .38f, run / 26), i % 2 == 0 ? Stone : Ash);
+                s.Box(p + back * .17f, new Vector3(3.92f, .02f, .05f), Bronze);
             }
             for (int a = -1; a <= 1; a += 2)
-                s.Box(middle + right * 1.94f * a, new Vector3(.11f, .14f, length), trim, pitch: pitch);
+                s.Box(middle + right * 1.90f * a + q * up * .08f, new Vector3(.11f, .14f, length - .24f), trim, pitch: pitch);
         }
 
         void Boundary(Stonework s, int side, RoomData room, RoomData destination, DungeonDoorData door)
         {
             int yaw = side * 90;
             var q = Quaternion.Euler(0, yaw, 0);
-            void WallSpan(float leftEdge, float rightEdge, float low, float high, Finish finish = Wall)
+            void WallSpan(float leftEdge, float rightEdge, float low, float high, Finish finish = Wall, float? visualHigh = null)
             {
                 if (high <= low || rightEdge <= leftEdge) return;
                 var size = new Vector3(rightEdge - leftEdge, high - low, 1);
                 var center = q * new Vector3((leftEdge + rightEdge) / 2, (low + high) / 2, 20.5f);
-                Block(s, center, side % 2 == 0 ? size : new Vector3(1, size.y, size.x), finish);
+                s.Solid(center, side % 2 == 0 ? size : new Vector3(1, size.y, size.x));
+                float vHigh = Mathf.Min(high, visualHigh ?? high);
+                if (vHigh > low + .05f)
+                {
+                    var vSize = new Vector3(rightEdge - leftEdge, vHigh - low, 1);
+                    var vCenter = q * new Vector3((leftEdge + rightEdge) / 2, (low + vHigh) / 2, 20.5f);
+                    s.Box(vCenter, side % 2 == 0 ? vSize : new Vector3(1, vSize.y, vSize.x), finish);
+                }
             }
 
             void InvisibleBound(float leftEdge, float rightEdge, float low, float high)
@@ -291,17 +314,18 @@ namespace Ashenfall.World
             }
 
             // Enclose the -6m subterranean crypt perimeter (y = -6..0).
+            float cryptVisualHigh = destination != null ? -.82f : -.02f;
             if (door != null && door.Position.y < 0)
             {
                 float y = door.Position.y;
-                WallSpan(-20, 8, -6, 0, Basalt);
-                WallSpan(12, 20, -6, 0, Basalt);
-                WallSpan(8, 12, -6, y, Basalt);
-                WallSpan(8, 12, y + 4, 0, Basalt);
+                WallSpan(-20, 8, -6, 0, Basalt, cryptVisualHigh);
+                WallSpan(12, 20, -6, 0, Basalt, cryptVisualHigh);
+                WallSpan(8, 12, -6, y, Basalt, cryptVisualHigh);
+                WallSpan(8, 12, y + 4, 0, Basalt, cryptVisualHigh);
             }
             else
             {
-                WallSpan(-20, 20, -6, 0, Basalt);
+                WallSpan(-20, 20, -6, 0, Basalt, cryptVisualHigh);
             }
 
             if (door != null)
@@ -419,7 +443,8 @@ namespace Ashenfall.World
                 Quaternion.LookRotation(link.End - link.Start).eulerAngles.y);
             // 24m-wide, 16m-long open-air stone bridge/street at y = 0, no roof.
             // Central 2.2m milestone monument at right * .4f preserves wide 10m+ open lanes on both sides.
-            Block(s, down * .4f, new Vector3(24, .8f, 16), Stone);
+            s.Solid(down * .4f, new Vector3(24, .8f, 16));
+            s.Box(down * .4f, new Vector3(24, .8f, 15.96f), Stone);
             var pier = right * .4f;
             Block(s, pier + up * 2.1f, new Vector3(2.2f, 4.2f, 2.2f), Wall);
             s.Pillar(pier + up * 4.2f, 1.0f, .1f, 1.4f, Gold, 4);
@@ -427,13 +452,13 @@ namespace Ashenfall.World
                 s.Box(pier + up * (.3f + i * 1.2f), new Vector3(2.26f, .12f, 2.26f), i % 3 == 0 ? Gold : Rune);
             for (int row = -2; row <= 2; row++)
                 s.Box(new Vector3(0, .015f, row * 3.2f), new Vector3(22.4f, .03f, .24f), Paver);
-            s.Box(new Vector3(0, .02f, 0), new Vector3(2.2f, .04f, 16), Ash);
+            s.Box(new Vector3(0, .02f, 0), new Vector3(2.2f, .04f, 15.96f), Ash);
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 var curb = right * (12.2f * sign);
                 s.Solid(curb + up * 1.1f, new Vector3(.6f, 2.2f, 16));
-                s.Box(curb + up * .58f, new Vector3(.55f, 1.15f, 16), Basalt);
-                s.Box(curb + up * 1.18f, new Vector3(.68f, .12f, 16), Bronze);
+                s.Box(curb + up * .58f, new Vector3(.55f, 1.15f, 14.4f), Basalt);
+                s.Box(curb + up * 1.18f, new Vector3(.68f, .12f, 14.4f), Bronze);
                 for (int j = -2; j <= 2; j++)
                 {
                     var post = curb + forward * (j * 3.5f);
@@ -581,7 +606,7 @@ namespace Ashenfall.World
 
         // Insets sit just outside the matching solid. Keep the collision plane
         // continuous across individual courses, windows and luminous grilles.
-        static void Facade(Stonework s, RoomData room, Bounds bounds)
+        static void FacadeVisual(Stonework s, RoomData room, Bounds bounds)
         {
             var feature = room.Template;
             var skin = feature switch
@@ -599,7 +624,7 @@ namespace Ashenfall.World
                 LivingCanopyOmega => Green, MotherlodeOmega or CursedOssuary => Violet,
                 ForgeFoundry => Flame, _ => Accent(room)
             };
-            Block(s, bounds.center, bounds.size, skin);
+            s.Box(bounds.center, bounds.size, skin);
             float h = bounds.size.y;
             for (int side = 0; side < 4; side++)
             {
@@ -610,6 +635,7 @@ namespace Ashenfall.World
                 var face = bounds.center + q * forward * (depth / 2) - up * (h / 2);
                 void Panel(float x, float y, float width, float height, float relief, Finish finish, float tilt = 0) =>
                     s.Box(face + q * right * x + up * y, new Vector3(width, height, relief), finish, yaw, tilt);
+                if (w <= .65f) continue;
                 for (float y = .3f; y < h; y += feature == SplitCanyon ? 1.3f : 3)
                     Panel(0, y, w, .22f, .14f, feature == LivingCanopyOmega ? Oak : Bronze);
                 Panel(0, h - .25f, w, .1f, .2f, light);

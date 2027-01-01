@@ -92,6 +92,7 @@ namespace Ashenfall.World
 
             // Ensure stair channels stay cleanly cut through any overlapping upper decks.
             Cut(7, 11, 3, 14, 6.5f);
+            Cut(-11, -7, 3, 14, 6.5f);
             Cut(-11, -7, 3, 14, 13);
 
             Decks.Add(new Deck(-11, -7, -16, -4, -6, 6));
@@ -388,8 +389,8 @@ namespace Ashenfall.World
             {
                 bool ns = side == 0 || side == 2;
                 float fixedCoord = side switch { 0 => z1 - T * .5f, 1 => x1 - T * .5f, 2 => z0 + T * .5f, _ => x0 + T * .5f };
-                float start = ns ? x0 : z0;
-                float end = ns ? x1 : z1;
+                float start = ns ? x0 : z0 + T;
+                float end = ns ? x1 : z1 - T;
 
                 float doorCoord = 0, doorWidth = 0;
                 bool hasDoor = false;
@@ -441,9 +442,18 @@ namespace Ashenfall.World
         void Wall(float x, float z, float width, float depth, float maxY, float minY = 0) =>
             Walls.Add(new Bounds(new Vector3(x, (minY + maxY) * .5f, z), new Vector3(width, maxY - minY, depth)));
 
+        void AddPiece(float x0, float x1, float z0, float z1, float y)
+        {
+            if (x1 - x0 > 1e-3f && z1 - z0 > 1e-3f) Decks.Add(new Deck(x0, x1, z0, z1, y));
+        }
+
         void Add(float x0, float x1, float z0, float z1, float y)
         {
-            if (x1 > x0 && z1 > z0) Decks.Add(new Deck(x0, x1, z0, z1, y));
+            if (x1 > x0 && z1 > z0)
+            {
+                Cut(x0, x1, z0, z1, y);
+                AddPiece(x0, x1, z0, z1, y);
+            }
         }
 
         // Carve holes before building either colliders or navigation, so no
@@ -453,13 +463,13 @@ namespace Ashenfall.World
             for (int i = Decks.Count - 1; i >= 0; i--)
             {
                 var d = Decks[i];
-                if (d.Floor != y || d.Right <= left || d.Left >= right || d.South >= north || d.North <= south) continue;
+                if (d.Ramp || !Mathf.Approximately(d.Floor, y) || d.Right <= left || d.Left >= right || d.South >= north || d.North <= south) continue;
                 Decks.RemoveAt(i);
-                Add(d.Left, left, d.South, d.North, y);
-                Add(right, d.Right, d.South, d.North, y);
+                AddPiece(d.Left, left, d.South, d.North, y);
+                AddPiece(right, d.Right, d.South, d.North, y);
                 float l = Mathf.Max(d.Left, left), r = Mathf.Min(d.Right, right);
-                Add(l, r, d.South, south, y);
-                Add(l, r, north, d.North, y);
+                AddPiece(l, r, d.South, south, y);
+                AddPiece(l, r, north, d.North, y);
             }
         }
 

@@ -91,17 +91,17 @@ namespace Ashenfall.Player
         public Transform Hand(Transform wrist, int sign, List<Transform> fingers)
         {
             var sleeve = Joint(wrist, "Vambrace");
-            Part(sleeve, Ink, 0,-.27f,0, .23f,.63f,.21f,0,.67f);
+            Part(sleeve, Ink, 0,-.27f,0, .23f,.63f,.20f,0,.67f);
             for (int i = 0; i < 3; i++)
             {
                 float width = .16f + i * .026f;
                 Part(sleeve, Steel, 0,-.065f - i*.07f,0,width,.09f,width,0,.86f);
-                Part(sleeve, Brass, 0,-.04f - i*.07f,0,width,.018f,width);
+                Part(sleeve, Brass, 0,-.04f - i*.07f,0,width + .008f,.018f,width + .008f);
             }
             Part(sleeve, Plum, 0,0,0,.144f,.08f,.14f);
             var palm = Joint(wrist, "Palm");
             Part(palm, Leather, .036f * sign,0,-.018f,.127f,.17f,.14f);
-            Part(palm, Ink, .068f * sign,0,-.014f,.092f,.17f,.153f);
+            Part(palm, Ink, .070f * sign,0,-.012f,.090f,.156f,.156f);
             Part(palm, Brass, .063f * sign,0,-.082f,.07f,.079f,.027f,45);
             Part(palm, Aqua, .063f * sign,0,-.096f,.037f,.041f,.018f,45);
             for (int i = 0; i < 4; i++)
@@ -109,12 +109,12 @@ namespace Ashenfall.Player
                 var knuckle = Joint(palm, "Knuckle", new Vector3(sign*.042f,.056f - i*.037f,.035f));
                 fingers.Add(knuckle);
                 Part(knuckle, Steel, -sign*.026f,0,0,.098f,.038f,.055f);
-                Part(knuckle, Brass, -sign*.054f,0,0,.019f,.041f,.06f);
+                Part(knuckle, Brass, -sign*.054f,0,0,.019f,.044f,.063f);
                 var tip = Joint(knuckle, "Finger", new Vector3(-sign*.071f,0,-.023f));
                 Part(tip, Leather, 0,0,0,.052f,.037f,.077f);
             }
             Part(palm, Leather,-.015f*sign,.04f,-.051f,.065f,.124f,.063f, -sign*53);
-            Part(palm, Brass,-.046f*sign,.06f,-.051f,.061f,.04f,.066f,-sign*53);
+            Part(palm, Brass,-.046f*sign,.06f,-.051f,.071f,.04f,.071f,-sign*53);
             return sleeve;
         }
 
@@ -126,7 +126,7 @@ namespace Ashenfall.Player
                 Shield(root, type == WeaponType.TowerShield);
                 return;
             }
-            Part(root, Leather,0,0,0,.055f,.39f,.055f);
+            Part(root, Leather,0,0,0,.050f,.39f,.050f);
             for (int i = 0; i < 5; i++)
                 Part(root, Brass,0,-.16f + i*.078f,0,.062f,.016f,.062f);
             Part(root, Brass,0,-.21f,0,.104f,.092f,.09f,0,.6f);
@@ -139,9 +139,9 @@ namespace Ashenfall.Player
                     float length = shortBlade ? .4f : .96f;
                     float width = shortBlade ? .11f : .16f;
                     Part(root, Edge,0,.19f + length/2,0,width,length,.055f,0,.54f);
-                    Part(root, Steel,0,.19f + length/2,-.008f,width*.74f,length,.056f,0,.53f);
+                    Part(root, Steel,0,.19f + length/2,-.008f,width*.74f,length - .016f,.060f,0,.53f);
                     Part(root, Edge,0,.26f+length,0,width*.54f,.16f,.03f,0,.01f);
-                    Part(root, Ink,0,.18f+length*.39f,-.034f,.035f,length*.76f,.017f,0,.36f);
+                    Part(root, Ink,0,.188f+length*.38f,-.034f,.035f,length*.74f,.017f,0,.36f);
                     for (int i = 0; i < 4; i++)
                         Part(root, Aqua,0,.28f + i*.077f,-.044f,.017f,.041f,.011f,30);
                     for (int i = -1; i <= 1; i += 2)
@@ -157,8 +157,8 @@ namespace Ashenfall.Player
                     for (int i = -1; i <= 1; i += 2)
                     {
                         bool axe = type == WeaponType.Axe;
-                        Part(root, Brass,i*.12f,.63f,0,.25f,.065f,.23f,-90*i);
-                        Part(root, Ink,i*.196f,.63f,0,.23f,.13f,.2f,-90*i,axe ? 1.7f : 1);
+                        Part(root, Brass,i*.12f,.63f,0,.236f,.065f,.23f,-90*i);
+                        Part(root, Ink,i*.196f,.63f,0,.224f,.13f,.190f,-90*i,axe ? 1.7f : 1);
                         Part(root, Edge,i*.28f,.63f,0,axe ? .39f : .25f,.055f,.22f,-90*i,axe ? 1.17f : 1);
                     }
                     Part(root, Ember,0,.63f,-.107f,.119f,.119f,.05f,45);

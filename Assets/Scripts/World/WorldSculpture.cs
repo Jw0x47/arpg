@@ -53,7 +53,7 @@ namespace Ashenfall.World
             {
                 float angle = i * 34;
                 var p = up * .8f + Quaternion.Euler(angle,0,0) * up * .45f;
-                s.Box(p,new Vector3(1.64f,.12f,.32f),cursed ? Banner : Oak,pitch:angle);
+                s.Box(p,new Vector3(1.62f,.12f,.32f),cursed ? Banner : Oak,pitch:angle);
                 for (int sign = -1; sign <= 1; sign += 2)
                     s.Box(p + right * .63f * sign,new Vector3(.15f,.18f,.33f),Bronze,pitch:angle);
             }

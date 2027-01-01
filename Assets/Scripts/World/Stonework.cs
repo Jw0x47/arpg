@@ -174,12 +174,36 @@ namespace Ashenfall.World
 
         public void Ring(Vector3 center, float radius, float thickness, float depth, Finish f, int count = 24, bool flat = false)
         {
+            if (count < 3) return;
+            float r0 = Mathf.Max(.005f, radius - thickness * .5f);
+            float r1 = radius + thickness * .5f;
+            Vector3 n = flat ? up : forward;
+            Vector3 hd = n * (depth * .5f);
+            Vector3 Rad(int i) => flat
+                ? Quaternion.Euler(0, 360f * (i % count) / count, 0) * forward
+                : Quaternion.Euler(0, 0, 360f * (i % count) / count) * up;
+            void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward)
+            {
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), outward) >= 0) Face(a, b, c, d, f);
+                else Face(d, c, b, a, f);
+            }
             for (int i = 0; i < count; i++)
             {
-                float angle = 360f * i / count;
-                var dir = flat ? Quaternion.Euler(0, angle, 0) * forward : Quaternion.Euler(0, 0, angle) * up;
-                Box(center + dir * radius, new Vector3(6.32f * radius / count, flat ? depth : thickness, flat ? thickness : depth),
-                    f, flat ? angle : 0, flat ? 0 : angle);
+                Vector3 aDir = Rad(i);
+                Vector3 bDir = Rad(i + 1);
+                Vector3 midDir = (aDir + bDir).normalized;
+                Vector3 in0P = center + aDir * r0 + hd;
+                Vector3 out0P = center + aDir * r1 + hd;
+                Vector3 out1P = center + bDir * r1 + hd;
+                Vector3 in1P = center + bDir * r0 + hd;
+                Vector3 in0M = center + aDir * r0 - hd;
+                Vector3 out0M = center + aDir * r1 - hd;
+                Vector3 out1M = center + bDir * r1 - hd;
+                Vector3 in1M = center + bDir * r0 - hd;
+                Quad(in0P, out0P, out1P, in1P, n);
+                Quad(in0M, in1M, out1M, out0M, -n);
+                Quad(out0M, out1M, out1P, out0P, midDir);
+                Quad(in0M, in0P, in1P, in1M, -midDir);
             }
         }
 
