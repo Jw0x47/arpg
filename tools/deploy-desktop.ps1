@@ -75,6 +75,17 @@ foreach ($lnkPath in $shortcutPaths) {
     Write-Host "Shortcut updated: $lnkPath"
 }
 
+$taskbarLnk = Join-Path $env:APPDATA "Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Ashenfall.lnk"
+if (Test-Path -Path $taskbarLnk) {
+    $shortcut = $shell.CreateShortcut($taskbarLnk)
+    $shortcut.TargetPath = $exePath
+    $shortcut.Arguments = $LaunchArgs
+    $shortcut.WorkingDirectory = $InstallDir
+    $shortcut.IconLocation = "$exePath,0"
+    $shortcut.Save()
+    Write-Host "Pinned taskbar shortcut synced: $taskbarLnk"
+}
+
 Write-Host "Installed files:"
 Get-Item $exePath, $unityDll, $gameDll | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize
 
