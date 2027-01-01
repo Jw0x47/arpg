@@ -41,12 +41,12 @@ namespace Ashenfall.AI
             var axis = new Vector3(span.x, 0, span.z);
             float t = Mathf.Clamp01(Vector3.Dot(p - link.Start, axis) / Mathf.Max(.001f, axis.sqrMagnitude));
             var side = Vector3.Cross(Vector3.up, axis.normalized);
-            bool tunnel = surfaces != null && link.Type == ConnectionType.Passage;
-            float width = Mathf.Max(0, (tunnel ? 4 : 3) - margin);
+            bool causeway = surfaces != null && link.Type == ConnectionType.Passage;
+            float width = Mathf.Max(0, (causeway ? 11.5f : 3) - margin);
             float lateral = Mathf.Clamp(Vector3.Dot(p - link.Start, side), -width, width);
-            if (tunnel)
+            if (causeway)
             {
-                // The 2.2 m square pier sits 0.4 m to the right of the tunnel axis.
+                // The 2.2 m square milestone monument sits 0.4 m to the right of the causeway axis.
                 float clearance = 1.1f + margin;
                 if (Mathf.Abs(t - .5f) * axis.magnitude < clearance && Mathf.Abs(lateral - .4f) < clearance)
                     lateral = .4f + (lateral > .4f ? clearance : -clearance);

@@ -42,11 +42,21 @@ namespace Ashenfall.World
 
             if (map.IsVault)
             {
-                RenderSettings.ambientLight = world.Palette.Ambient;
-                sun.color = world.Palette.Sun;
-                RenderSettings.fogDensity = .021f;
+                RenderSettings.fogDensity = .0085f;
+                var (sunTint, sunIntensity, ambTint) = map.Theme switch
+                {
+                    VaultTheme.VerdantOvergrowth => (new Color(1f, .92f, .76f), .95f, new Color(.42f, .47f, .31f)),
+                    VaultTheme.FrostspireCaverns => (new Color(.82f, .93f, 1f), .9f, new Color(.38f, .48f, .60f)),
+                    VaultTheme.CinderforgeFoundry => (new Color(1f, .67f, .42f), .78f, new Color(.44f, .29f, .27f)),
+                    VaultTheme.SunkenCrypts => (new Color(.74f, .95f, .88f), .72f, new Color(.27f, .38f, .41f)),
+                    _ => (new Color(.86f, .78f, 1f), .78f, new Color(.34f, .28f, .48f))
+                };
+                sun.color = sunTint;
+                sun.intensity = sunIntensity;
+                RenderSettings.ambientLight = ambTint;
+                VaultHorizon();
                 for (int i = 0; i < map.Rooms.Count; i++) VaultRoom(i);
-                foreach (var link in map.Connections) Tunnel(link);
+                foreach (var link in map.Connections) OpenCauseway(link);
                 return;
             }
 

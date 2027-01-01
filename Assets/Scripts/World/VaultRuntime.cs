@@ -101,44 +101,58 @@ namespace Ashenfall.World
         public Pose VaultView(int roomIndex)
         {
             var room = Layout.Rooms[roomIndex];
-            var eye = room.Center + new Vector3(0,1.72f,-18);
-            var aim = room.Center + new Vector3(-1,4,-7);
-            if (room.Tier == VaultRoomTier.Boss)
+            var eye = room.Center + new Vector3(-15, 8.2f, -11);
+            var aim = room.Center + new Vector3(1, 5.8f, -4);
+            if (room.Tier == VaultRoomTier.Entry)
             {
-                eye = room.Center + new Vector3(1,1.72f,-4);
-                aim = Layout.BossSpawn + up*2.5f;
+                eye = room.Center + new Vector3(0, 1.72f, -17);
+                aim = room.Center + new Vector3(0, 4.5f, 4);
+            }
+            else if (room.Tier == VaultRoomTier.Boss)
+            {
+                eye = room.Center + new Vector3(-13.5f, 8.2f, -13.5f);
+                aim = Layout.BossSpawn + up * 2.5f;
             }
             else if (room.Tier == VaultRoomTier.Omega)
             {
-                eye = room.Center + new Vector3(16,14.72f,-14);
-                aim = room.Center + new Vector3(15,14,-8);
+                eye = room.Center + new Vector3(-14, 14.72f, -10);
+                aim = room.Center + new Vector3(0, 14.2f, -4);
                 if (room.Template == VaultRoomTemplate.SkyForgeOmega)
                 {
-                    eye = room.Center + new Vector3(0,14.72f,-11);
-                    aim = room.Center + new Vector3(0,15,-2);
+                    eye = room.Center + new Vector3(0, 14.72f, -12);
+                    aim = room.Center + new Vector3(0, 15, -2);
                 }
                 else if (room.Template == VaultRoomTemplate.LivingCanopyOmega)
                 {
-                    eye = room.Center + new Vector3(-13,14.72f,-9);
-                    aim = room.Center + new Vector3(-7,15,-4);
+                    eye = room.Center + new Vector3(-14, 14.72f, -10);
+                    aim = room.Center + new Vector3(0, 15.5f, 0);
                 }
             }
             else if (room.Template == VaultRoomTemplate.CentralSpire)
             {
-                eye = room.Center + new Vector3(-13,1.72f,-2);
-                aim = room.Center + new Vector3(-4,4,.5f);
+                aim = room.Center + new Vector3(2, 5.5f, 1);
             }
             else if (room.Template == VaultRoomTemplate.ForgeFoundry)
             {
-                eye = room.Center + new Vector3(12,1.72f,-13);
-                aim = room.Center + new Vector3(5.5f,5,-4);
+                aim = room.Center + new Vector3(0, 7.5f, -5);
             }
             else if (room.Template == VaultRoomTemplate.SplitCanyon)
             {
-                eye = room.Center + new Vector3(2,1.72f,-14);
-                aim = room.Center + new Vector3(-2,4,-5);
+                aim = room.Center + new Vector3(3, 5.5f, 2);
             }
-            return new Pose(eye,Quaternion.LookRotation(aim-eye));
+            return new Pose(eye, Quaternion.LookRotation(aim - eye));
+        }
+
+        public Pose VaultInteriorView(int roomIndex)
+        {
+            var room = Layout.Rooms[roomIndex];
+            var plan = new VaultRoomCatalog(room);
+            Vector3 target = room.Tier == VaultRoomTier.Entry ? plan.PoiClusters[1] : plan.PoiClusters[0];
+            float backStep = room.Tier == VaultRoomTier.Entry ? 4.8f :
+                room.Tier == VaultRoomTier.Boss || room.Template == VaultRoomTemplate.CentralSpire ? 3.2f : 3.8f;
+            var eye = room.Center + target + new Vector3(0, 1.72f, -backStep);
+            var aim = room.Center + target + up * 1.0f;
+            return new Pose(eye, Quaternion.LookRotation(aim - eye));
         }
 
         void BuildVault()

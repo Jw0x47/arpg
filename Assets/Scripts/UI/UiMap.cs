@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Ashenfall.Core;
+using Ashenfall.World;
 using UnityEngine;
 
 namespace Ashenfall.UI
@@ -7,6 +8,9 @@ namespace Ashenfall.UI
     public sealed partial class AshenfallUI
     {
         UiCanvasBuffer MiniFloors,LargeMapBuffer;
+        DungeonLayoutData cachedMapLayout;
+        int cachedMapSeed;
+        readonly List<List<Rect>> cachedRoomFootprints=new();
         static readonly Rect MiniView=new(1057,23,201,177), FullView=new(354,34,890,450);
         static readonly Color Crimson=Hex(0xff4271);
         static readonly string[] Cardinals={"N","E","S","W"};
@@ -76,24 +80,47 @@ namespace Ashenfall.UI
             return false;
         }
 
+        void EnsureRoomFootprints(DungeonLayoutData layout)
+        {
+            if(layout==null || !layout.IsVault) return;
+            if(ReferenceEquals(cachedMapLayout,layout) && cachedMapSeed==layout.Seed && cachedRoomFootprints.Count==layout.Rooms.Count) return;
+            cachedRoomFootprints.Clear();
+            foreach(var room in layout.Rooms)
+                cachedRoomFootprints.Add(new List<Rect>(new VaultRoomCatalog(room).BuildingFootprints));
+            cachedMapLayout=layout;
+            cachedMapSeed=layout.Seed;
+        }
+
         void RasterMap(UiCanvasBuffer buffer,MapProjection map,bool large,List<Vector2> used)
         {
             buffer.Clear();
             var layout=d.Layout;
             if(layout!=null)
             {
+                EnsureRoomFootprints(layout);
                 foreach(var link in layout.Connections)
                 {
                     Vector2 a=map.At(link.Start),b=map.At(link.End),v=b-a;
                     Color c=link.Type==ConnectionType.Stairs?Gold:Grey;
-                    buffer.Box((a+b)*.5f,new Vector2(v.magnitude*.5f+1,Mathf.Max(2,map.Scale*2)),
+                    float halfW=layout.IsVault && link.Type==ConnectionType.Passage
+                        ? Mathf.Max(4,map.Scale*11)
+                        : Mathf.Max(2,map.Scale*2);
+                    buffer.Box((a+b)*.5f,new Vector2(v.magnitude*.5f+1,halfW),
                         Mathf.Atan2(v.y,v.x),Tint(c,.4f),c,1);
                 }
-                foreach(var room in layout.Rooms)
+                for(int r=0;r<layout.Rooms.Count;r++)
                 {
+                    var room=layout.Rooms[r];
                     Color c=TierColor(room);
                     var half=new Vector2(room.Size.x,room.Size.z)*(.5f*map.Scale);
                     buffer.Box(map.At(room.Center),half,-map.Yaw,A(Tint(c,.25f),.9f),c,large?2:1.35f);
+                    if(!layout.IsVault || r>=cachedRoomFootprints.Count) continue;
+                    foreach(var fp in cachedRoomFootprints[r])
+                    {
+                        var local=new Vector3(fp.center.x,0,fp.center.y);
+                        var bHalf=fp.size*(.5f*map.Scale);
+                        buffer.Box(map.At(room.Center+local),bHalf,-map.Yaw,A(Tint(c,.55f),.95f),White,large?1.2f:1f);
+                    }
                 }
             }
             used.Clear();
