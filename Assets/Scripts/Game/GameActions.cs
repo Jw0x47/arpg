@@ -121,7 +121,7 @@ namespace Ashenfall.Game
                 if (AtAltar || At(PanelId.BountyTable)) OpenVault();
             },
             PanelRequested = ShowPanel,
-            Create = (slot, hero, hardcore, seed) => NewGame(slot, hero, hardcore, seed),
+            Create = (slot, name, hardcore, seed) => NewGame(slot, name, hardcore, seed),
             Load = slot => Feedback(Continue(slot), "Cannot continue this character."),
             Delete = slot => Delete(slot),
             Respawn = () => Respawn(),

@@ -18,26 +18,38 @@ namespace Ashenfall.Tests.EditMode
         public void Setup()
         {
             loot = new ItemGenerator(114);
-            hero = ProgressionService.Create(Class.Vanguard, "Una");
+            hero = ProgressionService.Create("Una");
         }
 
-        [TestCase(Class.Vanguard, WeaponType.Axe, SkillId.CleavingStrike, SkillId.LeapSlam)]
-        [TestCase(Class.Shadowblade, WeaponType.Dagger, SkillId.CleavingStrike, SkillId.SpectralThrow)]
-        [TestCase(Class.Spellweaver, WeaponType.Staff, SkillId.GlacialSpike, SkillId.Fireball)]
-        public void Starter(Class role, WeaponType weapon, SkillId primary, SkillId firstAbility)
+        [Test]
+        public void Starter()
         {
-            var h = ProgressionService.Create(role, "Ada", true);
-            Assert.AreEqual(weapon, h.Equipment[0].Weapon);
-            Assert.AreEqual(primary, h.SkillBar[0].Skill);
-            Assert.IsEmpty(h.SkillBar[0].Supports);
+            var h = ProgressionService.Create("Ada", true);
+            Assert.AreEqual("Ada", h.Name);
+            Assert.AreEqual(WeaponType.Axe, h.Equipment[(int)Slot.MainHand].Weapon);
+            Assert.AreEqual(WeaponType.HeaterShield, h.Equipment[(int)Slot.OffHand].Weapon);
+            Assert.IsFalse(ItemData.IsEmpty(h.Equipment[(int)Slot.Chest]));
+            Assert.IsEmpty(h.Inventory);
+            Assert.AreEqual(SkillId.CleavingStrike, h.SkillBar[(int)SkillSlot.LMB].Skill);
+            Assert.IsEmpty(h.SkillBar[(int)SkillSlot.LMB].Supports);
             var q = h.SkillBar[(int)SkillSlot.Q];
-            Assert.AreEqual(firstAbility, q.Skill);
-            CollectionAssert.AreEqual(new[] { VaultAbilityCatalog.Get(firstAbility).AugmentA }, q.Supports);
+            Assert.AreEqual(SkillId.LeapSlam, q.Skill);
+            CollectionAssert.AreEqual(new[] { VaultAbilityCatalog.Get(SkillId.LeapSlam).AugmentA }, q.Supports);
             CollectionAssert.AreEquivalent(VaultAbilityCatalog.All.Select(a => a.Skill), h.Skills);
-            Assert.AreEqual(ProgressionService.ResolveStats(h).MaxLife, h.Life);
+            foreach (var ability in VaultAbilityCatalog.All)
+            {
+                CollectionAssert.Contains(h.Supports, ability.AugmentA);
+                CollectionAssert.Contains(h.Supports, ability.AugmentB);
+            }
+            var baseline = ProgressionService.ResolveStats(h);
+            Assert.AreEqual(baseline.MaxLife, h.Life);
             Assert.AreEqual(3, h.FlaskCharges[0]);
             Assert.True(h.Hardcore);
-            if (role == Class.Shadowblade) Assert.AreEqual(WeaponType.Dagger, h.Equipment[(int)Slot.OffHand].Weapon);
+            foreach (Class legacy in Enum.GetValues(typeof(Class)))
+            {
+                var other = ProgressionService.Create(legacy, "Other", true);
+                Assert.AreEqual(baseline, ProgressionService.ResolveStats(other));
+            }
         }
 
         [Test]

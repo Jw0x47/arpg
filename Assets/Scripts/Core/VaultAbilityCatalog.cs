@@ -78,13 +78,6 @@ namespace Ashenfall.Core
         // Explicit reset for new heroes or migration. Keep learned legacy skills and supports.
         public static void ApplyDefaults(CharacterState hero)
         {
-            var (starter, q, e, f) = hero.Class switch
-            {
-                Class.Vanguard => (WeaponType.Axe, SkillId.LeapSlam, SkillId.SpectralThrow, SkillId.FrostNova),
-                Class.Spellweaver => (WeaponType.Staff, SkillId.Fireball, SkillId.FrostNova, SkillId.ArcaneBlink),
-                Class.Shadowblade => (WeaponType.Dagger, SkillId.SpectralThrow, SkillId.ArcaneBlink, SkillId.ChainLightning),
-                _ => throw new ArgumentOutOfRangeException(nameof(hero.Class))
-            };
             foreach (var ability in All)
             {
                 if (!hero.Skills.Contains(ability.Skill)) hero.Skills.Add(ability.Skill);
@@ -93,13 +86,13 @@ namespace Ashenfall.Core
             }
             // Starter gear is equipped by Progression after character creation.
             var main = hero.Equipment[(int)Slot.MainHand];
-            var attack = WeaponAttack(ItemData.IsEmpty(main) ? starter : main.Weapon);
+            var attack = WeaponAttack(ItemData.IsEmpty(main) ? WeaponType.Axe : main.Weapon);
             hero.SkillBar[(int)SkillSlot.LMB] = new GemLinkState { HasSkill = true, Skill = attack };
             hero.SkillBar[(int)SkillSlot.RMB] = new GemLinkState();
             hero.SkillBar[(int)SkillSlot.R] = new GemLinkState();
-            TryEquip(hero, SkillSlot.Q, q, Get(q).AugmentA);
-            TryEquip(hero, SkillSlot.E, e, Get(e).AugmentA);
-            TryEquip(hero, SkillSlot.F, f, Get(f).AugmentA);
+            TryEquip(hero, SkillSlot.Q, SkillId.LeapSlam, Get(SkillId.LeapSlam).AugmentA);
+            TryEquip(hero, SkillSlot.E, SkillId.SpectralThrow, Get(SkillId.SpectralThrow).AugmentA);
+            TryEquip(hero, SkillSlot.F, SkillId.FrostNova, Get(SkillId.FrostNova).AugmentA);
         }
     }
 }

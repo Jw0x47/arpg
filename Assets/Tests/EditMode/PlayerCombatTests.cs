@@ -374,7 +374,7 @@ namespace Ashenfall.Tests
         [Test]
         public void SpellweaverStartsWithoutWardAndLegacyBaselineRegeneratesOnce()
         {
-            var mage = ProgressionService.Create(Class.Spellweaver, "Mage");
+            var mage = ProgressionService.Create("Wayfarer");
             Assert.Zero(mage.Ward);
             Assert.Zero(ProgressionService.ResolveStats(mage).MaxWard);
             Assert.AreEqual(.35f, ProgressionService.ResolveStats(mage).LifeRegen);

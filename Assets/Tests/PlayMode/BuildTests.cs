@@ -146,6 +146,14 @@ namespace Ashenfall.Tests.PlayMode
                     Assert.AreEqual(before.MoveSpeedPercent + 20, after.MoveSpeedPercent);
                     break;
                 case KeystoneId.ElementalEquilibrium:
+                    Equip(new ItemData
+                    {
+                        Id = "ee-staff", Name = "Test Staff", Slot = Slot.MainHand,
+                        Weapon = WeaponType.Staff, Rarity = Rarity.Common
+                    });
+                    Assert.True(VaultAbilityCatalog.TryEquip(Hero, SkillSlot.Q, SkillId.Fireball, SupportGemId.GreaterArea));
+                    Hero.SkillBar[(int)SkillSlot.LMB] = new GemLinkState { HasSkill = true, Skill = SkillId.GlacialSpike };
+                    after = Game.Combat.Stats;
                     float ratio = 0;
                     Game.Events.Subscribe<HitEvent>(e =>
                     {

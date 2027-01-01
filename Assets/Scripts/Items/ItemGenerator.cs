@@ -132,12 +132,9 @@ namespace Ashenfall.Items
 
         public static void EquipStarter(CharacterState hero)
         {
-            var main = hero.Class switch { Class.Vanguard => WeaponType.Axe, Class.Spellweaver => WeaponType.Staff, _ => WeaponType.Dagger };
-            hero.Equipment[(int)Slot.MainHand] ??= BaseItem(1, Slot.MainHand, main);
-            if (hero.Class == Class.Vanguard && !hero.Equipment[(int)Slot.MainHand].Weapon.IsTwoHanded())
+            hero.Equipment[(int)Slot.MainHand] ??= BaseItem(1, Slot.MainHand, WeaponType.Axe);
+            if (!hero.Equipment[(int)Slot.MainHand].Weapon.IsTwoHanded())
                 hero.Equipment[(int)Slot.OffHand] ??= BaseItem(1, Slot.OffHand, WeaponType.HeaterShield);
-            else if (hero.Class == Class.Shadowblade && !hero.Equipment[(int)Slot.MainHand].Weapon.IsTwoHanded())
-                hero.Equipment[(int)Slot.OffHand] ??= BaseItem(1, Slot.OffHand, WeaponType.Dagger);
             hero.Equipment[(int)Slot.Chest] ??= BaseItem(1, Slot.Chest);
             InventoryService.ResolveHands(hero);
         }

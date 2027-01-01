@@ -82,11 +82,11 @@ namespace Ashenfall.Game
         IEnumerator Smoke()
         {
             yield return null;
-            Require(State == GameState.Title && NewGame(0, Class.Spellweaver, false, 701), "create");
+            Require(State == GameState.Title && NewGame(0, "Elara", false, 701), "create");
             Require(State == GameState.Sanctuary && World.Targets.Count == 3, "sanctuary");
             var dummy = World.Targets[1];
             Aim(Layout.PlayerSpawn, dummy.Transform.position + Vector3.up);
-            Require(Combat.TryCast(SkillSlot.Q, Data.Camera.transform.position, Data.Camera.transform.forward) && Combat.ProjectileCount >= 3, "multishot");
+            Require(Combat.TryCast(SkillSlot.E, Data.Camera.transform.position, Data.Camera.transform.forward) && Combat.ProjectileCount >= 3, "multishot");
             Combat.Tick(.4f);
             Require(dummy.Dps > 0, "training DPS");
             Use(World.Objects.First(obj => obj.name == "Lyra"));
@@ -177,7 +177,7 @@ namespace Ashenfall.Game
             ShowPanel(PanelId.None);
             FatalBlow();
             Require(Respawn() && Combat.IsAlive && ReturnToTitle(), "normal respawn");
-            Require(NewGame(1, Class.Vanguard, true, 19), "hardcore");
+            Require(NewGame(1, "Rowan", true, 19), "hardcore");
             Use(WorldObjectKind.Stash);
             Actions.Withdraw(2, 0);
             Require(Hero.Inventory.Single().Id == id, "shared stash");
@@ -219,7 +219,7 @@ namespace Ashenfall.Game
 
         IEnumerable VerifyVaults()
         {
-            Require(NewGame(2, Class.Vanguard, false, 0), "vault hero");
+            Require(NewGame(2, "Corvin", false, 0), "vault hero");
             Use(WorldObjectKind.BountyTable);
             Require(UI.Panel == PanelId.BountyTable && Hero.Bounties.Count == 3, "bounty table");
             for (int i = 0; i < 100 && !Hero.Bounties.Any(b => b.Kind == VaultProgressKind.Objectives); ++i)
@@ -397,10 +397,10 @@ namespace Ashenfall.Game
             Time.captureFramerate = 30;
             var end = new WaitForEndOfFrame();
             yield return null;
-            UI.SelectClass(Class.Vanguard);
+            UI.SelectSlot(0, "Wayfarer");
             yield return end;
             Capture(directory, "01-title-class-select");
-            Require(NewGame(0, Class.Vanguard, false, 0), "showcase hero");
+            Require(NewGame(0, "Wayfarer", false, 0), "showcase hero");
             Data.Options.FieldOfView = Data.Camera.fieldOfView = 82;
             Aim(new Vector3(-1.4f, 0, -6), new Vector3(.3f, 2, 5));
             yield return null;

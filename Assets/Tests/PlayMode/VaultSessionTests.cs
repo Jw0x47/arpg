@@ -15,12 +15,12 @@ namespace Ashenfall.Tests.PlayMode
 {
     public sealed class VaultSessionTests : VaultFixture
     {
-        [TestCase(Class.Vanguard, PanelId.Quests)]
-        [TestCase(Class.Spellweaver, PanelId.MapDevice)]
-        [TestCase(Class.Shadowblade, PanelId.BountyTable)]
-        public void NewHeroCanEnterWithoutCampaignUnlockAndResumeAtHome(Class heroClass, PanelId panel)
+        [TestCase(PanelId.Quests)]
+        [TestCase(PanelId.MapDevice)]
+        [TestCase(PanelId.BountyTable)]
+        public void NewHeroCanEnterWithoutCampaignUnlockAndResumeAtHome(PanelId panel)
         {
-            StartHero(heroClass, seed: 414);
+            StartHero(seed: 414);
             Assert.IsEmpty(Hero.Waystones);
             Game.ShowPanel(PanelId.Bingo);
             Assert.AreEqual(PanelId.None, Game.UI.Panel);

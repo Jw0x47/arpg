@@ -7,9 +7,14 @@ namespace Ashenfall.Progression
 {
     public static class ProgressionService
     {
-        public static CharacterState Create(Class heroClass, string name, bool hardcore = false)
+        public static CharacterState Create(string name, bool hardcore = false) =>
+            CreateInternal(CharacterState.Create(name, hardcore));
+
+        public static CharacterState Create(Class heroClass, string name, bool hardcore = false) =>
+            CreateInternal(CharacterState.Create(heroClass, name, hardcore));
+
+        static CharacterState CreateInternal(CharacterState hero)
         {
-            var hero = CharacterState.Create(heroClass, name, hardcore);
             ItemGenerator.EquipStarter(hero);
             hero.Waypoints.Add(ActId.Sanctuary);
             hero.Gold = 100;
@@ -28,12 +33,7 @@ namespace Ashenfall.Progression
             // Pre-v3 saves serialize the old zero baseline. Preserve all additive bonuses.
             if (raw.LifeRegen == 0) raw.LifeRegen = StatBlock.Baseline.LifeRegen;
             raw += ItemCatalog.EquipmentStats(hero) + temporary;
-            raw += hero.Class switch
-            {
-                Class.Vanguard => new StatBlock { Strength = 12, Armor = 30 },
-                Class.Spellweaver => new StatBlock { Intelligence = 12, ManaRegen = 3 },
-                _ => new StatBlock { Dexterity = 12, Evasion = 30, CritChance = 4 }
-            };
+            raw += new StatBlock { Strength = 6, Dexterity = 6, Intelligence = 6, Armor = 20, Evasion = 20, ManaRegen = 1.5f };
             raw.MaxLife += (hero.Level - 1) * 7 + 2f * hero.ParagonLevel;
             raw.MaxMana += (hero.Level - 1) * 2;
             raw.Damage += hero.Level - 1;

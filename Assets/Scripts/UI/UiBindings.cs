@@ -65,7 +65,7 @@ namespace Ashenfall.UI
     {
         public VaultUiActions Vault = new();
         public Action<PanelId> PanelRequested;
-        public Action<int, Class, bool, int?> Create;
+        public Action<int, string, bool, int?> Create;
         public Action<int> Load, Delete;
         public Action<OptionsData> ApplyOptions;
         public Action OpenVault, Respawn, ReturnToTitle, ContinueVictory, Quit, Save;

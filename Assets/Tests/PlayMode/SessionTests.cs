@@ -20,7 +20,7 @@ namespace Ashenfall.Tests.PlayMode
             var oldWorld = Game.World;
             var oldBus = Game.Events;
             var dummy = Game.World.Targets[1];
-            Cast(dummy.transform.position + Vector3.up, SkillSlot.Q);
+            Cast(dummy.transform.position + Vector3.up, SkillSlot.E);
             Game.ShowPanel(PanelId.Gems);
             Assert.IsTrue(Game.Combat.Paused && Game.World.Paused && Game.Monsters.Paused);
             Assert.IsFalse(Game.Rig.InputEnabled);

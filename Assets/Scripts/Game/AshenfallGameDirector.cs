@@ -140,22 +140,24 @@ namespace Ashenfall.Game
             return true;
         }
 
-        public bool NewGame(int slot, Class heroClass, bool hardcore = false, int? seed = null)
+        public bool NewGame(int slot, string name = "Wayfarer", bool hardcore = false, int? seed = null)
         {
             if (State != GameState.Title || (uint)slot >= GameLimits.SaveSlots ||
-                (uint)heroClass > (uint)Class.Shadowblade || storage.Load(slot) != null) return false;
+                storage.Load(slot) != null) return false;
+            string cleanName = string.IsNullOrWhiteSpace(name) ? "Wayfarer" : name.Trim();
+            if (cleanName.Length > 18) cleanName = cleanName[..18];
             var data = new SaveData
             {
                 SlotIndex = slot, Seed = seed ?? Guid.NewGuid().GetHashCode(), Options = Data.Options,
-                Character = ProgressionService.Create(heroClass, heroClass switch
-                {
-                    Class.Vanguard => "Rowan", Class.Spellweaver => "Elara", _ => "Corvin"
-                }, hardcore)
+                Character = ProgressionService.Create(cleanName, hardcore)
             };
             if (!storage.Save(data)) return StorageError();
             StartHero(data);
             return true;
         }
+
+        public bool NewGame(int slot, Class _, bool hardcore = false, int? seed = null) =>
+            NewGame(slot, "Wayfarer", hardcore, seed);
 
         public bool Continue(int slot)
         {

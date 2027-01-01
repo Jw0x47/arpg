@@ -123,10 +123,21 @@ namespace Ashenfall.Core
             return false;
         }
 
+        public static CharacterState Create(string name, bool hardcore = false)
+        {
+            var hero = new CharacterState
+            {
+                Name = string.IsNullOrWhiteSpace(name) ? "Wayfarer" : name.Trim(),
+                Hardcore = hardcore
+            };
+            VaultAbilityCatalog.ApplyDefaults(hero);
+            return hero;
+        }
+
         public static CharacterState Create(Class heroClass, string name, bool hardcore = false)
         {
-            var hero = new CharacterState { Class = heroClass, Name = name, Hardcore = hardcore };
-            VaultAbilityCatalog.ApplyDefaults(hero);
+            var hero = Create(name, hardcore);
+            hero.Class = heroClass;
             return hero;
         }
     }

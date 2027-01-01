@@ -6,17 +6,21 @@ namespace Ashenfall.UI
     public sealed partial class AshenfallUI
     {
         int save;
-        Class chosen;
         bool hardcore;
-        string seed = "", confirm;
-        static readonly Color[] Classes = { Ember, Blue, Teal };
-        static readonly string[] Crests = { UiArt.Shield, UiArt.Star, UiArt.Bow };
+        string heroName = "Wayfarer", seed = "", confirm;
 
-        public void SelectClass(Class heroClass, int slot = 0)
+        public void SelectSlot(int slot, string name = null)
         {
-            save = Mathf.Clamp(slot,0,2);
-            chosen = heroClass;
+            save = Mathf.Clamp(slot, 0, 2);
+            if (name != null) heroName = name;
             confirm = null;
+        }
+
+        GUIStyle TextInputStyle(TextAnchor alignment)
+        {
+            var style = new GUIStyle(GUI.skin.textField) { font = type.font, fontSize = 19, alignment = alignment };
+            style.normal.textColor = style.hover.textColor = style.focused.textColor = White;
+            return style;
         }
 
         void Seal(float x,float y,float radius,string symbol,Color c)
@@ -64,7 +68,7 @@ namespace Ashenfall.UI
                 Label(184,y+10,208,32,saved?.Name ?? "Empty slot",19,White,Left,true);
                 Label(184,y+41,208,29,saved==null ? "Create character" :
                     saved.Hardcore && saved.IsDead ? "Fallen   /   Memorial" :
-                    $"Lv {saved.Level}   {saved.Class}" + (saved.Hardcore?"   HC":""),15,saved?.Hardcore==true?Ember:Grey,Left);
+                    $"Lv {saved.Level}" + (saved.Hardcore ? "   •   Hardcore" : "   •   Expedition"),15,saved?.Hardcore==true?Ember:Grey,Left);
                 if (Click(120,y,286,84)) { save=i; confirm=null; }
             }
             var current=d.Saves[save];
@@ -72,41 +76,36 @@ namespace Ashenfall.UI
             Card(449,201,732,376);
             if (hero==null)
             {
-                Section(473,218,684,"CHOOSE A CLASS");
-                string[] tags={"Strength   /   Guard","Intelligence   /   Spells","Dexterity   /   Precision"};
-                string[] moves={"Vault Leap   •   Piercing Javelin\nFrost Nova","Ember Fireball   •   Frost Nova\nPhase Blink",
-                    "Piercing Javelin   •   Phase Blink\nChain Lightning"};
-                for (int i=0;i<3;i++)
-                {
-                    int x=473+i*232;
-                    bool active=(int)chosen==i;
-                    var c=Classes[i];
-                    Frame(x,264,220,218,active ? Tint(c,.16f) : Ink,active?Gold:Over(x,264,220,218)?c:Border);
-                    if (active) { Fill(x,264,220,3,Gold); Diamond(x+110,267,8,Gold); }
-                    Seal(x+110,325,42,Crests[i],c);
-                    Label(x+4,374,212,29,((Class)i).ToString(),21,White,Center,true);
-                    Label(x+4,402,212,23,tags[i],15,c);
-                    Label(x+6,432,208,39,moves[i],14,Grey);
-                    if (Click(x,264,220,218)) chosen=(Class)i;
-                }
+                Section(473,218,684,"CREATE CHARACTER");
+                Frame(473,260,684,162,Tint(Gold,.08f),Border);
+                Seal(555,341,46,UiArt.Flame,Gold);
+                Label(632,278,502,30,"Freeform Vault Hunter",22,White,Left,true);
+                Label(632,310,502,24,"Spells   •   Passives   •   Plundered Gear",15,Gold,Left);
+                Label(632,340,502,68,"No fixed classes. Shape your build freely by slotting Vault Abilities & Augments (K), charting the Passive Constellation (P), and equipping any weapon or relic you plunder (I).",14,Grey,Left,false,true);
+                Label(473,440,170,44,"Character name",16,Grey,Left);
+                Frame(648,440,509,44,Ink,Border);
+                nameStyle ??= TextInputStyle(Left);
+                heroName = GUI.TextField(new Rect(658,443,489,38),heroName ?? "",18,nameStyle);
                 if (Button(473,504,266,46,hardcore?"Hardcore   /   Permanent death":"Hardcore   /   Off",hardcore))
                     hardcore=!hardcore;
                 Label(757,504,177,46,"World seed  (optional)",16,Grey,Right);
-                seedStyle ??= new GUIStyle(GUI.skin.textField) { font=type.font, fontSize=19, alignment=Center };
+                seedStyle ??= TextInputStyle(Center);
                 Frame(950,504,206,46,Ink,Border);
                 seed=GUI.TextField(new Rect(953,507,200,40),seed,11,seedStyle);
                 if (Button(449,602,732,58,"B E G I N    J O U R N E Y",true))
                 {
                     if (seed.Length>0 && !int.TryParse(seed,out _)) Notify("Enter a 32-bit integer or leave the seed empty.");
-                    else actions.Create?.Invoke(save,chosen,hardcore,seed.Length==0?null:int.Parse(seed));
+                    else actions.Create?.Invoke(save,heroName,hardcore,seed.Length==0?null:int.Parse(seed));
                 }
             }
             else
             {
                 bool fallen=hero.Hardcore && hero.IsDead;
                 Section(473,218,684,fallen?"IN MEMORIAM":"CONTINUE JOURNEY");
-                Seal(815,340,61,Crests[(int)hero.Class],Classes[(int)hero.Class]);
-                Label(475,419,680,38,hero.Name+"   /   "+hero.Class,28,White);
+                var main = hero.Equipment[(int)Slot.MainHand];
+                string crest = !ItemData.IsEmpty(main) ? UiArt.Gear(Slot.MainHand, main.Weapon) : UiArt.Flame;
+                Seal(815,340,61,crest,hero.Hardcore ? Ember : Gold);
+                Label(475,419,680,38,hero.Name,28,White);
                 Label(475,462,680,32,$"Level {hero.Level}     •     Emberhold Sanctuary     •     Seed {current.Seed}",18,Gold);
                 if (Button(675,514,280,38,confirm=="delete"?"Confirm permanent deletion":"Delete character"))
                 {
@@ -146,7 +145,7 @@ namespace Ashenfall.UI
                     string[] keys={"WASD   /   Mouse","Shift   /   Space","Left Alt   /   V","LMB","RMB   /   C",
                         "Q   E   F","R   /   1","G   /   Z","Tab   /   B","H   /   Shift + H","I   /   K","P   /   J","Esc   /   F1"};
                     string[] help={"Move   /   Look","Sprint   /   Jump or air-jump","Dash where you aim","Attack or smash containers",
-                        "Guard, parry or draw a bow","Use vault abilities","Drink healing potion","Interact   /   Cycle loot filter",
+                        "Guard or parry incoming hits","Use vault abilities","Drink healing potion","Interact   /   Cycle loot filter",
                         "Overlay map   /   Vault Bingo","Hunter Sense   /   Change filter","Inventory   /   Abilities and augments",
                         "Passives   /   Vault Altar or Bingo","Pause or close   /   Options"};
                     for (int i=0;i<keys.Length;i++)
@@ -165,7 +164,7 @@ namespace Ashenfall.UI
             if (dead || won)
             {
                 bool memorial=dead && d.Hero.Hardcore;
-                Label(435,319,410,46,$"{d.Hero.Name}   /   Level {d.Hero.Level}   /   {d.Hero.Class}",19,Gold);
+                Label(435,319,410,46,$"{d.Hero.Name}   /   Level {d.Hero.Level}",19,Gold);
                 Label(435,370,410,50,memorial?"Hardcore   •   Remembered in the ashes":d.AreaName ?? "Emberhold Sanctuary",18,Grey);
                 if (!memorial && Button(460,445,360,54,won?"Continue":"Respawn",true))
                     (won ? actions.ContinueVictory : actions.Respawn)?.Invoke();
