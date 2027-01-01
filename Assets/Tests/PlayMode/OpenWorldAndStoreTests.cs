@@ -170,6 +170,111 @@ namespace Ashenfall.Tests.PlayMode
             Assert.True(verifiedBoss, "Did not verify Boss room");
         }
 
+        [Test]
+        public void ZeroFloorHolesUnderStairsAndEveryUpdraftReachesThirteenMetreSkyTerrace()
+        {
+            StartHero(Class.Vanguard, seed: 0);
+            var verifiedTemplates = new HashSet<VaultRoomTemplate>();
+            bool verifiedEntry = false;
+            bool verifiedBoss = false;
+
+            for (int seed = 0; seed < 12 && (!verifiedEntry || !verifiedBoss || verifiedTemplates.Count < 10); seed++)
+            {
+                if (seed > 0)
+                {
+                    Use(Prop(VaultInteractionKind.ExtractionPortal));
+                    Assert.True(Game.ContinueSummary());
+                }
+                Assert.True(Game.OpenVault(seed, VaultObjectiveKind.Monoliths, VaultTheme.VerdantOvergrowth));
+
+                for (int i = 0; i < Map.Rooms.Count; i++)
+                {
+                    var room = Map.Rooms[i];
+                    bool isEntry = room.Tier == VaultRoomTier.Entry;
+                    bool isBoss = room.Tier == VaultRoomTier.Boss;
+                    if (isEntry && verifiedEntry) continue;
+                    if (isBoss && verifiedBoss) continue;
+                    if (!isEntry && !isBoss && verifiedTemplates.Contains(room.Template)) continue;
+
+                    // 1a. Continuous -6m crypt floor across [-19..19] x [-19..19] (2m grid) and under -6->0 stairs.
+                    for (float x = -19f; x <= 19f; x += 2f)
+                    for (float z = -19f; z <= 19f; z += 2f)
+                    {
+                        var origin = room.Center + new Vector3(x, -4.5f, z);
+                        if (Physics.CheckSphere(origin, .05f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        Assert.True(Physics.Raycast(origin, Vector3.down, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore),
+                            $"{room.Template} ({room.Tier}) -6m floor hole at ({x}, {z})");
+                        Assert.GreaterOrEqual(hit.point.y, -6.35f,
+                            $"{room.Template} ({room.Tier}) -6m floor too low ({hit.point.y}) at ({x}, {z})");
+                    }
+
+                    foreach (float x in new[] { -10.5f, -9f, -7.5f })
+                    for (float z = -15.5f; z <= -4.5f; z += 1.5f)
+                    {
+                        var origin = room.Center + new Vector3(x, -4.5f, z);
+                        Assert.True(Physics.Raycast(origin, Vector3.down, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore),
+                            $"{room.Template} ({room.Tier}) under-stair -6m hole at ({x}, {z})");
+                        Assert.GreaterOrEqual(hit.point.y, -6.35f,
+                            $"{room.Template} ({room.Tier}) under-stair -6m hit too low at ({x}, {z})");
+                    }
+
+                    // 1b. Continuous y=0 floor/plinth under upper half of 0->6.5 stairs.
+                    foreach (float x in new[] { 7.5f, 9f, 10.5f })
+                    for (float z = 8.5f; z <= 13.5f; z += 1f)
+                    {
+                        var origin = room.Center + new Vector3(x, .8f, z);
+                        Assert.True(Physics.Raycast(origin, Vector3.down, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore),
+                            $"{room.Template} ({room.Tier}) under 0->6.5 stair hole at ({x}, {z})");
+                        Assert.GreaterOrEqual(hit.point.y, -.05f,
+                            $"{room.Template} ({room.Tier}) under 0->6.5 stair dropped below y=0 ({hit.point.y}) at ({x}, {z})");
+                    }
+
+                    // 2. Every Updraft pad has clear overhead cylinder and launches onto the +13m Sky-Terrace.
+                    var plan = new VaultRoomCatalog(room, Map.DungeonDoors.Find(d => d.RoomIndex == i));
+                    var roomPads = Map.Updrafts.Where(u => u.RoomIndex == i).ToList();
+                    Assert.IsNotEmpty(roomPads);
+                    foreach (var pad in roomPads)
+                    {
+                        Assert.False(Physics.SphereCast(pad.Position + Vector3.up * 1.0f, .75f, Vector3.up, out _,
+                            15.5f, ~0, QueryTriggerInteraction.Ignore),
+                            $"{room.Template} ({room.Tier}) updraft {pad.Position} obstructed overhead");
+
+                        var local = pad.Position - room.Center;
+                        var landing = isBoss && Vector3.Distance(local, plan.SecondPad) < .01f
+                            ? plan.SecondPadLanding : plan.PadLanding;
+                        var dir = landing - local;
+                        dir.y = 0f;
+                        float yaw = Quaternion.LookRotation(dir, Vector3.up).eulerAngles.y;
+
+                        var motor = Game.Rig.Motor;
+                        Game.Rig.SetLook(yaw, 0f);
+                        motor.Teleport(pad.Position);
+                        Physics.SyncTransforms();
+                        Game.World.TickVault(1f / 60f);
+
+                        for (int frame = 0; frame < 132; frame++)
+                        {
+                            var move = motor.transform.position.y >= 12.4f ? Vector2.up : Vector2.zero;
+                            motor.Step(move, false, false, false, 1f / 60f);
+                        }
+
+                        Assert.True(motor.Grounded,
+                            $"{room.Template} ({room.Tier}) updraft {local} failed to land grounded (y={motor.transform.position.y:F2})");
+                        Assert.GreaterOrEqual(motor.transform.position.y, 12.9f,
+                            $"{room.Template} ({room.Tier}) updraft {local} failed to reach +13m Sky-Terrace (y={motor.transform.position.y:F2})");
+                    }
+
+                    if (isEntry) verifiedEntry = true;
+                    else if (isBoss) verifiedBoss = true;
+                    else verifiedTemplates.Add(room.Template);
+                }
+            }
+
+            Assert.True(verifiedEntry, "Did not verify Entry room");
+            Assert.True(verifiedBoss, "Did not verify Boss room");
+            Assert.AreEqual(10, verifiedTemplates.Count, "Did not verify all 10 non-Entry VaultRoomTemplates");
+        }
+
         static bool CanWalkWithNavigator(Ashenfall.AI.SpatialNavigator3D nav, Vector3 start, Vector3 goal)
         {
             var pos = start;

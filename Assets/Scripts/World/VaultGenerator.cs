@@ -144,11 +144,28 @@ namespace Ashenfall.World
                         Kind = chest, PoiIndex = index });
                 }
                 if (room.Tier == Entry || chest == Wooden) continue;
-                int guards = challenge ? 2 : 1;
+                int guards = challenge ? 3 : 2;
                 for (int g = 0; g < guards; g++)
-                    map.Spawns.Add(new MonsterSpawnData { Position = pos+back*2+right*g*1.6f,
-                        Archetype = g == 1 ? MonsterArchetype.ShieldKnight :
-                            pos.y > 0 ? MonsterArchetype.Archer : MonsterArchetype.Swarmer });
+                {
+                    var guardOffset = guards == 2
+                        ? back * (g == 0 ? 1.65f : 2.5f) + right * (g == 0 ? -.25f : .25f)
+                        : g switch
+                        {
+                            0 => back * 1.6f + right * -.3f,
+                            1 => back * 2.45f,
+                            _ => back * 1.6f + right * .3f
+                        };
+                    map.Spawns.Add(new MonsterSpawnData
+                    {
+                        Position = pos + guardOffset,
+                        Archetype = g switch
+                        {
+                            0 => pos.y > 0 ? MonsterArchetype.Archer : MonsterArchetype.Hound,
+                            1 => challenge ? MonsterArchetype.Brute : MonsterArchetype.ShieldKnight,
+                            _ => MonsterArchetype.Revenant
+                        }
+                    });
+                }
             }
         }
 

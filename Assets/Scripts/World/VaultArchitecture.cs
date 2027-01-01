@@ -106,6 +106,13 @@ namespace Ashenfall.World
 
             var chamber = map.DungeonDoors.Find(d => d.RoomIndex == index);
             var plan = new VaultRoomCatalog(room, chamber);
+            Finish CryptSurface() => room.Template == SunkenCistern ? Pool :
+                room.Template == ForgeFoundry ? Coal : Wall;
+
+            // Emit continuous physical floors beneath ground-supported stairs without altering plan.Decks cuts.
+            Deck(-9f, -6f, -10f, 4f, 12f, CryptSurface());
+            Deck(9f, 0f, 8.5f, 4f, 11f, Paver);
+
             foreach (var deck in plan.Decks)
             {
                 var p = deck.Center;
@@ -113,13 +120,25 @@ namespace Ashenfall.World
                 if (deck.Ramp)
                 {
                     Stair(s, new Vector3(p.x, deck.Floor, deck.South), deck.Rise, depth, trim);
+                    if (deck.Floor < 1f)
+                    {
+                        for (int slice = 0; slice < 6; slice++)
+                        {
+                            float z0 = deck.South + depth * slice / 6f;
+                            float z1 = deck.South + depth * (slice + 1) / 6f;
+                            float topY = deck.Floor + deck.Rise * ((z0 - deck.South) / depth) - .36f;
+                            if (topY <= deck.Floor + .18f) continue;
+                            float h = topY - deck.Floor;
+                            Block(s, new Vector3(p.x, deck.Floor + h * .5f, (z0 + z1) * .5f),
+                                new Vector3(3.92f, h, z1 - z0), Basalt);
+                        }
+                    }
                 }
                 else
                 {
                     var surface = deck.Floor switch
                     {
-                        -6 when room.Template == SunkenCistern => Pool,
-                        -6 when room.Template == ForgeFoundry => Coal,
+                        -6 => CryptSurface(),
                         0 => Paver,
                         13 => canopy ? Oak : Wood,
                         _ => Wall
@@ -127,6 +146,28 @@ namespace Ashenfall.World
                     Deck(p.x, p.y, p.z, deck.Right - deck.Left, depth, surface);
                 }
             }
+
+            void SkyLandingGateposts(Vector3 pad, Vector3 landing)
+            {
+                var dir = new Vector3(landing.x - pad.x, 0, landing.z - pad.z);
+                if (dir.sqrMagnitude < .001f) dir = forward;
+                dir.Normalize();
+                var side = Cross(up, dir).normalized;
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var basePos = landing + side * (1.25f * sign);
+                    s.Box(basePos + up * .16f, new Vector3(.44f, .32f, .44f), Basalt);
+                    s.Box(basePos + up * .92f, new Vector3(.3f, 1.2f, .3f), Basalt);
+                    s.Box(basePos + up * 1.59f, new Vector3(.42f, .14f, .42f), Gold);
+                    s.Pillar(basePos + up * 1.66f, .17f, .02f, .24f, Cyan, 6);
+                    s.Solid(basePos + up * .95f, new Vector3(.34f, 1.9f, .34f));
+                    s.Halo(basePos + up * 1.8f, 1.8f, new Color(.1f, .75f, 1f));
+                }
+            }
+
+            SkyLandingGateposts(plan.Pad, plan.PadLanding);
+            if (room.Tier == VaultRoomTier.Boss)
+                SkyLandingGateposts(plan.SecondPad, plan.SecondPadLanding);
 
             foreach (var wall in plan.Walls)
             {
