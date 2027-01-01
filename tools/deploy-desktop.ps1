@@ -91,3 +91,4 @@ Get-Item $exePath, $unityDll, $gameDll | Select-Object FullName, Length, LastWri
 
 Write-Host "Launching $exePath interactively..."
 (New-Object -ComObject Shell.Application).ShellExecute($exePath, $LaunchArgs, $InstallDir, "open", 1)
+Start-Sleep -Seconds 2
