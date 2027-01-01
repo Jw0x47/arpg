@@ -39,6 +39,7 @@ namespace Ashenfall.Core
         public StatBlock BaseStats;
         public List<AffixData> Affixes = new();
         public List<LegendaryPower> Powers = new();
+        public bool Locked;
 
         public static bool IsEmpty(ItemData item) => item == null || string.IsNullOrEmpty(item.Id);
 

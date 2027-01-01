@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Ashenfall.Core;
+using Ashenfall.Items;
 using UnityEngine;
 
 namespace Ashenfall.UI
@@ -47,7 +48,7 @@ namespace Ashenfall.UI
                 Icon(UiArt.Gear(slot,empty?WeaponType.None:item.Weapon),x+16,y+4,38,empty?Tint(Grey,.55f):c);
                 Label(x+3,y+42,64,20,Words(slot),14,empty?Grey:White);
                 if (!empty && Click(x,y,70,64))
-                    { equipped=i; pinned=true; }
+                    { equipped=i; pinned=true; confirm=null; }
             }
             Bag(421,102);
             ItemData selected=equipped>=0?h.Equipment[equipped]:Item(h.Inventory,bagIndex);
@@ -65,10 +66,20 @@ namespace Ashenfall.UI
             }
             for (int i=0;i<2;i++)
                 if (Button(871+i*179,598,170,31,i==0?"Core & defenses":"Offense & utility",page==i)) page=i;
-            if (Button(871,639,349,36,equipped>=0?"Unequip item":"Equip selected item",true,!ItemData.IsEmpty(selected)))
+            if (equipped<0 && !ItemData.IsEmpty(selected))
             {
-                if (equipped>=0) actions.Unequip?.Invoke((Slot)equipped);
-                else actions.Equip?.Invoke(bagIndex);
+                if (Button(871,639,104,36,selected.Locked?"Unlock":"Lock",selected.Locked))
+                    actions?.ToggleLock?.Invoke(bagIndex);
+                if (Button(983,639,237,36,"Equip selected item",true))
+                {
+                    actions?.Equip?.Invoke(bagIndex);
+                    SelectItem(0);
+                }
+            }
+            else if (Button(871,639,349,36,equipped>=0?"Unequip item":"Equip selected item",true,!ItemData.IsEmpty(selected)))
+            {
+                if (equipped>=0) actions?.Unequip?.Invoke((Slot)equipped);
+                else actions?.Equip?.Invoke(bagIndex);
                 SelectItem(0);
             }
         }
@@ -95,10 +106,17 @@ namespace Ashenfall.UI
                 Frame(u,v,39,39,Tint(c,hover?.4f:.16f),selected?Teal:c);
                 Icon(UiArt.Gear(item.Slot,item.Weapon),u+4,v+4,31,c);
                 if (selected) { Fill(u,v+36,39,3,Teal); Diamond(u+20,v,4,Teal); }
+                if (!other && item.Locked) { Fill(u+27,v+2,10,10,Ink); Diamond(u+32,v+7,4,Gold); }
+                if (!other && Event.current.type==EventType.MouseDown && Event.current.button==1 && Over(u,v,39,39))
+                {
+                    confirm=null;
+                    actions?.ToggleLock?.Invoke(j);
+                    Event.current.Use();
+                }
                 // Hover to preview in inventory. Trades require an explicit selection.
                 if (Click(u,v,39,39) || (Panel==PanelId.Inventory && hover && Event.current.type==EventType.Repaint))
                 {
-                    if (other) otherIndex=j;
+                    if (other) { otherIndex=j; confirm=null; }
                     else if (Panel!=PanelId.Inventory || Event.current.type==EventType.Used) SelectItem(j);
                     else if (!pinned) { bagIndex=j; equipped=-1; }
                 }
@@ -119,7 +137,8 @@ namespace Ashenfall.UI
             Icon(UiArt.Gear(item.Slot,item.Weapon),x+9,y+9,38,c);
             Label(x+54,y+3,width-65,27,item.Name,18,c,Left,true);
             Label(x+54,y+29,width-65,24,$"{source} / {item.Rarity} • {Words(item.Slot)} • Lv {item.Level}" +
-                (item.Sockets == 0 ? "" : $" • {item.Sockets} sockets"),14,Grey,Left);
+                (item.Sockets == 0 ? "" : $" • {item.Sockets} sockets") +
+                (item.Locked ? " • LOCKED" : ""),14,item.Locked ? Gold : Grey,Left);
             string basics="";
             foreach(var id in Stats)
                 if (Read(item.BaseStats,id)!=0)
@@ -142,6 +161,9 @@ namespace Ashenfall.UI
             Label(x+13,top,width-26,y+231-top,lore,13,Grey,TextAnchor.MiddleLeft,false,true);
         }
 
+        static bool HasUnlockedHighRarity(CharacterState hero) =>
+            hero != null && hero.Inventory.Exists(i => !ItemData.IsEmpty(i) && !i.Locked && i.Rarity >= Rarity.Legendary);
+
         void Trade()
         {
             bool stash=Panel==PanelId.Stash, vendor=Panel==PanelId.Vendor, crafting=Panel==PanelId.Crafting;
@@ -158,30 +180,78 @@ namespace Ashenfall.UI
                 {
                     for(int i=0;i<3;i++)
                         if(Button(515+i*143,102,136,32,"Tab "+(i+1),tab==i))
-                        { tab=i; page=0; otherIndex=-1; return; }
+                        { tab=i; page=0; otherIndex=-1; confirm=null; return; }
                 }
                 else Section(515,102,424,"SUPPLIES");
                 page=Mathf.Clamp(page,0,Mathf.Max(0,(items.Count-1)/60));
                 Grid(515,145,items,page*60,true);
-                if (Button(515,401,110,29,"Previous",false,page>0)) { page--; otherIndex=-1; }
-                if (Button(829,401,110,29,"Next",false,items.Count>(page+1)*60)) { page++; otherIndex=-1; }
+                if (Button(515,401,110,29,"Previous",false,page>0)) { page--; otherIndex=-1; confirm=null; }
+                if (Button(829,401,110,29,"Next",false,items.Count>(page+1)*60)) { page++; otherIndex=-1; confirm=null; }
                 Label(625,401,204,29,$"{items.Count} items   /   Page {page+1}",16,Gold);
                 var other=Item(items,otherIndex);
                 Details(515,437,424,other,stash?"STASH":"STOCK");
                 Section(966,102,254,stash?"TRANSFER":"TRADE");
-                if (Button(966,158,254,50,stash?"Deposit from bag":"Sell"+Price(item,d.SellPrice),false,valid))
+                if (stash)
                 {
-                    if(stash) actions.Deposit?.Invoke(tab,bagIndex);
-                    else actions.Sell?.Invoke(bagIndex);
-                    bagIndex=-1;
+                    if (Button(966,158,254,50,"Deposit from bag",false,valid))
+                    {
+                        actions?.Deposit?.Invoke(tab,bagIndex);
+                        bagIndex=-1;
+                    }
+                    if (Button(966,222,254,50,"Withdraw to bag",true,!ItemData.IsEmpty(other)))
+                    {
+                        actions?.Withdraw?.Invoke(tab,otherIndex);
+                        otherIndex=-1;
+                    }
+                    Label(966,281,254,76,"Select an item in either grid to inspect it before trading.",16,Grey,Left,false,true);
                 }
-                if (Button(966,222,254,50,stash?"Withdraw to bag":"Buy"+Price(other,d.BuyPrice),true,!ItemData.IsEmpty(other)))
+                else
                 {
-                    if(stash) actions.Withdraw?.Invoke(tab,otherIndex);
-                    else actions.Buy?.Invoke(otherIndex);
-                    otherIndex=-1;
+                    if (Button(966,140,254,40,"Sell"+Price(item,d.SellPrice),false,valid && !item.Locked))
+                    {
+                        confirm=null;
+                        actions?.Sell?.Invoke(bagIndex);
+                        bagIndex=-1;
+                    }
+                    if (Button(966,186,254,40,"Buy"+Price(other,d.BuyPrice),true,!ItemData.IsEmpty(other)))
+                    {
+                        confirm=null;
+                        actions?.Buy?.Invoke(otherIndex);
+                        otherIndex=-1;
+                    }
+                    if (Button(966,232,254,34,item?.Locked==true?"Unlock item  (RMB)":"Lock item  (RMB)",item?.Locked==true,valid))
+                    {
+                        confirm=null;
+                        actions?.ToggleLock?.Invoke(bagIndex);
+                    }
+                    var (cmCount,cmGold)=InventoryService.PreviewSellBulk(h,Rarity.Magic);
+                    if (Button(966,274,254,36,$"Sell ≤ Magic ({cmCount})  +{cmGold}g",false,cmCount>0))
+                    {
+                        actions?.SellBulk?.Invoke(Rarity.Magic);
+                        bagIndex=-1;
+                        confirm=null;
+                    }
+                    var (rCount,rGold)=InventoryService.PreviewSellBulk(h,Rarity.Rare);
+                    if (Button(966,316,254,36,$"Sell ≤ Rare ({rCount})  +{rGold}g",false,rCount>0))
+                    {
+                        actions?.SellBulk?.Invoke(Rarity.Rare);
+                        bagIndex=-1;
+                        confirm=null;
+                    }
+                    var (allCount,allGold)=InventoryService.PreviewSellBulk(h,Rarity.Mythic);
+                    bool confirmSellAll=confirm=="sell-all" && allCount>0;
+                    string sellAllText=confirmSellAll?$"Confirm Sell All (+{allGold}g)":$"Sell All ({allCount})  +{allGold}g";
+                    if (Button(966,358,254,38,sellAllText,confirmSellAll,allCount>0))
+                    {
+                        if (!confirmSellAll && HasUnlockedHighRarity(h)) confirm="sell-all";
+                        else
+                        {
+                            actions?.SellBulk?.Invoke(Rarity.Mythic);
+                            bagIndex=-1;
+                            confirm=null;
+                        }
+                    }
                 }
-                Label(966,281,254,76,"Select an item in either grid to inspect it before trading.",16,Grey,Left,false,true);
                 ItemData preview=ItemData.IsEmpty(other)?item:other;
                 Details(966,437,254,ItemData.IsEmpty(preview)?null:h.Equipment[(int)preview.Slot],"EQUIPPED");
                 return;
@@ -193,17 +263,50 @@ namespace Ashenfall.UI
                 {
                     int x=522+i%2*350,y=152+i/2*69;
                     if (Button(x,y,332,54,Words((CurrencyOrbId)i)+"    × "+h.Currency[i],false,valid && h.Currency[i]>0))
-                    { confirm=null; actions.Craft?.Invoke(bagIndex,(CurrencyOrbId)i,essence); }
+                    { confirm=null; actions?.Craft?.Invoke(bagIndex,(CurrencyOrbId)i,essence); }
                 }
                 for(int i=0;i<3;i++)
                     if (Button(872+i*112,359,108,54,((EssenceType)i).ToString(),(int)essence==i)) essence=(EssenceType)i;
                 Section(522,448,685,"SALVAGE");
-                Label(522,497,685,44,"Destroy the selected item to recover crafting materials.",18,Grey,Left);
-                if(Button(522,562,685,61,confirm==item?.Id && valid?"Confirm destruction of "+item.Name:"Salvage selected item",false,valid))
+                bool canSalvage=valid && !item.Locked;
+                if(Button(522,492,495,48,confirm==item?.Id && canSalvage?"Confirm destruction of "+item.Name:"Salvage selected item",false,canSalvage))
                 {
-                    if(confirm==item.Id) { actions.Salvage?.Invoke(bagIndex); SelectItem(-1); }
+                    if(confirm==item.Id) { actions?.Salvage?.Invoke(bagIndex); SelectItem(-1); }
                     else confirm=item.Id;
                 }
+                if (Button(1029,492,178,48,item?.Locked==true?"Unlock item":"Lock item",item?.Locked==true,valid))
+                {
+                    confirm=null;
+                    actions?.ToggleLock?.Invoke(bagIndex);
+                }
+                int smCount=ItemGenerator.CountSalvageBulk(h,Rarity.Magic);
+                if (Button(522,550,220,52,$"Salvage ≤ Magic ({smCount})",false,smCount>0))
+                {
+                    actions?.SalvageBulk?.Invoke(Rarity.Magic);
+                    bagIndex=-1;
+                    confirm=null;
+                }
+                int srCount=ItemGenerator.CountSalvageBulk(h,Rarity.Rare);
+                if (Button(754,550,220,52,$"Salvage ≤ Rare ({srCount})",false,srCount>0))
+                {
+                    actions?.SalvageBulk?.Invoke(Rarity.Rare);
+                    bagIndex=-1;
+                    confirm=null;
+                }
+                int saCount=ItemGenerator.CountSalvageBulk(h,Rarity.Mythic);
+                bool confirmSalvageAll=confirm=="salvage-all" && saCount>0;
+                string saText=confirmSalvageAll?$"Confirm Salvage All ({saCount})":$"Salvage All ({saCount})";
+                if (Button(986,550,220,52,saText,confirmSalvageAll,saCount>0))
+                {
+                    if (!confirmSalvageAll && HasUnlockedHighRarity(h)) confirm="salvage-all";
+                    else
+                    {
+                        actions?.SalvageBulk?.Invoke(Rarity.Mythic);
+                        bagIndex=-1;
+                        confirm=null;
+                    }
+                }
+                Label(522,610,685,30,"Right-click any bag item to lock/unlock it from bulk sell & salvage.",15,Grey,Left);
                 return;
             }
             for(int i=0;i<10;i++)
