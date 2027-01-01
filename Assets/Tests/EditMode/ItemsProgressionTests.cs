@@ -22,7 +22,7 @@ namespace Ashenfall.Tests.EditMode
         }
 
         [TestCase(Class.Vanguard, WeaponType.Axe, SkillId.CleavingStrike, SkillId.LeapSlam)]
-        [TestCase(Class.Shadowblade, WeaponType.Bow, SkillId.PhantomArrow, SkillId.SpectralThrow)]
+        [TestCase(Class.Shadowblade, WeaponType.Dagger, SkillId.CleavingStrike, SkillId.SpectralThrow)]
         [TestCase(Class.Spellweaver, WeaponType.Staff, SkillId.GlacialSpike, SkillId.Fireball)]
         public void Starter(Class role, WeaponType weapon, SkillId primary, SkillId firstAbility)
         {
@@ -37,6 +37,19 @@ namespace Ashenfall.Tests.EditMode
             Assert.AreEqual(ProgressionService.ResolveStats(h).MaxLife, h.Life);
             Assert.AreEqual(3, h.FlaskCharges[0]);
             Assert.True(h.Hardcore);
+            if (role == Class.Shadowblade) Assert.AreEqual(WeaponType.Dagger, h.Equipment[(int)Slot.OffHand].Weapon);
+        }
+
+        [Test]
+        public void GeneratedItemsNeverRollBowAcrossAllRarities()
+        {
+            var generator = new ItemGenerator(4242);
+            var rarities = (Rarity[])Enum.GetValues(typeof(Rarity));
+            for (int i = 0; i < 500; i++)
+            {
+                var item = generator.Generate(1 + (i % 50), rarities[i % rarities.Length]);
+                Assert.AreNotEqual(WeaponType.Bow, item.Weapon);
+            }
         }
 
         [TestCase(Rarity.Common, 0, 0)]

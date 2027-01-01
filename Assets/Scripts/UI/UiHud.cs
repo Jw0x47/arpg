@@ -183,9 +183,8 @@ namespace Ashenfall.UI
                 Label(x,585,68,22,slot.ToString(),15,Gold,Center,true);
                 Label(x+2,651,64,23,name,14,White);
             }
-            bool bow=Weapon==WeaponType.Bow;
             Tile(0,SkillSlot.LMB,"Weapon",UiArt.Gear(Slot.MainHand,Weapon),Gold);
-            Tile(1,SkillSlot.RMB,bow?"Draw":"Guard",bow?UiArt.Arrow:UiArt.Shield,White);
+            Tile(1,SkillSlot.RMB,"Guard",UiArt.Shield,White);
             for(int i=0;i<AbilitySlots.Length;i++)
             {
                 var slot=AbilitySlots[i];
@@ -247,8 +246,10 @@ namespace Ashenfall.UI
             Diamond(cx,569,7,Gold);
             Diamond(cx,699,7,Gold);
             Label(cx-56,601,112,22,name,14,White,Center,true);
-            Label(cx-56,620,112,32,$"{Mathf.CeilToInt(value)}",26,White,Center,true);
-            Label(cx-56,650,112,21,$"/ {max:0}",15,White);
+            int maxShown = Mathf.Max(1, Mathf.RoundToInt(max));
+            int valShown = value <= 0 ? 0 : Mathf.Clamp(Mathf.CeilToInt(value - .05f), 1, value <= max + .01f ? maxShown : Mathf.RoundToInt(value));
+            Label(cx-56,620,112,32,$"{valShown}",26,White,Center,true);
+            Label(cx-56,650,112,21,$"/ {maxShown}",15,White);
         }
 
         void Reticle()

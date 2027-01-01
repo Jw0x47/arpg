@@ -34,7 +34,7 @@ namespace Ashenfall.Core
                 SupportGemId.GreaterArea, "Tremor", "+45% radius and heavy knockback.",
                 SupportGemId.AddedFireDamage, "Magma Crater", "Ignite enemies in a burst of fire."),
             new(SkillId.FrostNova, "Frost Nova", "Freeze nearby enemies in a ring of ice.",
-                SupportGemId.GreaterArea, "Deep Freeze", "+40% radius and 2.4s freeze.",
+                SupportGemId.GreaterArea, "Deep Freeze", "+35% radius and 1.45s freeze.",
                 SupportGemId.FasterAttacksCasting, "Snap Chill", "30% faster cooldown and temporary Cold Ward."),
             new(SkillId.SpectralThrow, "Piercing Javelin", "Hurl a javelin through a line of enemies.",
                 SupportGemId.MultipleProjectiles, "Javelin Volley", "Throw three javelins in a fan.",
@@ -62,7 +62,6 @@ namespace Ashenfall.Core
 
         public static SkillId WeaponAttack(WeaponType weapon) => weapon switch
         {
-            WeaponType.Bow => SkillId.PhantomArrow,
             WeaponType.Staff or WeaponType.Wand => SkillId.GlacialSpike,
             _ => SkillId.CleavingStrike
         };
@@ -83,7 +82,7 @@ namespace Ashenfall.Core
             {
                 Class.Vanguard => (WeaponType.Axe, SkillId.LeapSlam, SkillId.SpectralThrow, SkillId.FrostNova),
                 Class.Spellweaver => (WeaponType.Staff, SkillId.Fireball, SkillId.FrostNova, SkillId.ArcaneBlink),
-                Class.Shadowblade => (WeaponType.Bow, SkillId.SpectralThrow, SkillId.ArcaneBlink, SkillId.ChainLightning),
+                Class.Shadowblade => (WeaponType.Dagger, SkillId.SpectralThrow, SkillId.ArcaneBlink, SkillId.ChainLightning),
                 _ => throw new ArgumentOutOfRangeException(nameof(hero.Class))
             };
             foreach (var ability in All)

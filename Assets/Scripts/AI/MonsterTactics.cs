@@ -208,12 +208,15 @@ namespace Ashenfall.AI
             float range = delta.magnitude;
             if (wounds.Count > 0) TickAilments(dt);
             if (dead || Affected(Ailment.Freeze)) return;
-            if (!Engaged && !ReturningHome && range > (IsBoss ? 22 : 17)) return;
+            if (freezeImmune > 0) freezeImmune = Mathf.Max(0, freezeImmune - dt);
+            if (!Engaged && !ReturningHome && range > (IsBoss ? 24 : 21)) return;
             bool visible = !ReturningHome &&
                 !director.Obstructed(Position + Vector3.up * Height * .72f, Target + Vector3.up * 1.15f);
             if (Leash(dt, visible)) return;
             if (!Engaged && !visible) return;
+            bool newlyEngaged = !Engaged;
             Engage();
+            if (newlyEngaged) director.AlertPack(this);
             movingTime -= dt;
             if (leapTime > 0)
             {
@@ -283,30 +286,30 @@ namespace Ashenfall.AI
             {
                 case MonsterArchetype.Swarmer:
                     Cast(MeleeSwipe, front, 1.35f, .22f, 1, Element.Physical, null, HitFlags.Melee);
-                    cooldown = 1.05f;
+                    cooldown = .88f;
                     break;
                 case MonsterArchetype.Archer:
                     Shoot(0, Element.Physical);
-                    cooldown = 2.25f;
+                    cooldown = 1.75f;
                     break;
                 case MonsterArchetype.Summoner:
                     director.Summon(this, MonsterArchetype.Swarmer, 3);
                     Cast(Mortar, Target, 1.65f, 1.2f, .8f, Element.Chaos, Ailment.Poison);
-                    cooldown = 4.5f;
+                    cooldown = 4f;
                     break;
                 case MonsterArchetype.Hound:
                     Leap(.53f, .9f, 1.6f, 1, Element.Physical);
-                    cooldown = 2;
+                    cooldown = 1.55f;
                     break;
                 case MonsterArchetype.ShieldKnight:
                     Cast(MeleeSwipe, front, 1.55f, .28f, 1, Element.Physical, null, HitFlags.Melee | HitFlags.Slam);
-                    recovery = 1.15f;
-                    cooldown = 2.5f;
+                    recovery = .95f;
+                    cooldown = 2.05f;
                     break;
                 case MonsterArchetype.Wisp:
                     Blink(5);
                     Shoot(0, Element.Lightning, Ailment.Shock);
-                    cooldown = 2.75f;
+                    cooldown = 2.2f;
                     break;
                 case MonsterArchetype.Bomber:
                     Cast(Detonation, Position, 3, .9f, 1, Element.Fire, Ailment.Ignite);
@@ -314,27 +317,27 @@ namespace Ashenfall.AI
                     break;
                 case MonsterArchetype.Golem:
                     Cast(Impact, Position, 3.65f, 1.05f, 1, Element.Physical, null, HitFlags.Melee | HitFlags.Slam);
-                    recovery = 1.65f;
-                    cooldown = 3;
+                    recovery = 1.35f;
+                    cooldown = 2.6f;
                     break;
                 case MonsterArchetype.BeamCultist:
                     Cast(Beam, Target, .35f, .85f, .85f, Element.Lightning, Ailment.Shock, HitFlags.Spell, 1.35f);
-                    recovery = 2.2f;
-                    cooldown = 3.6f;
+                    recovery = 1.85f;
+                    cooldown = 3.1f;
                     break;
                 case MonsterArchetype.Gargoyle:
                     Leap(.95f, 2.5f, 2.35f, 1.2f, Element.Cold);
-                    cooldown = 3.1f;
+                    cooldown = 2.5f;
                     break;
                 case MonsterArchetype.Revenant:
                     Cast(MeleeSwipe, front, 1.45f, .25f, 1, Element.Physical, Ailment.Bleed, HitFlags.Melee);
                     Cast(Impact, front, 1.65f, 1, .6f, Element.Chaos);
-                    recovery = 1.15f;
-                    cooldown = 2.35f;
+                    recovery = .95f;
+                    cooldown = 1.95f;
                     break;
                 case MonsterArchetype.Brute:
                     Cast(MeleeSwipe, front, 1.65f, .30f, 1, Element.Physical, null, HitFlags.Melee | HitFlags.Slam);
-                    cooldown = 2.35f;
+                    cooldown = 1.95f;
                     break;
             }
         }

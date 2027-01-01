@@ -21,10 +21,45 @@ namespace Ashenfall.Items
             return !ItemData.IsEmpty(main) && main.Weapon.IsTwoHanded();
         }
 
+        public static void NormalizeItem(ItemData item)
+        {
+            if (ItemData.IsEmpty(item) || item.Weapon != WeaponType.Bow) return;
+            item.Weapon = WeaponType.Dagger;
+            if (!string.IsNullOrEmpty(item.Name) && item.Name.Contains("Bow"))
+                item.Name = item.Name.Replace("Bow", "Dagger");
+        }
+
+        static void NormalizeCharacterWeapons(CharacterState hero)
+        {
+            if (hero == null) return;
+            if (hero.Equipment != null)
+                for (int i = 0; i < hero.Equipment.Length; i++)
+                    NormalizeItem(hero.Equipment[i]);
+            if (hero.Inventory != null)
+                for (int i = 0; i < hero.Inventory.Count; i++)
+                    NormalizeItem(hero.Inventory[i]);
+            if (hero.PendingItems != null)
+                for (int i = 0; i < hero.PendingItems.Count; i++)
+                    NormalizeItem(hero.PendingItems[i]);
+        }
+
+        public static void NormalizeStash(SharedStashData stash)
+        {
+            if (stash?.Tabs == null) return;
+            for (int t = 0; t < stash.Tabs.Length; t++)
+            {
+                var items = stash.Tabs[t]?.Items;
+                if (items == null) continue;
+                for (int i = 0; i < items.Count; i++)
+                    NormalizeItem(items[i]);
+            }
+        }
+
         // Also normalize old saves before the first stat calculation. Reserve gear in
         // the character document when both the occupied main slot and bag are full.
         public static void ResolveHands(CharacterState hero)
         {
+            NormalizeCharacterWeapons(hero);
             var off = hero.Equipment[(int)Slot.OffHand];
             if (!BothHands(hero) || ItemData.IsEmpty(off)) return;
             hero.Equipment[(int)Slot.OffHand] = null;

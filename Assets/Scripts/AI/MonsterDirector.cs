@@ -128,6 +128,20 @@ namespace Ashenfall.AI
             return null;
         }
 
+        internal void AlertPack(MonsterActor source)
+        {
+            if (source == null) return;
+            Vector3 origin = source.transform.position;
+            Vector3 eye = origin + Vector3.up * .9f;
+            foreach (var other in monsters)
+            {
+                if (other == null || other == source || !other.IsAlive || other.IsBoss || other.Engaged) continue;
+                Vector3 pos = other.transform.position;
+                if (Mathf.Abs(pos.y - origin.y) > 3.5f || (pos - origin).sqrMagnitude > 90.25f) continue;
+                if (!Obstructed(eye, pos + Vector3.up * .9f)) other.Engage();
+            }
+        }
+
         internal void Summon(MonsterActor parent, MonsterArchetype kind, int limit)
         {
             int count = 0;

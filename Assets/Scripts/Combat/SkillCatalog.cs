@@ -30,7 +30,7 @@ namespace Ashenfall.Combat
             Element = element;
             Status = status;
             Knockback = force;
-            FreezeDuration = 1.1f;
+            FreezeDuration = .85f;
             Projectiles = Summons = 1;
         }
     }
@@ -42,22 +42,22 @@ namespace Ashenfall.Combat
 
         public static SkillSpec Base(SkillId id) => id switch
         {
-            SkillId.CleavingStrike => new(id, 1.55f, 3.7f, .46f, 0, Blade),
+            SkillId.CleavingStrike => new(id, 1.45f, 3.7f, .46f, 0, Blade),
             SkillId.SeismicSlam => new(id, 3, 4, 1.3f, 8, Slam, force: 6),
             SkillId.WhirlwindCyclone => new(id, .76f, 3.4f, .21f, 1, Blade),
             SkillId.ShieldBash => new(id, 2.1f, 3.5f, 1, 4, Blade, force: 10),
             SkillId.LaceratingThrust => new(id, 1.9f, 5, .49f, 2, Blade, status: Ailment.Bleed),
             SkillId.PhantomArrow => new(id, 1.6f, .19f, .4f, 0, Missile),
             SkillId.RainOfArrows => new(id, 2.6f, 4, 1.25f, 9, Missile, status: Ailment.Bleed),
-            SkillId.SpectralThrow => new(id, 1.4f, .4f, .55f, 3, Missile) { Pierce = 3 },
+            SkillId.SpectralThrow => new(id, 1.35f, .4f, .65f, 3, Missile) { Pierce = 3 },
             SkillId.VenomTrap => new(id, 2, 3.5f, 1, 5, Missile, Element.Chaos, Ailment.Poison),
-            SkillId.Fireball => new(id, 1.5f, 2, .5f, 2, Bolt, Element.Fire, Ailment.Ignite),
+            SkillId.Fireball => new(id, 1.3f, 2, .65f, 2, Bolt, Element.Fire, Ailment.Ignite),
             SkillId.ChainLightning => new(id, 1.65f, .32f, .62f, 5, Bolt, Element.Lightning, Ailment.Shock) { Chains = 3 },
             SkillId.GlacialSpike => new(id, 2, 1.45f, .84f, 6, Bolt, Element.Cold, Ailment.Chill),
-            SkillId.FrostNova => new(id, 2.3f, 5.6f, 2, 9, Spell, Element.Cold, Ailment.Freeze),
+            SkillId.FrostNova => new(id, 1.55f, 5.4f, 4.2f, 10, Spell, Element.Cold, Ailment.Freeze),
             SkillId.IncinerateBeam => new(id, .67f, .38f, .14f, 1, Bolt, Element.Fire, Ailment.Ignite) { Pierce = 4 },
             SkillId.RaiseBoneSentinel => new(id, 1, 14, 4, 12, Spell),
-            SkillId.LeapSlam => new(id, 3.1f, 4.2f, 2, 7, Slam, force: 7),
+            SkillId.LeapSlam => new(id, 2.25f, 4.2f, 3, 8, Slam, force: 7),
             SkillId.ArcaneBlink => new(id, 1.8f, 3.1f, 1.55f, 6, Spell, Element.Lightning),
             SkillId.WhirlingBlades => new(id, 2.2f, 2.6f, 1.25f, 5, Blade, status: Ailment.Bleed),
             _ => throw new System.ArgumentOutOfRangeException(nameof(id))
@@ -86,14 +86,17 @@ namespace Ashenfall.Combat
             {
                 switch (support)
                 {
-                    case SupportGemId.MultipleProjectiles: s.Projectiles += 2; break;
+                    case SupportGemId.MultipleProjectiles:
+                        s.Projectiles += 2;
+                        if (VaultAbilityCatalog.IsAbility(s.Skill)) s.Damage *= .72f;
+                        break;
                     case SupportGemId.Chain: s.Chains += s.Skill == SkillId.ChainLightning ? 3 : 2; break;
                     case SupportGemId.Pierce: s.Pierce += 3; break;
                     case SupportGemId.Fork: s.Fork = 1; break;
                     case SupportGemId.GreaterArea:
                         if (s.Skill == SkillId.LeapSlam) { s.Radius *= 1.45f; s.Knockback = 13; }
                         else if (s.Skill == SkillId.Fireball) { s.Radius *= 1.5f; s.Knockback = 8; }
-                        else if (s.Skill == SkillId.FrostNova) { s.Radius *= 1.4f; s.FreezeDuration = 2.4f; }
+                        else if (s.Skill == SkillId.FrostNova) { s.Radius *= 1.35f; s.FreezeDuration = 1.45f; }
                         else area += 40;
                         break;
                     case SupportGemId.ConcentratedForce:

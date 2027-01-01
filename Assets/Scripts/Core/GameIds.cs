@@ -54,6 +54,6 @@ namespace Ashenfall.Core
     public static class WeaponTypeExtensions
     {
         public static bool IsTwoHanded(this WeaponType weapon) =>
-            weapon is WeaponType.Greatsword or WeaponType.Warhammer or WeaponType.Staff or WeaponType.Bow;
+            weapon is WeaponType.Greatsword or WeaponType.Warhammer or WeaponType.Staff;
     }
 }

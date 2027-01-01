@@ -10,6 +10,7 @@ namespace Ashenfall.Items
         public ItemGenerator(int seed) => rng = new DeterministicRng(seed);
         public int State => rng.State;
 
+        static readonly WeaponType[] MainHandWeapons = { WeaponType.Greatsword, WeaponType.Axe, WeaponType.Warhammer, WeaponType.Dagger, WeaponType.Staff, WeaponType.Wand };
         static readonly string[] Roots = { "Ash", "Crow", "Mourning", "Hollow", "Dawn", "Sable", "Rift", "Wolf", "Fallen", "Void" };
         static readonly string[] Ends = { "Oath", "Talon", "Gaze", "Wrath", "Grasp", "Whisper", "Bind", "Tear", "Mark", "Fang" };
         static readonly string[] Bases = { "Blade", "Guard", "Crown", "Hauberk", "Grips", "Treads", "Sash", "Pendant", "Band", "Signet" };
@@ -67,7 +68,7 @@ namespace Ashenfall.Items
             Slot target = slot ?? (Slot)rng.Range(0, GameLimits.EquipmentSlots);
             var weapon = target switch
             {
-                Slot.MainHand => (WeaponType)rng.Range((int)WeaponType.Greatsword, (int)WeaponType.Wand + 1),
+                Slot.MainHand => MainHandWeapons[rng.Range(0, MainHandWeapons.Length)],
                 Slot.OffHand => rng.Chance(.33f) ? WeaponType.Dagger : rng.Chance(.5f) ? WeaponType.HeaterShield : WeaponType.TowerShield,
                 _ => WeaponType.None
             };
@@ -131,10 +132,12 @@ namespace Ashenfall.Items
 
         public static void EquipStarter(CharacterState hero)
         {
-            var main = hero.Class switch { Class.Vanguard => WeaponType.Axe, Class.Spellweaver => WeaponType.Staff, _ => WeaponType.Bow };
+            var main = hero.Class switch { Class.Vanguard => WeaponType.Axe, Class.Spellweaver => WeaponType.Staff, _ => WeaponType.Dagger };
             hero.Equipment[(int)Slot.MainHand] ??= BaseItem(1, Slot.MainHand, main);
             if (hero.Class == Class.Vanguard && !hero.Equipment[(int)Slot.MainHand].Weapon.IsTwoHanded())
                 hero.Equipment[(int)Slot.OffHand] ??= BaseItem(1, Slot.OffHand, WeaponType.HeaterShield);
+            else if (hero.Class == Class.Shadowblade && !hero.Equipment[(int)Slot.MainHand].Weapon.IsTwoHanded())
+                hero.Equipment[(int)Slot.OffHand] ??= BaseItem(1, Slot.OffHand, WeaponType.Dagger);
             hero.Equipment[(int)Slot.Chest] ??= BaseItem(1, Slot.Chest);
             InventoryService.ResolveHands(hero);
         }
