@@ -314,3 +314,49 @@
   8. `08-vault-abilities-streamlined-ui.png`
   9. `09-vault-tab-compass-map-1600x900.png`
   10. `10-passive-constellation-or-summary-1600x900.png`
+
+---
+
+## 7. v4 Overhaul Specification — Open Ruined Landscape with Enclosed Buildings & Roofed Sub-Crypts + Store `Sell All` / `Item Lock` / `Salvage All`
+
+### 7.1 Option A Spatial Architecture (`Ashenfall.World`, `Ashenfall.AI`, `Ashenfall.UI`)
+- **Open-Sky Vault Districts & Horizon**:
+  - Vault rooms are outdoor ruined valley districts (`y = 0` courtyard grounds, `8m–11.5m` crenelated perimeter ramparts backed by invisible `y = 22m` flight bounds, and no full-room ceiling lid).
+  - `Architecture.VaultHorizon()` surrounds the valley with a sunken abyss/water/magma basin (`y = -18m`), distant biome mountain crags (`215–255m`), and ruined aqueduct arches (`~210m`).
+  - Connected districts join across `Architecture.OpenCauseway()` — a **`24m`-wide, `16m`-long open-air stone bridge** (`y = 0`, curbs at `±12.2m`, central `2.2m` milestone monument at `right * 0.4m` preserving wide `10m+` open lanes, and **zero overhead tunnel ceiling**).
+- **Enclosed Enterable Buildings & Roofed `-6m` Subterranean Crypts (`VaultRoomCatalog`)**:
+  - `VaultRoomCatalog.EnclosedBuilding(...)` constructs 4-wall interior structures with `4.0m`-high enterable doorway openings and solid roofs (`VaultRoomCatalog.Roofs`) and records their 2D bounds in `VaultRoomCatalog.BuildingFootprints`.
+  - Every non-Entry room template (`SunkenCistern`, `CentralSpire`, `SplitCanyon`, `CitadelAmphitheater`, `ForgeFoundry`, `FrozenGauntlet`, `CursedOssuary`, `SkyForgeOmega`, `LivingCanopyOmega`, `MotherlodeOmega`, plus `Boss`) retains:
+    - a continuous, torchlit, **roofed `-6m` subterranean crypt** (`y = -6..0` enclosed beneath the `y = 0` courtyard slab) with at least one `-6m` POI, AND
+    - at least one **enclosed above-ground building POI** inside `BuildingFootprints` under a solid roof (`<= 8m`), AND
+    - unobstructed **Arcane Updraft** launch pads (`y = 0` clear of walls and roofs up to `13.5m`) and connected `3`-ramp stair geometry (`-6 <-> 0 <-> +6.5 <-> +13m`).
+  - `SpatialNavigator3D` / `VaultSurfaces` routes seamlessly from outdoor courtyards across `24m` causeways (`InPassage` / `PassageWaypoint`), through building doorways, and down stairs into `-6m` crypts.
+  - `WorldRuntime.VaultInteriorView(int roomIndex)` frames an interior camera pose inside an enclosed building or crypt POI under a real ceiling; `UiMap` renders `BuildingFootprints` outlines onto the minimap and `Tab` compass map.
+
+### 7.2 Store `Sell All`, `Item Lock`, and Brom `Salvage All` (`Ashenfall.Core`, `Ashenfall.Items`, `Ashenfall.UI`, `Ashenfall.Game`)
+- **Item Lock (`ItemData.Locked`)**:
+  - Append-only serialized `public bool Locked;` field on `ItemData` persisted across `SaveManager` JSON round-trips.
+  - `InventoryService.ToggleLock(CharacterState hero, int index)` toggles `Locked`. Exposed via `UiActions.ToggleLock` in `PanelId.Inventory`, `PanelId.Vendor`, `PanelId.Crafting`, and `PanelId.Stash`, plus right-click (`RMB`) on any bag grid slot and dedicated Lock/Unlock buttons.
+  - Single `InventoryService.Sell(hero, index)` and `ItemGenerator.Salvage(hero, index)` reject locked items (returning `false` and preserving item, gold, and materials).
+- **Quartermaster Bulk Sell (`InventoryService`)**:
+  - `InventoryService.PreviewSellBulk(CharacterState hero, Rarity maxRarity)` returns `(int count, int gold)` for all non-empty, unlocked items with `Rarity <= maxRarity` without mutating state.
+  - `InventoryService.SellBulk(CharacterState hero, Rarity maxRarity)` validates overflow safety, credits exact gold, removes matching unlocked items (leaving all `Locked` items untouched), and invokes `InventoryService.DeliverPending(hero)` so `PendingItems` auto-deliver into freed bag slots.
+  - Quartermaster `TRADE` panel exposes live **`Sell ≤ Magic`**, **`Sell ≤ Rare`**, and **`Sell All`** (`Rarity.Mythic`, requiring two-click confirmation when unlocked `Legendary+` gear would be sold).
+- **Forge-Master Brom Bulk Salvage (`ItemGenerator`)**:
+  - `ItemGenerator.CountSalvageBulk(CharacterState hero, Rarity maxRarity)` returns the count of unlocked items with `Rarity <= maxRarity`.
+  - `ItemGenerator.SalvageBulk(CharacterState hero, Rarity maxRarity)` awards per-item Scrap, Arcane Dust, Veiled Crystals, and Currency Orbs, removes matching unlocked items while preserving `Locked` items, calls `InventoryService.DeliverPending(hero)`, and returns `(int count, int scrap, int dust, int crystals)`.
+  - Brom `SALVAGE` section exposes **`Salvage ≤ Magic`**, **`Salvage ≤ Rare`**, and **`Salvage All`** (`Rarity.Mythic`, two-click confirm when unlocked `Legendary+` gear is present).
+
+### 7.3 v4 Verification & 10-Screenshot `1600×900` Showcase Contract
+- **PlayMode & Verification Suites**: `Assets/Tests/PlayMode/OpenWorldAndStoreTests.cs` verifies macro open-sky courtyards & `24m` causeways, roofed `-6m` sub-crypts & enclosed building POIs + `SpatialNavigator3D` routing across all 10 non-Entry templates + Boss, and end-to-end `ToggleLock` / `SellBulk` / `SalvageBulk` / `DeliverPending` / save persistence. `GameVerification.Smoke()` additionally exercises `ToggleLock`, locked `Sell`/`Salvage` rejection, `SellBulk(Magic/Mythic)`, and `SalvageBulk(Rare)`.
+- **10 Rendered `1600×900` PNGs (`GameVerification.Showcase`)**:
+  1. `01-title-class-select.png`
+  2. `02-emberhold-vault-hub.png`
+  3. `03-open-valley-village-vista.png`
+  4. `04-enclosed-crypt-or-interior-room.png`
+  5. `05-vault-chest-smash-magnet-looting.png`
+  6. `06-vault-damage-taken-crimson-vignette.png`
+  7. `07-quartermaster-sell-all-locked-gear.png`
+  8. `08-vault-abilities-streamlined-ui.png`
+  9. `09-vault-tab-compass-map-1600x900.png`
+  10. `10-passive-constellation-1600x900.png`

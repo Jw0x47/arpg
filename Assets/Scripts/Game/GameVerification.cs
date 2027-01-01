@@ -99,6 +99,28 @@ namespace Ashenfall.Game
             Require(Hero.Inventory.Count == 1 && Hero.Gold < 100, "vendor");
             Actions.Sell(0);
             Require(Hero.Inventory.Count == 0, "sell");
+            var smokeCommon = items.Generate(1, Rarity.Common);
+            var smokeMagic = items.Generate(1, Rarity.Magic);
+            var smokeLockedMagic = items.Generate(1, Rarity.Magic);
+            var smokeRare = items.Generate(1, Rarity.Rare);
+            var smokeLockedLeg = items.Generate(1, Rarity.Legendary);
+            Hero.Inventory.AddRange(new[] { smokeCommon, smokeMagic, smokeLockedMagic, smokeRare, smokeLockedLeg });
+            Actions.ToggleLock(2);
+            Actions.ToggleLock(4);
+            Require(smokeLockedMagic.Locked && smokeLockedLeg.Locked, "toggle lock");
+            int goldBeforeLocked = Hero.Gold;
+            Actions.Sell(2);
+            Require(Hero.Gold == goldBeforeLocked && Hero.Inventory.Count == 5, "locked sell rejected");
+            Actions.SellBulk(Rarity.Magic);
+            Require(Hero.Inventory.Count == 3 && Hero.Inventory.Contains(smokeLockedMagic) &&
+                Hero.Inventory.Contains(smokeRare) && Hero.Inventory.Contains(smokeLockedLeg), "sell bulk magic");
+            Actions.SellBulk(Rarity.Mythic);
+            Require(Hero.Inventory.Count == 2 && Hero.Inventory.Contains(smokeLockedMagic) &&
+                Hero.Inventory.Contains(smokeLockedLeg), "sell bulk mythic skips locked");
+            Actions.ToggleLock(0);
+            Actions.ToggleLock(1);
+            Actions.SellBulk(Rarity.Mythic);
+            Require(Hero.Inventory.Count == 0, "sell cleanup");
             ShowPanel(PanelId.None);
             ShowPanel(PanelId.Inventory);
             Actions.Unequip(Slot.Chest);
@@ -116,6 +138,23 @@ namespace Ashenfall.Game
             Require(Hero.Inventory[0].Sockets == 1 && Hero.Currency[(int)CurrencyOrbId.SocketChisel] == 0, "craft");
             Actions.Salvage(0);
             Require(Hero.Inventory.Count == 0 && Hero.Scrap > 0, "salvage");
+            var bromCommon = items.Generate(1, Rarity.Common);
+            var bromRare = items.Generate(1, Rarity.Rare);
+            var bromLockedRare = items.Generate(1, Rarity.Rare);
+            var bromLockedLeg = items.Generate(1, Rarity.Legendary);
+            Hero.Inventory.AddRange(new[] { bromCommon, bromRare, bromLockedRare, bromLockedLeg });
+            Actions.ToggleLock(2);
+            Actions.ToggleLock(3);
+            int scrapBeforeLocked = Hero.Scrap;
+            Actions.Salvage(2);
+            Require(Hero.Inventory.Count == 4 && Hero.Scrap == scrapBeforeLocked, "locked salvage rejected");
+            Actions.SalvageBulk(Rarity.Rare);
+            Require(Hero.Inventory.Count == 2 && Hero.Inventory.Contains(bromLockedRare) &&
+                Hero.Inventory.Contains(bromLockedLeg) && Hero.Scrap > scrapBeforeLocked, "salvage bulk rare skips locked");
+            Actions.ToggleLock(0);
+            Actions.ToggleLock(1);
+            Actions.SalvageBulk(Rarity.Mythic);
+            Require(Hero.Inventory.Count == 0, "salvage cleanup");
             ShowPanel(PanelId.None);
             Use(WorldObjectKind.MapDevice);
             Actions.Vault.SelectCrystal((int)VaultTheme.FrostspireCaverns, (int)VaultObjectiveKind.Monoliths);
@@ -374,17 +413,19 @@ namespace Ashenfall.Game
             FrameView(World.VaultView(Layout.Rooms.FindIndex(r => r.Template == VaultRoomTemplate.CentralSpire)));
             yield return null;
             yield return end;
-            Capture(directory, "03-vault-sightlines-village-keep");
+            Capture(directory, "03-open-valley-village-vista");
 
             Use(VaultProp(VaultInteractionKind.ExtractionPortal));
             Require(ContinueSummary() && OpenVault(0, VaultObjectiveKind.GuardianHunt, VaultTheme.CinderforgeFoundry),
                 "second biome");
             World.Paused = true;
             Monsters.AutoTick = false;
-            FrameView(World.VaultView(Layout.Rooms.FindIndex(r => r.Template == VaultRoomTemplate.SplitCanyon)));
+            var interior = World.VaultInteriorView(Layout.Rooms.FindIndex(r => r.Tier == VaultRoomTier.Challenge));
+            Require(Physics.Raycast(interior.position, Vector3.up, 8f, ~0, QueryTriggerInteraction.Ignore), "interior ceiling");
+            FrameView(interior);
             yield return null;
             yield return end;
-            Capture(directory, "04-vault-distinct-biome-canyon-or-foundry");
+            Capture(directory, "04-enclosed-crypt-or-interior-room");
 
             World.Paused = false;
             var cluster = Layout.Pois[0].Position;
@@ -422,14 +463,6 @@ namespace Ashenfall.Game
             yield return end;
             Capture(directory, "06-vault-damage-taken-crimson-vignette");
 
-            for (int i = 0; i < 50; i++) yield return null;
-            FrameView(World.VaultView(Layout.Rooms.FindIndex(r => r.Template == VaultRoomTemplate.CentralSpire)));
-            Require(Rig.TryHunterPulse(), "hunter sense");
-            yield return null;
-            yield return end;
-            Require(Vault.Beacons.Count > 0, "beacons");
-            Capture(directory, "07-vault-hunter-sense-beacons");
-            Rig.HunterEnabled = false;
             ShowPanel(PanelId.Gems);
             yield return null;
             yield return end;
@@ -454,7 +487,31 @@ namespace Ashenfall.Game
             yield return null;
             yield return end;
             Require(UI.PassiveLinkBoundsCheck(Screen.width, Screen.height), "passive links");
-            Capture(directory, "10-passive-constellation-or-summary-1600x900");
+            Capture(directory, "10-passive-constellation-1600x900");
+            ShowPanel(PanelId.None);
+
+            Use(VaultProp(VaultInteractionKind.ExtractionPortal));
+            Require(ContinueSummary() && State == GameState.Sanctuary, "return to emberhold for store");
+            Hero.Inventory.Clear();
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Common, Slot.Gloves));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Common, Slot.Boots));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Magic, Slot.Helm));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Magic, Slot.Belt));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Rare, Slot.RingLeft));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Rare, Slot.Amulet));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Legendary, Slot.Chest));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Legendary, Slot.MainHand));
+            Hero.Inventory.Add(items.SetPiece(Hero.Level, 0, Slot.Helm));
+            Hero.Inventory.Add(items.Legendary(Hero.Level, LegendaryPower.ChainLightningOnCrit, mythic: true));
+            Use(World.Objects.First(obj => obj.name == "Quartermaster"));
+            Require(UI.Panel == PanelId.Vendor, "quartermaster panel");
+            Actions.ToggleLock(4);
+            Actions.ToggleLock(6);
+            Require(Hero.Inventory[4].Locked && Hero.Inventory[6].Locked, "showcase locked gear");
+            UI.SelectItem(4);
+            yield return null;
+            yield return end;
+            Capture(directory, "07-quartermaster-sell-all-locked-gear");
         }
 
         static void Capture(string directory, string name)
