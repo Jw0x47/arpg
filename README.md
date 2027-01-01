@@ -8,7 +8,7 @@ A single-player, first-person 3D Vault Hunter action RPG built in Unity 6. Enter
 
 ## Start playing
 
-- **Standalone** — Build the players [below](#build-and-verify), or use an existing build. Run `./Builds/Linux64/Ashenfall.x86_64` on Linux or `Builds\Win64\Ashenfall.exe` on Windows. Keep the executable with its data folder and companion libraries. The repository excludes build outputs.
+- **Standalone** — Build the players [below](#build-and-verify), or use an existing build. Run `./Builds/Linux64/Ashenfall.x86_64` on Linux or `Builds\Win64\Ashenfall.exe` on Windows. Keep the executable with its data folder and companion libraries. On the standardized Windows Desktop install, Ashenfall always lives in-place at `C:\Users\jorb\Games\Ashenfall\Ashenfall.exe` (updated via [deploy-desktop.ps1](tools/deploy-desktop.ps1) with Desktop and Start Menu shortcuts plus `version.json`; saves remain under `AppData\LocalLow`). The repository excludes build outputs.
 - **Editor** — Use Unity **6000.3.30f1** via `./tools/unity-lock.sh -projectPath "$PWD"`, open [Main.unity](Assets/Scenes/Main.unity), then press Play. Close the editor before running other Unity commands.
 
 1. Pick an empty save slot. Leave the seed blank for a fresh world or enter a signed 32-bit integer. For a first run, choose **Vanguard**, leave Hardcore off and select **Begin Journey**.
