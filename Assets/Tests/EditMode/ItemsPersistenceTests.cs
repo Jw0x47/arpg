@@ -62,7 +62,8 @@ namespace Ashenfall.Tests.EditMode
                 CollectionAssert.AreEqual(data.Character.Inventory[0].Powers, loaded.Character.Inventory[0].Powers);
                 Assert.AreEqual(15, loaded.Character.Waystones[0].Tier);
                 Assert.AreEqual(5, loaded.Character.PassiveNodes[0]);
-                Assert.True(ItemData.IsEmpty(loaded.Character.Equipment[1]));
+                Assert.AreEqual(WeaponType.HeaterShield, loaded.Character.Equipment[1].Weapon);
+                Assert.True(ItemData.IsEmpty(loaded.Character.Equipment[2]));
             }
             Assert.IsNull(saves.Load(-1));
             Assert.False(saves.Delete(3));

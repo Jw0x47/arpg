@@ -384,3 +384,25 @@
 - Raised base monster HP/power and replaced linear level scaling with quadratic curves (`hpScale = 1 + .14*L + .0068*L^2`, `powerScale = 1 + .10*L + .0020*L^2`, rank multipliers `3.0` Rare / `1.85` Champion, Boss base `1320`/`950` HP and `42` power) so neither geared nor undergeared packs die in 1 shot and unblocked hits remain threatening across Levels 1–50.
 - Added `1.6s` post-thaw `freezeImmune` diminishing returns (converting immediate re-freeze to `Chill`), `MonsterDirector.AlertPack` (`9.5m` unobstructed aggro propagation), `21m` sight range (`24m` boss), and tighter enemy attack cooldowns.
 - Rebalanced skill spam/CC/Ward: `FrostNova` (`1.55x`, `5.4m`, `4.2s` CD, `0.85s` / `1.45s` freeze, `Snap Chill` `10%` Cold Ward), `LeapSlam` (`2.25x`, `3.0s` CD), `Fireball` (`1.3x`, `0.65s` CD), `SpectralThrow` (`1.35x`, `0.65s` CD), `CleavingStrike` (`1.45x`), `.72x` per-bolt multiplier on `MultipleProjectiles` Vault abilities, and Ward recovery (`wardDelay = 5s`, `12%/s`).
+
+---
+
+## 9. v6 Polish — Z-Fighting Elimination, Low-Profile Updraft Pads & Classless Freeform Builds
+
+### 9.1 Z-Fighting Elimination (`Ashenfall.Player`, `Ashenfall.World`)
+- **Viewmodels (`Armory.cs`)**: Eliminated coplanar face overlaps on 1st-person hands (vambrace depth, proud brass cuffs, offset palm backplate, knuckle & thumb bands) and weapons (hilt leather grip, sword/dagger spine & fuller, axe/warhammer brass & ink cheeks).
+- **Mitered Polygonal Rings (`Stonework.cs`)**: Replaced `Ring`'s overlapping rotated `Box` segments with a continuous `count`-segment mitered ring with verified outward face winding.
+- **Rooms, Roofs, Walls & Causeways (`VaultRoomCatalog.cs`, `VaultArchitecture.cs`, `VaultSculpture.cs`, `WorldSculpture.cs`)**:
+  - `VaultRoomCatalog.Add` calls `Cut` before `AddPiece` so flat decks at the same `Floor` never overlap (preserving the `6.5 -> 13` stair-channel cut at `y = 6.5`); `EnclosedBuilding` trims E/W walls to `[z0 + T, z1 - T]` so corners never overlap. Added EditMode test `VaultRoomCatalogNeverProducesOverlappingFlatDecksOrWallCorners`.
+  - `BuildRoof` skips duplicate flat-roof geometry on non-Entry rooms where walkable `Deck` slabs already exist.
+  - `VaultRoom` / `FacadeVisual` keep full-height `s.Solid` colliders while visually stopping walls, crypt pillars, watch-shack piers, and doorway lintels `0.602m` beneath overlapping `Deck` slabs (and suppressing protruding trim bands on narrow `<= 0.65m` jamb end-caps).
+  - `Boundary` caps `-6..0` subterranean crypt `Basalt` visuals under `OpenCauseway` (`-0.82m`) and outer ramparts (`-0.02m`); `OpenCauseway` insets visual deck/runner/curb ends inside the junction seams; `Stair` narrows visual backing/treads/rails inside `4m` collision bounds.
+  - Inset minor overlapping faces on `WorldSculpture.SkullDoor` bars (`3.96m`) and `WorldSculpture.Chest` lid slats (`1.62m`).
+
+### 9.2 Low-Profile Updraft Pads (`VaultSculpture.cs`)
+- Removed the 4 tall floating wind-rings (`3.2–12.6m`) and `11.7m` vertical pillars from `WorldSculpture.Pad`, retaining the low-profile glowing floor pad and ground-level chevrons/wisps while keeping all `VaultRoomCatalog` vertical clearance cylinders and `+13m` landing terraces intact.
+
+### 9.3 Classless Character System (`Core`, `Items`, `Progression`, `Persistence`, `UI`, `Game`)
+- Removed static `Vanguard / Spellweaver / Shadowblade` selection, per-class hidden stat bonuses, and class UI labels across Title Screen, Save Slots, Continue/Memorial card, Inventory header, and Death/Victory screens. Players name their Vault Hunter directly in `"CREATE CHARACTER"` (default `"Wayfarer"`) and build freely through Vault Abilities (`K`), Passive Constellation (`P`), and gear (`I`).
+- Unified `ProgressionService.ResolveStats` baseline (`+6 STR/DEX/INT`, `+20 Armor/Evasion`, `+1.5 ManaRegen`, `MaxWard = 0`, `LifeRegen = 0.35`), unified `ItemGenerator.EquipStarter` (`Axe` + `HeaterShield` + `Chest`, `Inventory.Count == 0`), and unified `VaultAbilityCatalog.ApplyDefaults` (all 6 abilities & augments unlocked; `Q = LeapSlam`, `E = SpectralThrow`, `F = FrostNova`).
+- Preserved `enum Class` and `CharacterState.Class` as an ignored legacy JSON field and relaxed `SaveManager.Valid` so existing v1–v5 character saves load seamlessly. Updated Controls menu text to `"Guard or parry incoming hits"`.

@@ -11,19 +11,15 @@ A single-player, first-person 3D Vault Hunter action RPG built in Unity 6. Enter
 - **Standalone** — Build the players [below](#build-and-verify), or use an existing build. Run `./Builds/Linux64/Ashenfall.x86_64` on Linux or `Builds\Win64\Ashenfall.exe` on Windows. Keep the executable with its data folder and companion libraries. On the standardized Windows Desktop install, Ashenfall always lives in-place at `C:\Users\jorb\Games\Ashenfall\Ashenfall.exe` (updated via [deploy-desktop.ps1](tools/deploy-desktop.ps1) with Desktop and Start Menu shortcuts plus `version.json`; saves remain under `AppData\LocalLow`). The repository excludes build outputs.
 - **Editor** — Use Unity **6000.3.30f1** via `./tools/unity-lock.sh -projectPath "$PWD"`, open [Main.unity](Assets/Scenes/Main.unity), then press Play. Close the editor before running other Unity commands.
 
-1. Pick an empty save slot. Leave the seed blank for a fresh world or enter a signed 32-bit integer. For a first run, choose **Vanguard**, leave Hardcore off and select **Begin Journey**.
+1. Pick an empty save slot, enter a character name (defaults to **Wayfarer**), leave the seed blank for a fresh world or enter a signed 32-bit integer, leave Hardcore off for a first run, and select **Begin Journey**.
 2. In **Emberhold Sanctuary**, interact (**G**) with the cyan **Vault Portal** for an instant Vault expedition, or press **J** (or use the **Vault Altar**) to pick a biome theme and objective. You can also visit the **Bounty Table** beside Brom to review contracts and enter straight into a Vault. Entry is free from level one and scales to your level.
 3. Check your objective on the left. Press **H** to scan for treasure through walls and floors, **Tab** to view the north-up compass map, and return to the teal Entry portal with **G** to extract. Turn on **Relaxed Vault Timer** in **F1** for an untimed run.
 
-| Starting class | Default `Q` | Default `E` | Default `F` |
-| --- | --- | --- | --- |
-| Vanguard | Vault Leap | Piercing Javelin | Frost Nova |
-| Spellweaver | Ember Fireball | Frost Nova | Phase Blink |
-| Shadowblade | Piercing Javelin | Phase Blink | Chain Lightning |
+Ashenfall has **no fixed classes**. Every Vault Hunter starts with the same balanced baseline (`Axe` + `Heater Shield` + `Chest`, all 6 Vault Abilities & Augments unlocked in **K**, and `Q` = *Vault Leap*, `E` = *Piercing Javelin*, `F` = *Frost Nova*) — shape your build freely through spells, augments, the 48-node Passive Constellation (**P**), and plundered gear (**I**).
 
-| Choose a class | Emberhold Vault Hub |
+| Create character (classless) | Emberhold Vault Hub |
 | --- | --- |
-| [![Save slots, streamlined Vault classes, Hardcore and seed controls](docs/screenshots/01-title-class-select.png)](docs/screenshots/01-title-class-select.png) | [![Vault Portal, Bounty Table, Brom and Lyra in Emberhold](docs/screenshots/02-emberhold-vault-hub.png)](docs/screenshots/02-emberhold-vault-hub.png) |
+| [![Save slots, classless character creation with name input, Hardcore and seed controls](docs/screenshots/01-title-class-select.png)](docs/screenshots/01-title-class-select.png) | [![Vault Portal, Bounty Table, Brom and Lyra in Emberhold](docs/screenshots/02-emberhold-vault-hub.png)](docs/screenshots/02-emberhold-vault-hub.png) |
 
 ## Controls
 
@@ -54,7 +50,7 @@ Vaults use a branching, looping N/S/E/W grid of **10 distinct open-sky ruined va
 | --- | --- |
 | [![Open-sky valley courtyard, 24m causeways, 2-story village houses and bell-tower vista](docs/screenshots/03-open-valley-village-vista.png)](docs/screenshots/03-open-valley-village-vista.png) | [![Inside an enclosed roofed chamber looking at a guarded multi-chest cluster under a solid ceiling](docs/screenshots/04-enclosed-crypt-or-interior-room.png)](docs/screenshots/04-enclosed-crypt-or-interior-room.png) |
 
-**Traversal and Hunter Sense.** Step onto a cyan **Arcane Updraft** (with rising wind-rings and glowing `+13m` landing gateposts overhead) to launch 13 metres straight up through open sky onto the adjacent upper Sky-Terrace balcony. Ground-supported staircases sit over continuous solid floor slabs and stepped stone plinths with no void holes beneath. Move into a reachable lip while descending to mantle automatically — there is no fall damage. Press **H** to reveal chests, ores, coin piles, spawners, updrafts, and objectives through walls (**▲** above, **▼** below, **●** level).
+**Traversal and Hunter Sense.** Step onto a glowing low-profile cyan **Arcane Updraft** floor pad (under clear open sky and glowing `+13m` landing gateposts overhead) to launch 13 metres straight up onto the adjacent upper Sky-Terrace balcony. Ground-supported staircases sit over continuous solid floor slabs and stepped stone plinths with no void holes beneath. Move into a reachable lip while descending to mantle automatically — there is no fall damage. Press **H** to reveal chests, ores, coin piles, spawners, updrafts, and objectives through walls (**▲** above, **▼** below, **●** level).
 
 **Combat lethality and defenses.** Guarded non-wooden chest clusters are watched by mixed packs of 2–3 standing guards (3 in Challenge rooms) that share `9.5m` unobstructed pack aggro, close aggressively with tracking melee swings, resist chain-freezing (`1.6s` post-thaw Chill conversion), and scale quadratically across Levels 1–50 so packs stay dangerous and survive ability openers. Block only works while actively holding **RMB** or **C** facing the hit; Ward waits `5s` before recharging at `12%/s`. Taking damage triggers a vivid crimson edge vignette, directional hit wedge, camera roll kick, non-spatial impact crunch, and trailing LIFE orb drain bar. Below 38% life, a pulsing crimson warning prompts **[ R ] DRINK POTION**.
 
@@ -95,7 +91,7 @@ The **Bounty Table** in Emberhold holds three persistent plunder/exploration/obj
 
 ## Abilities and builds
 
-Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** weapon attack and **RMB/C** Guard/Parry follow your equipped weapon (Shadowblade starts with dual daggers; player bows are retired and legacy saved bows migrate automatically to daggers). All **6 curated Vault Abilities** are unlocked from level one for your three active slots (**Q**, **E**, **F**), each with two freely toggleable Augments:
+Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** weapon attack and **RMB/C** Guard/Parry follow your equipped weapon (player bows are retired and legacy saved bows migrate automatically to daggers). All **6 curated Vault Abilities** are unlocked from level one for your three active slots (**Q**, **E**, **F**), each with two freely toggleable Augments:
 
 - **Vault Leap** (*Tremor* / *Magma Crater*) — 3D plunge slam that scales harder from higher ledges.
 - **Frost Nova** (*Deep Freeze* / *Snap Chill*) — Freeze guards solid around treasure or gain temporary Cold Ward.
@@ -138,8 +134,8 @@ CAP_DIR="$(mktemp -d)"
 ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/xvfb-capture.sh Builds/Linux64/Ashenfall.x86_64 "$CAP_DIR"
 ```
 
-Current verified test gates: **EditMode 255/255** (`failed="0"`), **PlayMode 112/112** (`failed="0"`, covering solid under-stair floors, open-sky updraft `+13m` sky-terraces, `24m` causeways, enclosed buildings, roofed `-6m` crypts, `SpatialNavigator3D`, bow removal/migration, Level 1–50 combat scaling, `Item Lock`, `Sell All`, and `Salvage All`). The release pipeline above builds `Linux64` & `Win64` standalone players, runs `ASHENFALL_BATCH_SMOKE_PASS`, and captures the `10` `1600×900` showcase PNGs (`ASHENFALL_VISUAL_SHOWCASE_PASS`).
+Current verified test gates: **EditMode 256/256** (`failed="0"`), **PlayMode 112/112** (`failed="0"`, covering zero overlapping decks/wall corners, z-fighting cleanup, solid under-stair floors, low-profile open-sky updraft `+13m` sky-terraces, `24m` causeways, enclosed buildings, roofed `-6m` crypts, `SpatialNavigator3D`, classless freeform builds + legacy save compatibility, bow removal/migration, Level 1–50 combat scaling, `Item Lock`, `Sell All`, and `Salvage All`). The release pipeline above builds `Linux64` & `Win64` standalone players, runs `ASHENFALL_BATCH_SMOKE_PASS`, and captures the `10` `1600×900` showcase PNGs (`ASHENFALL_VISUAL_SHOWCASE_PASS`).
 
 ## Architecture
 
-14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3, §7 for v4, §8 for v5) and [INTEGRATION.md](docs/INTEGRATION.md).
+14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3, §7 for v4, §8 for v5, §9 for v6) and [INTEGRATION.md](docs/INTEGRATION.md).
