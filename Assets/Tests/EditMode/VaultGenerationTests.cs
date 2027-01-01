@@ -373,5 +373,71 @@ namespace Ashenfall.Tests.EditMode
                 }
             }
         }
+
+        [Test]
+        public void VaultRoomCatalogNeverProducesOverlappingFlatDecksOrWallCorners()
+        {
+            var cases = new List<(RoomData room, string label)>
+            {
+                (new RoomData { Tier = Entry, Template = SunkenCistern, Size = new Vector3(40, 24, 40) }, "Entry"),
+                (new RoomData { Tier = Boss, Template = SunkenCistern, Size = new Vector3(40, 24, 40) }, "Boss")
+            };
+            foreach (VaultRoomTemplate template in Enum.GetValues(typeof(VaultRoomTemplate)))
+            {
+                var tier = template switch
+                {
+                    ForgeFoundry or FrozenGauntlet or CursedOssuary => Challenge,
+                    SkyForgeOmega or LivingCanopyOmega or MotherlodeOmega => Omega,
+                    _ => Common
+                };
+                cases.Add((new RoomData { Tier = tier, Template = template, Size = new Vector3(40, 24, 40) }, $"{tier}/{template}"));
+            }
+
+            foreach (var (room, label) in cases)
+            {
+                DungeonDoorData[] doors = room.Tier is Entry or Boss
+                    ? new DungeonDoorData[] { null }
+                    : new[]
+                    {
+                        null,
+                        new DungeonDoorData { ChamberCenter = new Vector3(10, -6f, 26), Position = new Vector3(10, -6f, 20) },
+                        new DungeonDoorData { ChamberCenter = new Vector3(10, 13f, 26), Position = new Vector3(10, 13f, 20) }
+                    };
+
+                foreach (var door in doors)
+                {
+                    var plan = new VaultRoomCatalog(room, door);
+                    string tag = door == null ? label : $"{label} (door y={door.ChamberCenter.y})";
+
+                    for (int i = 0; i < plan.Decks.Count; i++)
+                    {
+                        var a = plan.Decks[i];
+                        if (a.Ramp) continue;
+                        for (int j = i + 1; j < plan.Decks.Count; j++)
+                        {
+                            var b = plan.Decks[j];
+                            if (b.Ramp || !Mathf.Approximately(a.Floor, b.Floor)) continue;
+                            bool overlaps = Mathf.Min(a.Right, b.Right) - Mathf.Max(a.Left, b.Left) > 1e-3f &&
+                                            Mathf.Min(a.North, b.North) - Mathf.Max(a.South, b.South) > 1e-3f;
+                            Assert.False(overlaps, $"{tag}: overlapping flat decks at y={a.Floor}: [{a.Left},{a.Right}]x[{a.South},{a.North}] vs [{b.Left},{b.Right}]x[{b.South},{b.North}]");
+                        }
+                    }
+
+                    for (int i = 0; i < plan.Walls.Count; i++)
+                    {
+                        var a = plan.Walls[i];
+                        for (int j = i + 1; j < plan.Walls.Count; j++)
+                        {
+                            var b = plan.Walls[j];
+                            float overlapX = Mathf.Min(a.max.x, b.max.x) - Mathf.Max(a.min.x, b.min.x);
+                            float overlapY = Mathf.Min(a.max.y, b.max.y) - Mathf.Max(a.min.y, b.min.y);
+                            float overlapZ = Mathf.Min(a.max.z, b.max.z) - Mathf.Max(a.min.z, b.min.z);
+                            Assert.False(overlapX > 1e-3f && overlapY > 1e-3f && overlapZ > 1e-3f,
+                                $"{tag}: overlapping walls {a} vs {b}");
+                        }
+                    }
+                }
+            }
+        }
     }
 }
