@@ -288,5 +288,77 @@ namespace Ashenfall.Tests.EditMode
             if (min > 1) Assert.GreaterOrEqual(targets.Select(p => p.Position.y).Distinct().Count(), 3);
             if (kind == VaultObjectiveKind.Braziers) Assert.True(targets.All(p => p.DefenseWaves >= 2));
         }
+
+        [Test]
+        public void OpenWorldBuildingsHaveRoofsStairConnectivityClearPoisAndOpenUpdrafts()
+        {
+            static bool OverlapsXZ(Bounds b, Vector3 local, float pad = 0f) =>
+                local.x >= b.min.x - pad && local.x <= b.max.x + pad &&
+                local.z >= b.min.z - pad && local.z <= b.max.z + pad;
+
+            foreach (var m in Sample())
+            {
+                for (int i = 0; i < m.Rooms.Count; i++)
+                {
+                    var room = m.Rooms[i];
+                    var door = m.DungeonDoors.Find(d => d.RoomIndex == i);
+                    var plan = new VaultRoomCatalog(room, door);
+
+                    if (room.Tier != Entry)
+                    {
+                        Assert.Greater(plan.Roofs.Count, 0, $"{room.Template} {room.Tier} missing roofs");
+                        Assert.Greater(plan.BuildingFootprints.Count, 0, $"{room.Template} {room.Tier} missing building footprints");
+                    }
+
+                    // All 3 canonical stair ramps exist and connect -6 <-> 0 <-> 6.5 <-> 13.
+                    var ramps = plan.Decks.Select((d, idx) => (d, idx)).Where(x => x.d.Ramp).ToList();
+                    Assert.AreEqual(3, ramps.Count, $"{room.Template} {room.Tier} missing canonical ramps");
+                    Assert.True(ramps.Any(r => r.d.Floor == -6f && r.d.Rise == 6f));
+                    Assert.True(ramps.Any(r => r.d.Floor == 0f && r.d.Rise == 6.5f));
+                    Assert.True(ramps.Any(r => r.d.Floor == 6.5f && r.d.Rise == 6.5f));
+
+                    var seen = new HashSet<int>();
+                    void Visit(int node)
+                    {
+                        if (seen.Add(node))
+                            foreach (var (a, b, _) in plan.Links)
+                                if (a == node) Visit(b);
+                                else if (b == node) Visit(a);
+                    }
+                    Visit(0);
+                    Assert.True(ramps.All(r => seen.Contains(r.idx)), $"{room.Template} ramp disconnected");
+                    foreach (float elev in new[] { -6f, 0f, 6.5f, 13f })
+                        Assert.True(seen.Any(idx => !plan.Decks[idx].Ramp && Mathf.Approximately(plan.Decks[idx].Floor, elev)),
+                            $"{room.Template} missing connected deck at y={elev}");
+
+                    // Zero PoiClusters and zero cluster chests overlap any Walls at matching elevation.
+                    foreach (var pos in plan.PoiClusters)
+                    {
+                        Assert.False(plan.Walls.Any(w => w.min.y < pos.y + 1.5f && w.max.y > pos.y - .1f && OverlapsXZ(w, pos, .1f)),
+                            $"{room.Template} {room.Tier} POI {pos} overlaps wall");
+                    }
+                    foreach (var chest in m.Chests.Where(c => c.RoomIndex == i && c.PoiIndex >= 0))
+                    {
+                        var local = chest.Position - room.Center;
+                        Assert.False(plan.Walls.Any(w => w.min.y < local.y + 1.3f && w.max.y > local.y - .1f && OverlapsXZ(w, local, .1f)),
+                            $"{room.Template} {room.Tier} chest {local} overlaps wall");
+                    }
+
+                    // All Updraft pads sit on y=0 walkable ground clear of walls and roofs overhead (y=0..13.5).
+                    foreach (var pad in m.Updrafts.Where(u => u.RoomIndex == i))
+                    {
+                        Assert.AreEqual(0f, pad.Position.y, .001f);
+                        var local = pad.Position - room.Center;
+                        Assert.True(plan.Decks.Any(d => d.Floor == 0f && !d.Ramp &&
+                            local.x >= d.Left && local.x <= d.Right && local.z >= d.South && local.z <= d.North),
+                            $"{room.Template} updraft {local} not on walkable y=0 deck");
+                        Assert.False(plan.Walls.Any(w => w.min.y < 13.5f && w.max.y > 0f && OverlapsXZ(w, local, .5f)),
+                            $"{room.Template} updraft {local} blocked by wall");
+                        Assert.False(plan.Roofs.Any(r => r.min.y < 13.5f && r.max.y > 0f && OverlapsXZ(r, local, .5f)),
+                            $"{room.Template} updraft {local} blocked by roof");
+                    }
+                }
+            }
+        }
     }
 }

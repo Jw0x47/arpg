@@ -195,7 +195,7 @@ namespace Ashenfall.World
                 case VaultObjectiveKind.Braziers:
                     bool defense = map.Objective == VaultObjectiveKind.Braziers;
                     int count = defense ? 3 : r.Range(3,6);
-                    Vector3[] anchors = { new(-2.5f,0,-16), new(8,-6,9), new(-16,13,2), new(-8,6.5f,-16), new(16,13,9) };
+                    Vector3[] anchors = { new(-2.5f,0,-17), new(4,-6,9), new(-15,13,10), new(-15,6.5f,-2), new(15,13,10) };
                     int start = r.Range(0,6);
                     for (int i = 0; i < count; i++)
                         Prop(1+(start+i)%6,anchors[i],defense ? VaultInteractionKind.Brazier : VaultInteractionKind.Monolith,
