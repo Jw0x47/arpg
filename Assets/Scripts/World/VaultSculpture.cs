@@ -86,6 +86,10 @@ namespace Ashenfall.World
             s.Pillar(zero,1.55f,1.42f,.09f,Iron,12);
             s.Ring(up*.1f,1.3f,.12f,.05f,Cyan,16,true);
             s.Ring(up*.11f,.82f,.06f,.06f,Gold,8,true);
+            float[] windHeights = { 3.2f, 6.5f, 9.8f, 12.6f };
+            float[] windRadii = { 1.18f, 1.12f, 1.07f, 1.02f };
+            for (int i = 0; i < windHeights.Length; i++)
+                s.Ring(up * windHeights[i], windRadii[i], .055f, .04f, i % 2 == 0 ? Cyan : Gold, 16, true);
             for (int j = 0; j < 6; ++j)
             {
                 var q = Quaternion.Euler(0,j*60,0);
@@ -93,6 +97,7 @@ namespace Ashenfall.World
                 for (int a = -1; a <= 1; a+=2)
                     s.Box(p+q*right*.1f*a+up*.43f,new Vector3(.31f,.085f,.1f),Cyan,j*60,-a*45);
                 s.Pillar(p+up*.7f,.035f,.002f,1+j%3,Cyan,4);
+                s.Pillar(p+up*.7f,.025f,.008f,11.7f,j%2 == 0 ? Cyan : Gold,4);
             }
         }
 

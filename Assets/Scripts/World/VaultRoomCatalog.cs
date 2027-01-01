@@ -35,8 +35,10 @@ namespace Ashenfall.World
             new(0, 0, -8), new(-14, -6, 8), new(0, 6.5f, -8), new(15, 13, 10),
             new(15, 6.5f, 6), new(-14, 13, 10), new(10, -6, -11), new(-14, 0, 8)
         };
-        public readonly Vector3 Pad = new(14.5f, 0, -7);
-        public readonly Vector3 SecondPad = new(-14.5f, 0, 4);
+        public Vector3 Pad = new(14.5f, 0, -7);
+        public Vector3 SecondPad = new(-14.5f, 0, 4);
+        public Vector3 PadLanding = new(15.2f, 13f, 2f);
+        public Vector3 SecondPadLanding = new(-6.4f, 13f, 5.2f);
 
         public VaultRoomCatalog(RoomData room, DungeonDoorData door = null)
         {
@@ -73,17 +75,13 @@ namespace Ashenfall.World
             if (room.Tier == VaultRoomTier.Entry)
             {
                 EntryLayout();
-                Pad = new Vector3(14, 0, -7);
             }
             else if (room.Tier == VaultRoomTier.Boss)
             {
                 BossLayout();
-                Pad = new Vector3(14.5f, 0, -3);
-                SecondPad = new Vector3(-14.5f, 0, 4);
             }
             else
             {
-                if (room.Template == CursedOssuary) Pad = new Vector3(14.5f, 0, 5);
                 Interior(room.Template);
             }
 
@@ -111,7 +109,10 @@ namespace Ashenfall.World
             Roof(0, 5.45f, -10, 7.6f, .5f, 6.6f);
 
             Add(12, 18, 2, 14, 6.5f);
+            Add(12, 18.5f, 2, 14, 13);
             Add(-18, -12, -12, 5, 13);
+            Pad = new Vector3(15.2f, 0, .1f);
+            PadLanding = new Vector3(15.2f, 13f, 2.2f);
             PoiClusters[0] = new Vector3(0, 0, 2.5f);
             PoiClusters[1] = new Vector3(-14, -6, 8);
             PoiClusters[2] = new Vector3(15, 6.5f, 8);
@@ -126,14 +127,20 @@ namespace Ashenfall.World
         {
             // Open Fortress Courtyard with corner Bastion Guardhouses & Northern Hoard Vault.
             EnclosedBuilding(-5.5f, 8, 5.5f, 16, 0, 6.5f, true, (2, 0, 4.2f));
-            EnclosedBuilding(-18.5f, -18, -11.5f, -9, 0, 6.5f, true, (1, -13.5f, 3.4f));
+            EnclosedBuilding(-18.5f, -18, -11.5f, -9, 0, 6.5f, true, (0, -15f, 3.4f));
             EnclosedBuilding(11.5f, -18, 18.5f, -9, 0, 6.5f, true, (3, -13.5f, 3.4f));
             EnclosedBuilding(11.5f, 7, 18.5f, 16, 0, 6.5f, true, (2, 15, 3.4f));
-            Wall(17.5f, 0, 1.4f, 1.4f, 5.5f);
+            Wall(-14.5f, 0, 1.4f, 1.4f, 5.5f);
 
-            Add(11.5f, 18.5f, -9, 14, 6.5f);
+            Add(11.5f, 13.3f, -9, 7, 6.5f);
+            Add(11.5f, 18.5f, 7, 14, 6.5f);
             Add(-18.5f, -11.5f, -18, 5, 13);
-            Add(12, 18.5f, 3, 14, 13);
+            Add(-11.5f, -11.2f, -4f, 5f, 13);
+            Add(14f, 18.5f, 3f, 14, 13);
+            Pad = new Vector3(16.1f, 0, 1.0f);
+            PadLanding = new Vector3(16.1f, 13f, 3.1f);
+            SecondPad = new Vector3(-9.3f, 0, -2.0f);
+            SecondPadLanding = new Vector3(-11.5f, 13f, -2.0f);
 
             PoiClusters[0] = new Vector3(-15, 0, -13.5f);
             PoiClusters[1] = new Vector3(-14, -6, 8);
@@ -156,9 +163,11 @@ namespace Ashenfall.World
                     EnclosedBuilding(-3, -15, 6, 1, 6.5f, 13, true,
                         (0, 2.2f, 3.2f), (3, -8.5f, 3.4f));
                     Add(-11, -3, -11, 3, 6.5f);
-                    Add(12, 18.5f, -4, 14, 6.5f);
-                    Add(12, 18.5f, 3, 14, 13);
+                    Add(12, 18.5f, 1.5f, 14, 6.5f);
+                    Add(12, 18.5f, 1.5f, 14, 13);
                     Add(-3, 3, 1, 14, 13);
+                    Pad = new Vector3(15.2f, 0, -.4f);
+                    PadLanding = new Vector3(15.2f, 13f, 1.6f);
                     PoiClusters[0] = new Vector3(1.5f, 0, -8);
                     PoiClusters[2] = new Vector3(1.5f, 6.5f, -8);
                     PoiClusters[3] = new Vector3(1.5f, 13, -5);
@@ -173,14 +182,17 @@ namespace Ashenfall.World
                         (0, 1.8f, 3.0f), (3, 1.8f, 3.0f));
                     EnclosedBuilding(2, -15.5f, 12, -6.5f, 0, 6.5f, false,
                         (0, 7, 3.4f), (3, -11, 3.4f));
-                    EnclosedBuilding(12, -3, 19, 10, 0, 6.5f, false,
-                        (3, 3.5f, 3.4f), (2, 15.5f, 3.4f));
+                    EnclosedBuilding(12, -2.5f, 18.5f, 9.5f, 0, 6.5f, true,
+                        (3, 3f, 3.4f), (2, 15.25f, 3.4f));
                     EnclosedBuilding(-5.5f, 6.5f, 5.5f, 14.5f, 0, 6.5f, true,
                         (2, 0, 3.4f), (1, 10.5f, 3.4f));
                     Add(-11, -4.5f, -1, 4, 6.5f);
                     Add(-4.5f, 4.5f, 4.5f, 6.5f, 6.5f);
+                    Add(12, 18.5f, 9.5f, 14, 6.5f);
                     Add(-4.5f, 4.5f, 4.5f, 14, 13);
-                    Add(12, 18.5f, 3, 14, 13);
+                    Add(12, 18.5f, -2.5f, 14, 13);
+                    Pad = new Vector3(15.5f, 0, -4.4f);
+                    PadLanding = new Vector3(15.5f, 13f, -2.4f);
                     PoiClusters[0] = new Vector3(7, 0, -11.5f);
                     PoiClusters[2] = new Vector3(0, 6.5f, 0);
                     PoiClusters[3] = new Vector3(0, 13, 10);
@@ -207,6 +219,8 @@ namespace Ashenfall.World
                     Add(-7, -4, -6, 3, 6.5f);
                     Add(11.5f, 18.5f, 13, 14, 6.5f);
                     Add(11.5f, 18.5f, 13, 14, 13);
+                    Pad = new Vector3(15.0f, 0, .1f);
+                    PadLanding = new Vector3(15.0f, 13f, 2.2f);
                     PoiClusters[0] = new Vector3(.5f, 0, -10.5f);
                     PoiClusters[2] = new Vector3(15, 6.5f, 7.5f);
                     PoiClusters[3] = new Vector3(15, 13, 7.5f);
@@ -220,9 +234,11 @@ namespace Ashenfall.World
                     EnclosedBuilding(-5.5f, -13, 5.5f, 1, 6.5f, 13, true,
                         (0, 2.2f, 3.2f), (3, -6.5f, 3.4f));
                     Add(-11, -5.5f, -10, 3, 6.5f);
-                    Add(12, 18.5f, -4, 14, 6.5f);
+                    Add(12, 18.5f, 1.5f, 14, 6.5f);
                     Add(-5.5f, 5.5f, 1, 14, 13);
-                    Add(12, 18.5f, 3, 14, 13);
+                    Add(12, 18.5f, 1.5f, 14, 13);
+                    Pad = new Vector3(15.2f, 0, -.4f);
+                    PadLanding = new Vector3(15.2f, 13f, 1.6f);
                     PoiClusters[0] = new Vector3(0, 0, -6.5f);
                     PoiClusters[2] = new Vector3(0, 6.5f, -6.5f);
                     PoiClusters[3] = new Vector3(15, 13, 10);
@@ -241,8 +257,10 @@ namespace Ashenfall.World
                     Add(-11, -5.5f, -10, 3, 6.5f);
                     Add(12, 18.5f, 12, 14, 6.5f);
                     Add(-18, -7, -13, 5, 13);
-                    Add(12, 18.5f, 3, 14, 13);
+                    Add(12, 18.5f, -2, 14, 13);
                     Add(-5.5f, 5.5f, 1, 14, 13);
+                    Pad = new Vector3(15.2f, 0, -3.9f);
+                    PadLanding = new Vector3(15.2f, 13f, -1.9f);
                     PoiClusters[0] = new Vector3(0, 0, -7);
                     PoiClusters[2] = new Vector3(0, 6.5f, -7);
                     PoiClusters[3] = new Vector3(15, 13, 9);
@@ -259,10 +277,12 @@ namespace Ashenfall.World
                     Wall(-3.5f, 8.5f, 2.2f, 2.2f, 19);
                     Wall(3.5f, 8.5f, 2.2f, 2.2f, 17);
                     Add(-11, -5.5f, -10, 3, 6.5f);
-                    Add(12, 18.5f, -12, 14, 6.5f);
+                    Add(12, 18.5f, 1.5f, 14, 6.5f);
                     Add(-18, -7, -13, 5, 13);
-                    Add(12, 18.5f, 3, 14, 13);
+                    Add(12, 18.5f, 1.5f, 14, 13);
                     Add(-2, 2, 1, 14, 13);
+                    Pad = new Vector3(15.2f, 0, -.4f);
+                    PadLanding = new Vector3(15.2f, 13f, 1.6f);
                     PoiClusters[0] = new Vector3(0, 0, -7);
                     PoiClusters[2] = new Vector3(0, 6.5f, -7);
                     PoiClusters[3] = new Vector3(15, 13, 9);
@@ -276,19 +296,21 @@ namespace Ashenfall.World
                         (0, 2.2f, 3.2f), (1, -6.5f, 3.4f), (2, 2.2f, 3.2f), (3, -6.5f, 3.4f));
                     EnclosedBuilding(-5.5f, -14, 5.5f, 1, 6.5f, 13, true,
                         (0, 2.2f, 3.2f), (3, -6.5f, 3.4f));
-                    EnclosedBuilding(12, -12, 18.5f, 0, 0, 6.5f, false,
-                        (3, -6, 3.4f), (0, 15.25f, 3.4f));
+                    EnclosedBuilding(12, -12, 18.5f, -1.6f, 0, 6.5f, false,
+                        (3, -6.5f, 3.4f), (0, 15.25f, 3.4f));
                     EnclosedBuilding(-18.5f, 2, -12, 13, 0, 6.5f, true,
                         (1, 7.5f, 3.4f), (2, -15.25f, 3.4f));
                     Add(-11, -5.5f, -10, 3, 6.5f);
                     Add(-18, -7, -13, 5, 13);
-                    Add(12, 18.5f, 3, 14, 13);
+                    Add(12, 18.5f, 2.8f, 14, 13);
                     Add(-5.5f, 5.5f, 1, 14, 13);
+                    Pad = new Vector3(15.2f, 0, .9f);
+                    PadLanding = new Vector3(15.2f, 13f, 2.9f);
                     PoiClusters[0] = new Vector3(0, 0, -7);
                     PoiClusters[2] = new Vector3(0, 6.5f, -7);
                     PoiClusters[3] = new Vector3(15, 13, 9);
                     PoiClusters[4] = new Vector3(-15.5f, 0, 7.5f);
-                    PoiClusters[7] = new Vector3(15, 0, -6);
+                    PoiClusters[7] = new Vector3(15, 0, -6.5f);
                     break;
 
                 case SkyForgeOmega:
@@ -299,8 +321,11 @@ namespace Ashenfall.World
                         (0, 2.4f, 3.4f), (3, -6.5f, 3.4f));
                     Add(-11, -6, -10, 3, 6.5f);
                     Add(12, 18, 2, 14, 6.5f);
+                    Add(12, 18.5f, 2, 14, 13);
                     Add(-6, 6, 1, 14, 13);
                     Walls.Add(new Bounds(new Vector3(0, 14.15f, -2), new Vector3(2.6f, 2.3f, 1.6f)));
+                    Pad = new Vector3(15.2f, 0, .1f);
+                    PadLanding = new Vector3(15.2f, 13f, 2.2f);
                     PoiClusters[0] = new Vector3(0, 0, -7);
                     PoiClusters[2] = new Vector3(0, 6.5f, -7);
                     PoiClusters[3] = new Vector3(-3.5f, 13, -8);
@@ -316,8 +341,11 @@ namespace Ashenfall.World
                         (0, 2.4f, 3.4f), (3, 2.4f, 3.4f));
                     Add(-11, -6, -2, 4.5f, 6.5f);
                     Add(12, 18, 2, 14, 6.5f);
+                    Add(12, 18.5f, 2, 14, 13);
                     Add(-18, -7, -12, 5, 13);
                     Add(-6, 6, 6, 14, 13);
+                    Pad = new Vector3(15.2f, 0, .1f);
+                    PadLanding = new Vector3(15.2f, 13f, 2.2f);
                     PoiClusters[0] = new Vector3(0, 0, 0);
                     PoiClusters[2] = new Vector3(0, 6.5f, 0);
                     PoiClusters[3] = new Vector3(-14, 13, -6);
@@ -332,9 +360,12 @@ namespace Ashenfall.World
                     EnclosedBuilding(-6, -14, 6, 1, 6.5f, 13, true,
                         (0, 2.4f, 3.4f), (3, -6.5f, 3.4f));
                     Add(-11, -6, -10, 3, 6.5f);
-                    Add(12, 18.5f, -2, 14, 6.5f);
+                    Add(12, 18.5f, 2, 14, 6.5f);
+                    Add(12, 18.5f, 2, 14, 13);
                     Add(-18, -7, -12, 5, 13);
                     Add(-6, 6, 1, 14, 13);
+                    Pad = new Vector3(15.2f, 0, .1f);
+                    PadLanding = new Vector3(15.2f, 13f, 2.2f);
                     PoiClusters[0] = new Vector3(0, 0, -7);
                     PoiClusters[2] = new Vector3(0, 6.5f, -7);
                     PoiClusters[3] = new Vector3(0, 13, -8);

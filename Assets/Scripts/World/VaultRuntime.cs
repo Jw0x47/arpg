@@ -171,7 +171,7 @@ namespace Ashenfall.World
                 var pad = new Stonework(Palette,transform,"Arcane Updraft",Layout.Updrafts[i].Position);
                 WorldSculpture.Pad(pad);
                 pad.FinishMesh();
-                Mark(pad.Root.gameObject,UseKind.Updraft,"Updraft",.5f);
+                Mark(pad.Root.gameObject,UseKind.Updraft,"Updraft • +13m Sky Terrace",.5f);
             }
             for (int i = 0; i < Layout.DungeonDoors.Count; ++i)
             {

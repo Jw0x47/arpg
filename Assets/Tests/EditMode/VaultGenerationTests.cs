@@ -152,7 +152,7 @@ namespace Ashenfall.Tests.EditMode
                     var poi = m.Pois[group.Key];
                     Assert.True(group.All(c => Vector3.Distance(poi.Position,c.Position) < 3));
                     if (m.Rooms[poi.RoomIndex].Tier == Entry || group.First().Kind == VaultChestKind.Wooden) continue;
-                    Assert.That(m.Spawns.Count(s => Vector3.Distance(s.Position,poi.Position) < 3),Is.InRange(1,2));
+                    Assert.That(m.Spawns.Count(s => Vector3.Distance(s.Position,poi.Position) < 3),Is.InRange(2,3));
                 }
             }
         }
@@ -344,7 +344,8 @@ namespace Ashenfall.Tests.EditMode
                             $"{room.Template} {room.Tier} chest {local} overlaps wall");
                     }
 
-                    // All Updraft pads sit on y=0 walkable ground clear of walls and roofs overhead (y=0..13.5).
+                    // All Updraft pads sit on y=0 walkable ground clear of decks/walls/roofs overhead (y=0.2..17)
+                    // and pair with a connected +13m Sky-Terrace landing within 2.5m horizontal distance.
                     foreach (var pad in m.Updrafts.Where(u => u.RoomIndex == i))
                     {
                         Assert.AreEqual(0f, pad.Position.y, .001f);
@@ -352,10 +353,22 @@ namespace Ashenfall.Tests.EditMode
                         Assert.True(plan.Decks.Any(d => d.Floor == 0f && !d.Ramp &&
                             local.x >= d.Left && local.x <= d.Right && local.z >= d.South && local.z <= d.North),
                             $"{room.Template} updraft {local} not on walkable y=0 deck");
-                        Assert.False(plan.Walls.Any(w => w.min.y < 13.5f && w.max.y > 0f && OverlapsXZ(w, local, .5f)),
+                        Assert.False(plan.Decks.Any(d => (d.Floor > .1f || d.Ramp) &&
+                            local.x >= d.Left - 1.2f && local.x <= d.Right + 1.2f &&
+                            local.z >= d.South - 1.2f && local.z <= d.North + 1.2f),
+                            $"{room.Template} updraft {local} blocked overhead by upper deck or ramp");
+                        Assert.False(plan.Walls.Any(w => w.min.y < 17f && w.max.y > .2f && OverlapsXZ(w, local, 1.2f)),
                             $"{room.Template} updraft {local} blocked by wall");
-                        Assert.False(plan.Roofs.Any(r => r.min.y < 13.5f && r.max.y > 0f && OverlapsXZ(r, local, .5f)),
+                        Assert.False(plan.Roofs.Any(r => r.min.y < 17f && r.max.y > .2f && OverlapsXZ(r, local, 1.2f)),
                             $"{room.Template} updraft {local} blocked by roof");
+
+                        var landing = room.Tier == Boss && Vector3.Distance(local, plan.SecondPad) < .01f
+                            ? plan.SecondPadLanding : plan.PadLanding;
+                        Assert.LessOrEqual(Vector2.Distance(new Vector2(local.x, local.z), new Vector2(landing.x, landing.z)), 2.5f,
+                            $"{room.Template} updraft {local} landing {landing} too far");
+                        Assert.True(plan.Decks.Any(d => !d.Ramp && Mathf.Approximately(d.Floor, 13f) &&
+                            landing.x >= d.Left && landing.x <= d.Right && landing.z >= d.South && landing.z <= d.North),
+                            $"{room.Template} updraft {local} missing +13m landing deck at {landing}");
                     }
                 }
             }
