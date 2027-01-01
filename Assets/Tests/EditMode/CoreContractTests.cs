@@ -1,6 +1,9 @@
 using System;
+using System.IO;
 using Ashenfall.Core;
 using Ashenfall.Game;
+using Ashenfall.Persistence;
+using Ashenfall.Progression;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -47,28 +50,60 @@ namespace Ashenfall.Tests.EditMode
             for (int i = 0; i < count; ++i) Assert.AreEqual(i, Convert.ToInt32(values.GetValue(i)));
         }
 
-        [TestCase(Class.Vanguard, SkillId.CleavingStrike, SkillId.LeapSlam, SkillId.SpectralThrow, SkillId.FrostNova)]
-        [TestCase(Class.Spellweaver, SkillId.GlacialSpike, SkillId.Fireball, SkillId.FrostNova, SkillId.ArcaneBlink)]
-        [TestCase(Class.Shadowblade, SkillId.CleavingStrike, SkillId.SpectralThrow, SkillId.ArcaneBlink, SkillId.ChainLightning)]
-        public void StarterLoadoutSurvivesJson(Class heroClass, SkillId attack, SkillId q, SkillId e, SkillId f)
+        [Test]
+        public void StarterLoadoutSurvivesJson()
         {
-            var save = new SaveData { Character = CharacterState.Create(heroClass, "Test", true) };
+            var save = new SaveData { Character = CharacterState.Create("Test", true) };
             var hero = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(save)).Character;
             Assert.IsTrue(hero.Hardcore);
-            Assert.AreEqual(heroClass, hero.Class);
+            Assert.AreEqual("Test", hero.Name);
             Assert.AreEqual(.35f, hero.BaseStats.LifeRegen);
             Assert.AreEqual(6, hero.SkillBar.Length);
             Assert.AreEqual(6, hero.Skills.Count);
+            foreach (var ability in VaultAbilityCatalog.All)
+            {
+                CollectionAssert.Contains(hero.Skills, ability.Skill);
+                CollectionAssert.Contains(hero.Supports, ability.AugmentA);
+                CollectionAssert.Contains(hero.Supports, ability.AugmentB);
+            }
             Assert.IsTrue(hero.SkillBar[0].HasSkill);
-            Assert.AreEqual(attack, hero.SkillBar[0].Skill);
+            Assert.AreEqual(SkillId.CleavingStrike, hero.SkillBar[0].Skill);
             Assert.IsEmpty(hero.SkillBar[0].Supports);
             Assert.IsFalse(hero.SkillBar[1].HasSkill);
             Assert.IsFalse(hero.SkillBar[4].HasSkill);
-            foreach (var (index, skill) in new[] { (2, q), (3, e), (5, f) })
+            foreach (var (index, skill) in new[] { (2, SkillId.LeapSlam), (3, SkillId.SpectralThrow), (5, SkillId.FrostNova) })
             {
                 Assert.IsTrue(hero.SkillBar[index].HasSkill);
                 Assert.AreEqual(skill, hero.SkillBar[index].Skill);
                 CollectionAssert.AreEqual(new[] { VaultAbilityCatalog.Get(skill).AugmentA }, hero.SkillBar[index].Supports);
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(99)]
+        public void LegacyClassOrdinalsLoadAndResolveIdenticalStats(int legacyClassOrdinal)
+        {
+            var dir = Path.Combine(Environment.GetEnvironmentVariable("ASHENFALL_SAVE_DIR") ?? Path.GetTempPath(),
+                "ashenfall-legacy-" + Guid.NewGuid().ToString("N"));
+            var storage = new SaveManager(dir);
+            try
+            {
+                var baselineHero = ProgressionService.Create("Legacy");
+                var baselineStats = ProgressionService.ResolveStats(baselineHero);
+                var save = new SaveData { Character = baselineHero, Seed = 42, SavedUtcTicks = DateTime.UtcNow.Ticks };
+                string json = JsonUtility.ToJson(save, true).Replace("\"Class\": 0,", $"\"Class\": {legacyClassOrdinal},");
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "slot-0.json"), json);
+                var loaded = storage.Load(0);
+                Assert.NotNull(loaded, storage.LastError);
+                Assert.AreEqual("Legacy", loaded.Character.Name);
+                Assert.AreEqual(baselineStats, ProgressionService.ResolveStats(loaded.Character));
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
             }
         }
 
@@ -80,7 +115,7 @@ namespace Ashenfall.Tests.EditMode
         [TestCase(SkillId.ArcaneBlink, SupportGemId.FasterAttacksCasting, SupportGemId.AddedLightningDamage)]
         public void BothAugmentsAreUnlockedAndMutuallyExclusive(SkillId skill, SupportGemId a, SupportGemId b)
         {
-            var hero = CharacterState.Create(Class.Vanguard, "Test");
+            var hero = CharacterState.Create("Test");
             Assert.AreEqual(6, VaultAbilityCatalog.All.Count);
             var ability = VaultAbilityCatalog.Get(skill);
             Assert.AreEqual(a, ability.AugmentA);
@@ -98,7 +133,7 @@ namespace Ashenfall.Tests.EditMode
         [Test]
         public void InvalidKitChangesLeaveBarIntact()
         {
-            var hero = CharacterState.Create(Class.Shadowblade, "Test");
+            var hero = CharacterState.Create("Test");
             var before = JsonUtility.ToJson(hero);
             foreach (var slot in new[] { SkillSlot.LMB, SkillSlot.RMB, SkillSlot.R })
                 Assert.False(VaultAbilityCatalog.TryEquip(hero, slot, SkillId.LeapSlam, SupportGemId.GreaterArea));
@@ -169,7 +204,7 @@ namespace Ashenfall.Tests.EditMode
         [Test]
         public void VaultActionsUpdateTheCurrentHero()
         {
-            var hero = CharacterState.Create(Class.Spellweaver, "Test");
+            var hero = CharacterState.Create("Test");
             var actions = new VaultUiActions
             {
                 EquipAbility = (slot, skill, augment) => VaultAbilityCatalog.TryEquip(hero, slot, skill, augment),

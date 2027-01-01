@@ -13,14 +13,16 @@ namespace Ashenfall.Tests.PlayMode
         IReadOnlyList<WorldTarget> Targets => Game.World.Targets;
         Vector3 Aim => Targets[1].transform.position + Vector3.up * 1.4f;
 
-        [TestCase(Class.Vanguard, SkillId.CleavingStrike)]
-        [TestCase(Class.Shadowblade, SkillId.CleavingStrike)]
-        [TestCase(Class.Spellweaver, SkillId.GlacialSpike)]
-        public void StarterHitsAndRespectsCooldown(Class hero, SkillId primary)
+        [TestCase(WeaponType.Axe, SkillId.CleavingStrike)]
+        [TestCase(WeaponType.Dagger, SkillId.CleavingStrike)]
+        [TestCase(WeaponType.Staff, SkillId.GlacialSpike)]
+        public void StarterHitsAndRespectsCooldown(WeaponType weapon, SkillId primary)
         {
-            StartHero(hero);
-            Assert.AreEqual(primary, Hero.SkillBar[0].Skill);
+            StartHero();
+            if (weapon != WeaponType.Axe)
+                Equip(new ItemData { Id = "test-" + weapon, Name = weapon.ToString(), Slot = Slot.MainHand, Weapon = weapon });
             Assert.Zero(Game.Combat.Preview(SkillSlot.LMB).Cost);
+            Assert.AreEqual(primary, Hero.SkillBar[0].Skill);
             Game.Rig.Motor.Teleport(Targets[1].transform.position + Vector3.forward * 3);
             Cast(Aim);
             Assert.IsFalse(Game.Combat.TryCast(SkillSlot.LMB, Eye.position, Eye.forward));
@@ -52,9 +54,8 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(SkillSlot.F, SkillId.ArcaneBlink)]
         public void ActiveSlotsCastBothAugments(SkillSlot slot, SkillId skill)
         {
-            StartHero(Class.Spellweaver);
+            StartHero();
             var ability = VaultAbilityCatalog.Get(skill);
-            Assert.AreEqual(skill, Hero.SkillBar[(int)slot].Skill);
             foreach (var augment in new[] { ability.AugmentA, ability.AugmentB })
             {
                 Game.ShowPanel(PanelId.Gems);

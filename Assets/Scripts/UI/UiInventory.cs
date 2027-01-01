@@ -33,7 +33,7 @@ namespace Ashenfall.UI
         {
             Header("Inventory");
             var h=d.Hero;
-            Section(59,102,339,$"{h.Name}    /    {h.Class}    /    Lv {h.Level}");
+            Section(59,102,339,$"{h.Name}    /    Lv {h.Level}");
             Image(art.Ring,101,162,252,252,Tint(Gold));
             Image(art.Ring,119,180,216,216,Tint(Gold));
             for (int i=0;i<10;i++)

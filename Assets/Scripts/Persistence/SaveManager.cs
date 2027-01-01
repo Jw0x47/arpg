@@ -134,7 +134,7 @@ namespace Ashenfall.Persistence
             var c = data.Character;
             if ((uint)slot >= GameLimits.SaveSlots || data.SlotIndex != slot || data.Version != SaveData.CurrentVersion ||
                 c == null || data.Options == null || c.Level < 1 || c.Level > GameLimits.MaxLevel ||
-                c.Experience < 0 || c.ParagonLevel < 0 || c.PassivePoints < 0 || (uint)c.Class > (uint)Class.Shadowblade ||
+                c.Experience < 0 || c.ParagonLevel < 0 || c.PassivePoints < 0 ||
                 (uint)c.Act > (uint)ActId.AstralRift || (uint)c.LootFilter > (uint)LootFilterLevel.LegendaryPlus ||
                 c.Equipment?.Length != GameLimits.EquipmentSlots || c.Currency?.Length != GameLimits.CurrencyTypes ||
                 c.FlaskCharges?.Length != GameLimits.Flasks || c.SkillBar?.Length != GameLimits.SkillSlots ||

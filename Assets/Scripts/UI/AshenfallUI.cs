@@ -12,7 +12,7 @@ namespace Ashenfall.UI
         UiActions actions;
         UiArt art;
         IGameEventBus bus;
-        GUIStyle type, seedStyle;
+        GUIStyle type, seedStyle, nameStyle;
         static readonly Dictionary<string,string> names = new();
         static readonly Color
             Ink = Hex(0x090e16), PanelColor = Hex(0x172231), Border = Hex(0x715535),

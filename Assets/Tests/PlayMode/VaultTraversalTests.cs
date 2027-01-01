@@ -131,7 +131,8 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void BlinkTravelsEightMetresAlongPitchedCamera()
         {
-            StartHero(Class.Spellweaver);
+            StartHero();
+            Assert.True(VaultAbilityCatalog.TryEquip(Hero, SkillSlot.F, SkillId.ArcaneBlink, SupportGemId.FasterAttacksCasting));
             Motor.Teleport(Vector3.up * 40);
             var start = Feet;
             Game.Rig.SetLook(33, -65);

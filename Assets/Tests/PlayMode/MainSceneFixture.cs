@@ -54,13 +54,16 @@ namespace Ashenfall.Tests.PlayMode
             Assert.IsNull(UnityEngine.Object.FindAnyObjectByType<WorldRuntime>());
         }
 
-        protected void StartHero(Class heroClass, bool hardcore = false, int slot = 0, int seed = 701)
+        protected void StartHero(bool hardcore = false, int slot = 0, int seed = 701, string name = "Wayfarer")
         {
-            Assert.IsTrue(Game.NewGame(slot, heroClass, hardcore, seed));
+            Assert.IsTrue(Game.NewGame(slot, name, hardcore, seed));
             Assert.AreEqual(GameState.Sanctuary, Game.State);
-            Assert.AreEqual(heroClass, Hero.Class);
+            Assert.AreEqual(string.IsNullOrWhiteSpace(name) ? "Wayfarer" : name.Trim(), Hero.Name);
             Assert.AreSame(Game.Rig.Camera, Game.Data.Camera);
         }
+
+        protected void StartHero(Class _, bool hardcore = false, int slot = 0, int seed = 701) =>
+            StartHero(hardcore, slot, seed);
 
         protected void Look(Vector3 target)
         {
