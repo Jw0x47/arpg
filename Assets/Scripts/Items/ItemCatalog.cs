@@ -31,7 +31,7 @@ namespace Ashenfall.Items
             new(LegendaryPower.CorpseExplosionOnKill, "Pallbearer's Due", "Bury me where my enemies stand.", Slot.MainHand, WeaponType.Axe),
             new(LegendaryPower.ManaShield, "Azure Debt", "A thread of thought mends each rent in the silk.", Slot.Chest),
             new(LegendaryPower.ExtraBoneSentinel, "Twins of Marrow", "Two names share the same headstone.", Slot.MainHand, WeaponType.Staff),
-            new(LegendaryPower.SplitArrowsOnCrit, "Swallowtail", "One shadow leaves the nest. Two reach the field.", Slot.MainHand, WeaponType.Bow),
+            new(LegendaryPower.SplitArrowsOnCrit, "Swallowtail", "One shadow leaves the hand. Two find the mark.", Slot.MainHand, WeaponType.Dagger),
             new(LegendaryPower.IgniteOnHit, "Cinder Vow", "A coal from the first hearth rests beneath the seal.", Slot.RingLeft),
             new(LegendaryPower.PoisonOnCrit, "Widow's Kiss", "A single green drop adorned the wedding cake.", Slot.OffHand, WeaponType.Dagger),
             new(LegendaryPower.BleedOnMelee, "Red Thread", "The tailor stitched a road from the gate to the throne.", Slot.MainHand, WeaponType.Greatsword),

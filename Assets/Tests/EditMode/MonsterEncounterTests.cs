@@ -143,10 +143,10 @@ namespace Ashenfall.Tests.EditMode
             return ai.Hazards[0];
         }
 
-        [TestCase(MonsterArchetype.Swarmer, 5.6f, 14)]
-        [TestCase(MonsterArchetype.Revenant, 4.8f, 21)]
-        [TestCase(MonsterArchetype.Brute, 4.5f, 26)]
-        [TestCase(MonsterArchetype.ShieldKnight, 4f, 24)]
+        [TestCase(MonsterArchetype.Swarmer, 5.8f, 22)]
+        [TestCase(MonsterArchetype.Revenant, 5.0f, 30)]
+        [TestCase(MonsterArchetype.Brute, 4.6f, 38)]
+        [TestCase(MonsterArchetype.ShieldKnight, 4.1f, 33)]
         public void SwipeTracksSidestepAndLungesOnce(MonsterArchetype type, float speed, float power)
         {
             var actor = Spawn(type, 1.3f);
@@ -289,7 +289,7 @@ namespace Ashenfall.Tests.EditMode
             actor.TakeDamage(Hit(10, Ailment.Poison, .5f));
             ai.Step(.51f);
             Assert.AreEqual(actor.MaxLife - 21.4f, actor.Life, .01f);
-            actor.TakeDamage(Hit(80, Ailment.Ignite));
+            actor.TakeDamage(Hit(actor.MaxLife - 25f, Ailment.Ignite));
             ai.Step(.6f);
             Assert.Greater(numbers, 3);
             Assert.AreEqual(1, kills);
@@ -308,7 +308,7 @@ namespace Ashenfall.Tests.EditMode
             ai.Step(.5f);
             Assert.AreEqual(10, actor.transform.position.z);
             Assert.AreEqual(13, actor.TakeDamage(Hit(10)).DamageDealt, .01f);
-            actor.TakeDamage(Hit(99));
+            actor.TakeDamage(Hit(actor.MaxLife));
             Assert.True(actor.Shattered);
         }
 
@@ -440,6 +440,52 @@ namespace Ashenfall.Tests.EditMode
             var actor = Spawn(MonsterArchetype.Golem, 16, EliteAffix.Teleporter);
             ai.Step(3.1f);
             Assert.Less(actor.transform.position.magnitude, 3);
+        }
+
+        [Test]
+        public void PostThawFreezeImmunityConvertsImmediateRefreezeToChill()
+        {
+            var actor = Spawn(MonsterArchetype.Golem, 10);
+            float baseSpeed = actor.Speed;
+            actor.TakeDamage(Hit(0, Ailment.Freeze, .5f));
+            Assert.True(actor.Affected(Ailment.Freeze));
+            ai.Step(.55f);
+            Assert.False(actor.Affected(Ailment.Freeze));
+            actor.TakeDamage(Hit(0, Ailment.Freeze, 2f));
+            Assert.False(actor.Affected(Ailment.Freeze));
+            Assert.True(actor.Affected(Ailment.Chill));
+            Assert.Less(actor.Speed, baseSpeed);
+            ai.Step(1.65f);
+            actor.TakeDamage(Hit(0, Ailment.Freeze, 2f));
+            Assert.True(actor.Affected(Ailment.Freeze));
+        }
+
+        [Test]
+        public void AlertPackWakesNearbyUnobstructedPackmateOnly()
+        {
+            var wall = new GameObject("PackWall");
+            try
+            {
+                wall.transform.position = new Vector3(3, 1.5f, 12);
+                wall.AddComponent<BoxCollider>().size = new Vector3(.4f, 3, 6);
+                Physics.SyncTransforms();
+
+                var source = Spawn(MonsterArchetype.Swarmer, 12);
+                var near = Spawn(MonsterArchetype.Swarmer, 18);
+                var far = Spawn(MonsterArchetype.Swarmer, 23);
+                var walled = ai.Spawn(new MonsterSpawnData { Archetype = MonsterArchetype.Swarmer, Position = new Vector3(6, 0, 12) });
+                Assert.False(source.Engaged);
+                Assert.False(near.Engaged);
+                Assert.False(far.Engaged);
+                Assert.False(walled.Engaged);
+
+                source.TakeDamage(Hit(5));
+                Assert.True(source.Engaged);
+                Assert.True(near.Engaged);
+                Assert.False(far.Engaged);
+                Assert.False(walled.Engaged);
+            }
+            finally { Object.DestroyImmediate(wall); }
         }
     }
 }

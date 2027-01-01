@@ -53,7 +53,6 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(WeaponType.Axe, WeaponType.HeaterShield, true)]
         [TestCase(WeaponType.Wand, WeaponType.TowerShield, true)]
         [TestCase(WeaponType.Dagger, WeaponType.Dagger, true)]
-        [TestCase(WeaponType.Bow, WeaponType.HeaterShield, false)]
         [TestCase(WeaponType.Greatsword, WeaponType.Dagger, false)]
         [TestCase(WeaponType.Warhammer, WeaponType.TowerShield, false)]
         [TestCase(WeaponType.Staff, WeaponType.HeaterShield, false)]
@@ -72,7 +71,7 @@ namespace Ashenfall.Tests.PlayMode
             view.RefreshEquipment();
             Assert.False(oldShield.gameObject.activeSelf);
             Assert.False(oldAxe.gameObject.activeSelf);
-            var active = Weapon(main == WeaponType.Bow ? left : right, main);
+            var active = Weapon(right, main);
             Assert.IsNotEmpty(active.GetComponentsInChildren<MeshRenderer>());
             view.SampleSwing(0);
             var rest = left.localPosition;
@@ -89,9 +88,8 @@ namespace Ashenfall.Tests.PlayMode
                 Assert.AreEqual(rest, left.localPosition, $"Off-hand at {t}");
                 Assert.AreEqual(rotation, left.localRotation);
                 Assert.True(active.gameObject.activeInHierarchy);
-                if (t == .5f && main != WeaponType.Bow)
+                if (t == .5f)
                     Assert.Greater(Vector3.Distance(initialRight, right.localPosition), .25f);
-                Assert.AreEqual(main == WeaponType.Bow, left.Find("Bowstring").GetComponent<LineRenderer>().enabled);
             }
             view.ReleaseSwingSample();
             Hero.Equipment[(int)Slot.MainHand].Weapon = WeaponType.Axe;
@@ -99,7 +97,6 @@ namespace Ashenfall.Tests.PlayMode
             view.RefreshEquipment();
             Assert.False(active.gameObject.activeSelf);
             Assert.True(view.IsOffHandVisible);
-            Assert.False(view.Overlay.transform.Find("Arrow").gameObject.activeSelf);
         }
 
         [Test]

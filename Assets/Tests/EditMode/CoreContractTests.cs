@@ -49,7 +49,7 @@ namespace Ashenfall.Tests.EditMode
 
         [TestCase(Class.Vanguard, SkillId.CleavingStrike, SkillId.LeapSlam, SkillId.SpectralThrow, SkillId.FrostNova)]
         [TestCase(Class.Spellweaver, SkillId.GlacialSpike, SkillId.Fireball, SkillId.FrostNova, SkillId.ArcaneBlink)]
-        [TestCase(Class.Shadowblade, SkillId.PhantomArrow, SkillId.SpectralThrow, SkillId.ArcaneBlink, SkillId.ChainLightning)]
+        [TestCase(Class.Shadowblade, SkillId.CleavingStrike, SkillId.SpectralThrow, SkillId.ArcaneBlink, SkillId.ChainLightning)]
         public void StarterLoadoutSurvivesJson(Class heroClass, SkillId attack, SkillId q, SkillId e, SkillId f)
         {
             var save = new SaveData { Character = CharacterState.Create(heroClass, "Test", true) };

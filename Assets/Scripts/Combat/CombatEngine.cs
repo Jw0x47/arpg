@@ -142,7 +142,7 @@ namespace Ashenfall.Combat
 
         public void SetBlocking(bool held)
         {
-            held &= IsAlive && !Paused && !Frozen && MainHand != WeaponType.Bow;
+            held &= IsAlive && !Paused && !Frozen;
             if (held && !Blocking)
             {
                 guardAge = guardRecovery > 0 ? 1 : 0;
@@ -186,7 +186,7 @@ namespace Ashenfall.Combat
                 r.DamageDealt = Mathf.Min(Life, damage - ward);
                 Hero.Life -= r.DamageDealt;
                 r.Killed = Hero.IsDead = Life <= 0;
-                wardDelay = 3;
+                wardDelay = 5;
                 if (direct && !r.Blocked && hit.Ailment.HasValue) Inflict(hit);
                 if (direct && hit.Knockback > 0 && !r.Blocked)
                     MoveBy?.Invoke(Vector3.ProjectOnPlane(hit.Direction, Vector3.up).normalized * hit.Knockback * .14f);
@@ -274,7 +274,7 @@ namespace Ashenfall.Combat
             if (StatusTime(Ailment.Poison) <= 0) poisonStacks = 0;
             Heal(baseline.LifeRegen * dt + MaxLife * .05f * potionSeconds);
             RecoverMana((3 + baseline.ManaRegen) * dt);
-            if (wardDelay <= 0) Hero.Ward = Mathf.Min(baseline.MaxWard + coldWard, Ward + baseline.MaxWard * .24f * dt * RecoveryMultiplier);
+            if (wardDelay <= 0) Hero.Ward = Mathf.Min(baseline.MaxWard + coldWard, Ward + baseline.MaxWard * .12f * dt * RecoveryMultiplier);
             AdvanceSkills(dt);
         }
 

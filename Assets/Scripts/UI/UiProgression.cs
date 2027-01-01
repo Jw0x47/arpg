@@ -17,10 +17,8 @@ namespace Ashenfall.UI
         public void SelectNode(int id) => nodeId=id;
 
         WeaponType Weapon => d.Hero.Equipment[(int)Slot.MainHand]?.Weapon ?? WeaponType.None;
-        string AttackName => VaultAbilityCatalog.WeaponAttack(Weapon) switch
-        {
-            SkillId.PhantomArrow=>"Arrow", SkillId.GlacialSpike=>"Arcane bolt", _=>"Cleave"
-        };
+        string AttackName => VaultAbilityCatalog.WeaponAttack(Weapon) == SkillId.GlacialSpike
+            ? "Arcane bolt" : "Cleave";
         static string AbilityIcon(SkillId skill) =>
             skill==SkillId.SpectralThrow?UiArt.Arrow:UiArt.Skills[(int)skill];
 
@@ -33,7 +31,6 @@ namespace Ashenfall.UI
         void Abilities()
         {
             Header("Vault Abilities");
-            bool bow=Weapon==WeaponType.Bow;
             void WeaponSlot(int x,string key,string name,string icon,string detail)
             {
                 Frame(x,108,200,104,Ink,Border);
@@ -43,8 +40,7 @@ namespace Ashenfall.UI
                 Label(x+12,172,176,28,detail,15,Grey,Left);
             }
             WeaponSlot(59,"LMB",AttackName,UiArt.Gear(Slot.MainHand,Weapon),(Weapon==WeaponType.None?"Unarmed":Words(Weapon))+"   /   0 mana");
-            WeaponSlot(269,"RMB  /  C",bow?"Power shot":"Guard",bow?UiArt.Arrow:UiArt.Shield,
-                bow?"Hold to zoom and draw":"Parry in the first 0.22s");
+            WeaponSlot(269,"RMB  /  C","Guard",UiArt.Shield,"Parry in the first 0.22s");
             for(int i=0;i<AbilitySlots.Length;i++)
             {
                 int x=479+i*250,slot=(int)AbilitySlots[i];

@@ -21,7 +21,7 @@ namespace Ashenfall.AI
         CapsuleCollider body;
         LineRenderer aura;
         Vector3 impulse;
-        float corpseTime, movingTime;
+        float corpseTime, movingTime, freezeImmune;
         LineRenderer[] shards;
         bool dead;
 
@@ -62,32 +62,34 @@ namespace Ashenfall.AI
             HomePosition = transform.position;
             var (height, life, speed, power) = data.Archetype switch
             {
-                MonsterArchetype.Swarmer => (1.34f, 25, 5.6f, 14),
-                MonsterArchetype.Archer => (1.82f, 32, 3.6f, 18),
-                MonsterArchetype.Summoner => (2.1f, 54, 2.1f, 16),
-                MonsterArchetype.Hound => (1.1f, 30, 6.5f, 19),
-                MonsterArchetype.ShieldKnight => (2.05f, 69, 4f, 24),
-                MonsterArchetype.Wisp => (1.55f, 27, 4.6f, 17),
-                MonsterArchetype.Bomber => (1.46f, 23, 5.7f, 38),
-                MonsterArchetype.Golem => (2.55f, 105, 2.9f, 36),
-                MonsterArchetype.BeamCultist => (1.94f, 40, 2.3f, 16),
-                MonsterArchetype.Gargoyle => (1.8f, 49, 5f, 22),
-                MonsterArchetype.Revenant => (1.95f, 56, 4.8f, 21),
-                MonsterArchetype.Brute => (2.25f, 74, 4.5f, 26),
-                _ => (1.26f, 87, 4.75f, 0)
+                MonsterArchetype.Swarmer => (1.34f, 55, 5.8f, 22),
+                MonsterArchetype.Archer => (1.82f, 72, 3.8f, 26),
+                MonsterArchetype.Summoner => (2.1f, 112, 2.3f, 24),
+                MonsterArchetype.Hound => (1.1f, 68, 6.7f, 27),
+                MonsterArchetype.ShieldKnight => (2.05f, 140, 4.1f, 33),
+                MonsterArchetype.Wisp => (1.55f, 62, 4.8f, 25),
+                MonsterArchetype.Bomber => (1.46f, 52, 5.9f, 52),
+                MonsterArchetype.Golem => (2.55f, 210, 3.0f, 48),
+                MonsterArchetype.BeamCultist => (1.94f, 88, 2.4f, 25),
+                MonsterArchetype.Gargoyle => (1.8f, 108, 5.2f, 31),
+                MonsterArchetype.Revenant => (1.95f, 118, 5.0f, 30),
+                MonsterArchetype.Brute => (2.25f, 155, 4.6f, 38),
+                _ => (1.26f, 180, 4.85f, 0)
             };
             if (IsBoss)
             {
                 height = data.Boss == BossId.Ignaroth ? 4.8f : 3.9f;
-                life = data.Boss == BossId.AstralRiftGuardian ? 860 : 525;
-                speed = 4f;
-                power = 28;
+                life = data.Boss == BossId.AstralRiftGuardian ? 1320 : 950;
+                speed = 4.2f;
+                power = 42;
             }
             Height = height;
-            float rank = data.Rank == MonsterRank.Rare ? 2.7f : data.Rank == MonsterRank.Champion ? 1.65f : 1;
+            float rank = data.Rank == MonsterRank.Rare ? 3.0f : data.Rank == MonsterRank.Champion ? 1.85f : 1f;
             int level = owner.Level - 1;
-            MaxLife = Life = life * rank * (1 + .092f * level) * (owner.Has(WaystoneModifier.MonsterLife) ? 1.4f : 1);
-            basePower = power * Mathf.Sqrt(rank) * (1 + .043f * level) * (owner.Has(WaystoneModifier.MonsterDamage) ? 1.3f : 1);
+            float hpScale = 1f + .14f * level + .0068f * level * level;
+            float powerScale = 1f + .10f * level + .0020f * level * level;
+            MaxLife = Life = life * rank * hpScale * (owner.Has(WaystoneModifier.MonsterLife) ? 1.4f : 1f);
+            basePower = power * Mathf.Sqrt(rank) * powerScale * (owner.Has(WaystoneModifier.MonsterDamage) ? 1.3f : 1f);
             baseSpeed = speed * (owner.Has(WaystoneModifier.MonsterSpeed) ? 1.25f : 1);
             body = gameObject.AddComponent<CapsuleCollider>();
             body.height = Height;
@@ -117,6 +119,11 @@ namespace Ashenfall.AI
 
         void Apply(Ailment type, float duration, float strength, GameObject source)
         {
+            if (type == Ailment.Freeze && freezeImmune > 0)
+            {
+                type = Ailment.Chill;
+                duration = Mathf.Max(1.2f, duration);
+            }
             if (type == Ailment.Freeze && IsBoss) duration = Mathf.Min(.4f, duration);
             float accrued = 0;
             float dps = Mathf.Max(1, strength * (type == Ailment.Poison ? .14f : .24f));
@@ -144,7 +151,11 @@ namespace Ashenfall.AI
                 wound.Accrued += Mathf.Min(dt, wound.Time);
                 wound.Time -= dt;
                 float tick = wound.Accrued;
-                if (wound.Time <= 0) wounds.RemoveAt(i);
+                if (wound.Time <= 0)
+                {
+                    if (wound.Type == Ailment.Freeze) freezeImmune = 1.6f;
+                    wounds.RemoveAt(i);
+                }
                 else
                 {
                     if (tick >= .25f) wound.Accrued = 0;
@@ -169,7 +180,11 @@ namespace Ashenfall.AI
         {
             if (!IsAlive || hit.Faction == Faction.Enemy || director == null) return default;
             bool dot = (hit.Flags & HitFlags.DamageOverTime) != 0;
-            if (!dot) Engage();
+            if (!dot)
+            {
+                Engage();
+                director.AlertPack(this);
+            }
             var result = new HitResult();
             float damage = Mathf.Max(0, hit.Damage) * (Affected(Ailment.Shock) ? 1.3f : 1);
             Vector3 incoming = hit.Direction;

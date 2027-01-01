@@ -135,7 +135,7 @@ namespace Ashenfall.Combat
                     var lightning = Proc(SkillId.ChainLightning, Element.Lightning, 1, 8, Ailment.Shock);
                     Chain(lightning, point, new HashSet<IDamageable>(), 3);
                 }
-                if (Has(SplitArrowsOnCrit) && s.Skill is SkillId.PhantomArrow or SkillId.RainOfArrows)
+                if (Has(SplitArrowsOnCrit) && (s.Flags & (HitFlags.Projectile | HitFlags.Melee)) != 0)
                     Split(s, point, direction, target, true);
             }
         }

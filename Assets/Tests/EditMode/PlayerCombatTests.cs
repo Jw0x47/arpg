@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using Ashenfall.AI;
 using Ashenfall.Core;
 using Ashenfall.Combat;
+using Ashenfall.Items;
 using Ashenfall.Player;
 using Ashenfall.Progression;
 using NUnit.Framework;
@@ -278,7 +280,7 @@ namespace Ashenfall.Tests
         [TestCase(WeaponType.Axe, SkillId.CleavingStrike)]
         [TestCase(WeaponType.Greatsword, SkillId.CleavingStrike)]
         [TestCase(WeaponType.Warhammer, SkillId.CleavingStrike)]
-        [TestCase(WeaponType.Bow, SkillId.PhantomArrow)]
+        [TestCase(WeaponType.Dagger, SkillId.CleavingStrike)]
         [TestCase(WeaponType.Staff, SkillId.GlacialSpike)]
         [TestCase(WeaponType.Wand, SkillId.GlacialSpike)]
         public void EquippedWeaponDrivesFreeAttack(WeaponType weapon, SkillId attack)
@@ -297,17 +299,37 @@ namespace Ashenfall.Tests
         }
 
         [Test]
-        public void PowerShotPiercesAndBowCannotGuard()
+        public void AllPlayerWeaponsCanGuardAndSwallowtailSplitsTwinBladesOnCrit()
         {
-            hero.Equipment[0] = new ItemData { Id = "bow", Weapon = WeaponType.Bow };
-            engine.SetBlocking(true);
-            Assert.False(engine.Blocking);
-            var first = Target();
-            var second = Target(5);
-            Assert.True(engine.TryPowerShot(origin, Vector3.forward, 1));
-            engine.Tick(.2f);
-            Assert.Greater(first.Hits[0].Damage, engine.Preview(SkillSlot.LMB).Damage);
-            Assert.AreEqual(first.Life, second.Life);
+            foreach (WeaponType weapon in new[]
+            {
+                WeaponType.Axe, WeaponType.Dagger, WeaponType.Greatsword, WeaponType.Warhammer, WeaponType.Staff, WeaponType.Wand, WeaponType.Bow
+            })
+            {
+                hero.Equipment[0] = new ItemData { Id = "w-" + weapon, Weapon = weapon };
+                engine.SetBlocking(true);
+                Assert.True(engine.Blocking, weapon.ToString());
+                engine.SetBlocking(false);
+            }
+
+            hero.Equipment[0] = new ItemData
+            {
+                Id = "swallowtail", Slot = Slot.MainHand, Weapon = WeaponType.Dagger,
+                Powers = { LegendaryPower.SplitArrowsOnCrit }
+            };
+            stats.CritChance = 100;
+            engine.SetStats(stats);
+            var center = Target(2, 0);
+            var leftFlank = Target(5, -1.4f);
+            var rightFlank = Target(5, 1.4f);
+            Assert.True(engine.TryCast(SkillSlot.LMB, origin, Vector3.forward));
+            Assert.AreEqual(2, engine.ProjectileCount);
+            engine.Tick(.25f);
+            Assert.Less(leftFlank.Life, leftFlank.MaxLife);
+            Assert.Less(rightFlank.Life, rightFlank.MaxLife);
+            Assert.AreEqual(SkillId.SpectralThrow, leftFlank.Hits[0].Skill);
+            Assert.AreNotEqual(0, (int)(leftFlank.Hits[0].Flags & HitFlags.LegendaryProc));
+            Assert.AreEqual(1, center.Hits.Count);
         }
 
         [Test]
@@ -323,10 +345,10 @@ namespace Ashenfall.Tests
         {
             var t = Target(7);
             Assert.True(Cast(SkillId.FrostNova, SupportGemId.GreaterArea));
-            Assert.AreEqual(2.4f, t.Hits[0].AilmentDuration);
-            engine.Tick(2);
+            Assert.AreEqual(1.45f, t.Hits[0].AilmentDuration, .001f);
+            engine.Tick(4.3f);
             Assert.True(Cast(SkillId.FrostNova, SupportGemId.FasterAttacksCasting));
-            Assert.AreEqual(1.4f, engine.Cooldown(SkillSlot.Q), .001f);
+            Assert.AreEqual(4.2f * .7f, engine.Cooldown(SkillSlot.Q), .001f);
             Assert.Positive(engine.Ward);
             Assert.AreEqual(10, engine.TakeDamage(Incoming()).Absorbed);
             engine.Tick(3);
@@ -381,7 +403,7 @@ namespace Ashenfall.Tests
             var volley = Preview(SkillId.SpectralThrow, SupportGemId.MultipleProjectiles);
             var spear = Preview(SkillId.SpectralThrow, SupportGemId.ConcentratedForce);
             Assert.AreEqual(3, volley.Projectiles);
-            Assert.AreEqual(volley.Damage * 1.6f, spear.Damage, .001f);
+            Assert.AreEqual((volley.Damage / .72f) * 1.6f, spear.Damage, .001f);
             Assert.Greater(spear.Knockback, volley.Knockback);
             Assert.AreEqual(6, Preview(SkillId.ChainLightning, SupportGemId.Chain).Chains);
         }
@@ -502,14 +524,14 @@ namespace Ashenfall.Tests
         {
             hero.Keystones.Add(KeystoneId.ElementalEquilibrium);
             var t = Target();
-            Cast(SkillId.Fireball);
-            engine.Tick(.6f);
-            Cast(SkillId.Fireball);
-            engine.Tick(.6f);
-            Cast(SkillId.GlacialSpike);
-            engine.Tick(.6f);
-            Assert.AreEqual(15, t.Hits[0].Damage);
-            Assert.AreEqual(12, t.Hits[1].Damage, .001f);
+            Assert.True(Cast(SkillId.Fireball));
+            engine.Tick(.7f);
+            Assert.True(Cast(SkillId.Fireball));
+            engine.Tick(.7f);
+            Assert.True(Cast(SkillId.GlacialSpike));
+            engine.Tick(.7f);
+            Assert.AreEqual(13, t.Hits[0].Damage, .001f);
+            Assert.AreEqual(10.4f, t.Hits[1].Damage, .001f);
             Assert.AreEqual(28, t.Hits[2].Damage, .001f);
         }
 
@@ -571,6 +593,57 @@ namespace Ashenfall.Tests
             float y = motor.transform.position.y;
             motor.Step(Vector2.zero, false, true, false, .02f);
             Assert.Greater(motor.transform.position.y, y);
+        }
+
+        [Test]
+        public void CombatScalingKeepsPacksDangerousAndPreventsUndergearedOneShotsAcrossLevels1To50()
+        {
+            var director = new GameObject("ScalingDirector").AddComponent<MonsterDirector>();
+            director.transform.SetParent(root.transform);
+            foreach (int level in new[] { 1, 15, 35, 50 })
+            {
+                director.Initialize(new DungeonLayoutData { Act = ActId.AstralRift, Seed = 77 }, engine, bus, level: level);
+                var swarmer = director.Spawn(new MonsterSpawnData { Archetype = MonsterArchetype.Swarmer, Position = Vector3.forward * 5 });
+                var archer = director.Spawn(new MonsterSpawnData { Archetype = MonsterArchetype.Archer, Position = Vector3.forward * 8 });
+                var brute = director.Spawn(new MonsterSpawnData { Archetype = MonsterArchetype.Brute, Position = Vector3.forward * 10 });
+                Assert.Greater(archer.MaxLife, swarmer.MaxLife);
+
+                // Undergeared hero (starter gear at level 1, or Rare gear 14 levels behind).
+                var under = ProgressionService.Create(Class.Vanguard, "Under");
+                under.Level = level;
+                if (level > 15)
+                {
+                    var underLoot = new ItemGenerator(level * 17 + 3);
+                    foreach (Slot slot in System.Enum.GetValues(typeof(Slot)))
+                        under.Equipment[(int)slot] = underLoot.Generate(Mathf.Max(1, level - 14), Rarity.Rare, slot);
+                }
+                var underStats = ProgressionService.ResolveStats(under);
+                foreach (var skill in new[] { SkillId.LeapSlam, SkillId.FrostNova, SkillId.Fireball })
+                {
+                    var spec = SkillCatalog.Resolve(new GemLinkState { HasSkill = true, Skill = skill }, under, underStats);
+                    Assert.Less(spec.Damage, swarmer.MaxLife, $"Lv {level} undergeared {skill} should not 1-shot Swarmer");
+                }
+
+                // On-level hero (starter gear at level 1, Rare gear at level 15/35/50).
+                var geared = ProgressionService.Create(Class.Vanguard, "Geared");
+                geared.Level = level;
+                if (level > 1)
+                {
+                    var loot = new ItemGenerator(level * 13 + 7);
+                    foreach (Slot slot in System.Enum.GetValues(typeof(Slot)))
+                        geared.Equipment[(int)slot] = loot.Generate(level, Rarity.Rare, slot);
+                }
+                var gearedStats = ProgressionService.ResolveStats(geared);
+                var cleave = SkillCatalog.Resolve(new GemLinkState { HasSkill = true, Skill = SkillId.CleavingStrike }, geared, gearedStats);
+                Assert.GreaterOrEqual(Mathf.CeilToInt(swarmer.MaxLife / cleave.Damage), 2, $"Lv {level} Cleave vs Swarmer");
+                Assert.GreaterOrEqual(Mathf.CeilToInt(brute.MaxLife / cleave.Damage), 4, $"Lv {level} Cleave vs Brute");
+
+                float ehp = gearedStats.MaxLife + gearedStats.MaxWard;
+                float swarmerHit = StatMath.Mitigate(swarmer.Power, Element.Physical, gearedStats);
+                float bruteHit = StatMath.Mitigate(brute.Power, Element.Physical, gearedStats);
+                Assert.GreaterOrEqual(swarmerHit, ehp * .10f, $"Lv {level} Swarmer hit {swarmerHit:F1} vs EHP {ehp:F1}");
+                Assert.GreaterOrEqual(bruteHit, ehp * .22f, $"Lv {level} Brute hit {bruteHit:F1} vs EHP {ehp:F1}");
+            }
         }
     }
 }

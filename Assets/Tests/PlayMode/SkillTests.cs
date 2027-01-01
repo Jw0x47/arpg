@@ -14,7 +14,7 @@ namespace Ashenfall.Tests.PlayMode
         Vector3 Aim => Targets[1].transform.position + Vector3.up * 1.4f;
 
         [TestCase(Class.Vanguard, SkillId.CleavingStrike)]
-        [TestCase(Class.Shadowblade, SkillId.PhantomArrow)]
+        [TestCase(Class.Shadowblade, SkillId.CleavingStrike)]
         [TestCase(Class.Spellweaver, SkillId.GlacialSpike)]
         public void StarterHitsAndRespectsCooldown(Class hero, SkillId primary)
         {
@@ -30,15 +30,19 @@ namespace Ashenfall.Tests.PlayMode
         }
 
         [Test]
-        public void DrawnArrowPiercesCollinearTargetsInOrder()
+        public void PiercingJavelinPiercesCollinearTargetsInOrder()
         {
             StartHero(Class.Shadowblade);
+            Game.ShowPanel(PanelId.Gems);
+            Game.Actions.Vault.EquipAbility(SkillSlot.Q, SkillId.SpectralThrow, SupportGemId.ConcentratedForce);
+            Game.ShowPanel(PanelId.None);
+            Assert.AreEqual(SupportGemId.ConcentratedForce, Hero.SkillBar[(int)SkillSlot.Q].Supports.Single());
             Game.Rig.Motor.Teleport(Vector3.back * 2);
             for (int i = 0; i < 3; i++) Targets[i].transform.position = Vector3.back * (6 + 3 * i);
             var hits = new List<IDamageable>();
             Game.Events.Subscribe<HitEvent>(e => hits.Add(e.Target));
             Look(Aim);
-            Assert.True(Game.Combat.TryPowerShot(Eye.position, Eye.forward, 1));
+            Assert.True(Game.Combat.TryCast(SkillSlot.Q, Eye.position, Eye.forward));
             Game.Combat.Tick(.6f);
             CollectionAssert.AreEqual(Targets, hits);
         }

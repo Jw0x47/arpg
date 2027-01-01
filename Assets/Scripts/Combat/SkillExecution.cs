@@ -84,12 +84,7 @@ namespace Ashenfall.Combat
             visuals?.Clear();
         }
 
-        public bool TryPowerShot(Vector3 origin, Vector3 direction, float draw) =>
-            MainHand == WeaponType.Bow && draw > 0 && TryCast(SkillSlot.LMB, origin, direction, Mathf.Clamp01(draw));
-
-        public bool TryCast(SkillSlot slot, Vector3 origin, Vector3 direction) => TryCast(slot, origin, direction, 0);
-
-        bool TryCast(SkillSlot slot, Vector3 origin, Vector3 direction, float bowDraw)
+        public bool TryCast(SkillSlot slot, Vector3 origin, Vector3 direction)
         {
             int i = (int)slot;
             if (slot != SkillSlot.LMB && (!VaultAbilityCatalog.IsAbilitySlot(slot) || !Hero.SkillBar[i].HasSkill))
@@ -97,11 +92,6 @@ namespace Ashenfall.Combat
             if (!IsAlive || Paused || Frozen || Blocking || Traveling || cooldown[i] > 0 ||
                 direction.sqrMagnitude < .001f) return false;
             var s = Preview(slot);
-            if (bowDraw > 0)
-            {
-                s.Pierce += 3;
-                s.Damage *= 1 + bowDraw * 1.5f;
-            }
             bool blood = Hero.Keystones.Contains(KeystoneId.BloodPact);
             if (blood ? Life <= s.Cost : Mana < s.Cost) return false;
             if (blood) Hero.Life -= s.Cost;
@@ -151,7 +141,7 @@ namespace Ashenfall.Combat
                     {
                         // Refresh only the temporary layer and consume it before equipment ward.
                         Hero.Ward -= coldWard;
-                        coldWard = MaxLife * .15f;
+                        coldWard = MaxLife * .10f;
                         Hero.Ward += coldWard;
                         coldWardTime = 3;
                     }
@@ -369,9 +359,9 @@ namespace Ashenfall.Combat
             s.Damage *= .66f;
             if (legendary)
             {
-                s.Skill = SkillId.PhantomArrow;
+                s.Skill = SkillId.SpectralThrow;
                 s.Flags |= HitFlags.LegendaryProc;
-                s.Radius = .2f;
+                s.Radius = .28f;
             }
             for (int sign = -1; sign <= 1; sign += 2)
                 Fire(s, point, Quaternion.AngleAxis(sign * 25, Vector3.up) * direction, target);

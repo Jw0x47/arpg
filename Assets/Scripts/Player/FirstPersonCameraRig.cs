@@ -15,7 +15,6 @@ namespace Ashenfall.Player
         public bool InputEnabled { get; private set; }
         public float Pitch { get; private set; }
         public float Trauma { get; private set; }
-        public float BowDraw { get; private set; }
         public float HunterSeconds { get; private set; }
         bool hunterEnabled;
         public bool HunterEnabled
@@ -84,7 +83,6 @@ namespace Ashenfall.Player
             if (!enabled)
             {
                 Combat?.SetBlocking(false);
-                BowDraw = 0;
                 Resume();
             }
             if (!Application.isPlaying || Application.isBatchMode) return;
@@ -175,18 +173,6 @@ namespace Ashenfall.Player
         void ReadSkills()
         {
             var eye = Camera.transform;
-            if (Combat.MainHand != WeaponType.Bow || Combat.Frozen || Combat.Traveling) BowDraw = 0;
-            else if (Input.GetKey(KeyCode.Mouse1) || Input.GetKey(KeyCode.C))
-            {
-                BowDraw = Mathf.MoveTowards(BowDraw, 1, Time.deltaTime * 2.8f);
-                return;
-            }
-            else if (BowDraw > 0)
-            {
-                Combat.TryPowerShot(eye.position, eye.forward, BowDraw);
-                BowDraw = 0;
-                return;
-            }
             foreach (var (key, slot) in Abilities)
                 if (Input.GetKey(key) && Combat.TryCast(slot, eye.position, eye.forward)) return;
             if (Input.GetKey(KeyCode.Mouse0)) Combat.TryCast(SkillSlot.LMB, eye.position, eye.forward);
@@ -199,14 +185,14 @@ namespace Ashenfall.Player
             Trauma = Mathf.Max(0, Trauma - dt * 1.85f);
             float intensity = Trauma * Trauma;
             float clock = Time.time * 50;
-            float target = Mathf.Clamp(Options.FieldOfView, 75, 110) + (Motor.Dashing ? 13 : Motor.Sprinting ? 5 : 0) - BowDraw * 19;
+            float target = Mathf.Clamp(Options.FieldOfView, 75, 110) + (Motor.Dashing ? 13 : Motor.Sprinting ? 5 : 0);
             Camera.fieldOfView = Mathf.Lerp(Camera.fieldOfView, target, dt * 13);
             bob = Mathf.Lerp(bob, Options.HeadBob && Motor.Grounded ? Mathf.Clamp01(Motor.Speed / 6) : 0, dt * 10);
             Camera.transform.localPosition = new Vector3(.022f * bob * Mathf.Cos(Motor.Stride),
                 1.62f + Motor.StepOffset + .035f * bob * Mathf.Sin(2 * Motor.Stride), 0);
             Camera.transform.localRotation = Quaternion.Euler(Pitch + intensity * 4 * Mathf.Sin(clock),
                 intensity * 3 * Mathf.Cos(1.33f * clock), roll * intensity * 11);
-            View.Animate(dt, Motor.Stride, bob, BowDraw);
+            View.Animate(dt, Motor.Stride, bob);
         }
     }
 }

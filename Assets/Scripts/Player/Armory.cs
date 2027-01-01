@@ -134,7 +134,8 @@ namespace Ashenfall.Player
             {
                 case WeaponType.Greatsword:
                 case WeaponType.Dagger:
-                    bool shortBlade = type == WeaponType.Dagger;
+                case WeaponType.Bow:
+                    bool shortBlade = type is WeaponType.Dagger or WeaponType.Bow;
                     float length = shortBlade ? .4f : .96f;
                     float width = shortBlade ? .11f : .16f;
                     Part(root, Edge,0,.19f + length/2,0,width,length,.055f,0,.54f);
@@ -176,19 +177,6 @@ namespace Ashenfall.Player
                     }
                     Part(root, Bone,0,h+.15f,-.065f,.038f,.096f,.04f,12);
                     break;
-                case WeaponType.Bow:
-                    for (int sign = -1; sign <= 1; sign += 2)
-                    {
-                        for (int i = 0; i < 5; i++)
-                        {
-                            float a = i * .29f;
-                            var limb = Part(root, i == 3 ? Brass : Leather,0, sign * (.22f + .57f * Mathf.Sin(a)),
-                                .1f - .57f * (1 - Mathf.Cos(a)), .07f-i*.008f,.205f,.07f);
-                            limb.localRotation = Quaternion.Euler(-sign * a * Mathf.Rad2Deg,0,0);
-                            Part(root, Aqua,0,limb.localPosition.y,limb.localPosition.z-.035f,.029f,.045f,.022f);
-                        }
-                    }
-                    break;
             }
         }
 
@@ -208,13 +196,6 @@ namespace Ashenfall.Player
             Part(root, Brass,0,0,.01f,.206f,.207f,.091f,45);
             Part(root, Plum,0,0,-.02f,.15f,.15f,.078f,45);
             Part(root, Ember,0,0,-.061f,.07f,.106f,.043f,45);
-        }
-
-        public void Arrow(Transform root)
-        {
-            Part(root, Bone,0,0,.45f,.017f,.9f,.017f).localRotation = Quaternion.Euler(90,0,0);
-            Part(root, Edge,0,0,.93f,.06f,.13f,.054f,0,.01f).localRotation = Quaternion.Euler(90,0,0);
-            Part(root, Plum,0,0,.06f,.055f,.14f,.04f).localRotation = Quaternion.Euler(90,0,0);
         }
 
         public static void Free(Object obj)

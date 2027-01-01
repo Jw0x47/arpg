@@ -204,6 +204,7 @@ namespace Ashenfall.Game
             EnsureBounties();
             Sound.ApplyOptions(Data.Options);
             Data.Stash = storage.LoadStash();
+            InventoryService.NormalizeStash(Data.Stash);
             bool stashError = storage.LastError != null;
             items = new ItemGenerator(save.Seed);
             rolls = new DeterministicRng(save.Seed ^ 8351);
