@@ -1,8 +1,7 @@
 namespace Ashenfall.Core
 {
     // Persisted IDs are append-only. Zero-based IDs also index equipment, currency and flask arrays.
-    public enum Class { Vanguard, Spellweaver, Shadowblade }
-    public enum Slot { MainHand, OffHand, Helm, Chest, Gloves, Boots, Belt, Amulet, RingLeft, RingRight }
+    public enum Slot { MainHand, OffHand, Helm, Chest, Gloves, Boots, Amulet, Ring, Bag, Magnet }
     public enum Rarity { Common, Magic, Rare, Legendary, Set, Mythic }
     public enum WeaponType { None, Greatsword, Axe, Warhammer, Dagger, Bow, Staff, Wand, HeaterShield, TowerShield }
     public enum Element { Physical, Fire, Cold, Lightning, Chaos }
@@ -54,6 +53,6 @@ namespace Ashenfall.Core
     public static class WeaponTypeExtensions
     {
         public static bool IsTwoHanded(this WeaponType weapon) =>
-            weapon is WeaponType.Greatsword or WeaponType.Warhammer or WeaponType.Staff;
+            weapon is WeaponType.Greatsword or WeaponType.Warhammer;
     }
 }

@@ -95,7 +95,7 @@ namespace Ashenfall.Combat
                 Ailment = s.Status, AilmentDuration = s.Status == Ailment.Freeze ? s.FreezeDuration : 3
             };
             var result = Deliver(target, hit);
-            if (proc || result.Evaded || result.Parried) return;
+            if (proc || result.Evaded) return;
 
             if (s.Interrupt && target is IMeleeInterruptible guard) guard.InterruptMelee();
 
@@ -159,16 +159,13 @@ namespace Ashenfall.Combat
         void React(CombatHitInfo hit, HitResult result)
         {
             if (!(new LegendaryContext { Hit = hit }).CanTrigger) return;
-            if (result.Parried && Has(FrostNovaOnParry))
+            if (result.Blocked && Has(FrostNovaOnParry) && frostBlockCooldown <= 0)
+            {
+                frostBlockCooldown = 2.5f;
                 Burst(Proc(SkillId.FrostNova, Element.Cold, 2, 6, Ailment.Freeze), transform.position + Vector3.up);
+            }
             if (!hit.Source) return;
             var attacker = hit.Source.GetComponentInParent<IDamageable>();
-            if (result.Parried && Valid(attacker))
-            {
-                if (attacker is IMeleeInterruptible guard) guard.InterruptMelee();
-                hit.Ailment = null;
-                ApplyStatus(attacker, hit, Ailment.Chill);
-            }
             if (result.Blocked && Has(ShockOnBlock)) ApplyStatus(attacker, hit, Ailment.Shock);
             if (Has(Thorns) && Valid(attacker))
             {

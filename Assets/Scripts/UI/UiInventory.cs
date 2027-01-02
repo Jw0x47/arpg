@@ -56,13 +56,13 @@ namespace Ashenfall.UI
             ItemData comparison=!ItemData.IsEmpty(selected) && equipped<0?h.Equipment[(int)selected.Slot]:null;
             Details(445,437,400,comparison,"EQUIPPED");
             Section(871,102,349,"CHARACTER STATS");
-            int start=page*17;
-            for(int i=start;i<Math.Min(start+17,Stats.Length);i++)
+            int start=page*18;
+            for(int i=start;i<Math.Min(start+18,Stats.Length);i++)
             {
-                int y=144+(i-start)*26;
-                if ((i-start)%2==0) Fill(871,y,349,26,A(Ink,.48f));
-                Label(884,y,222,26,Words(Stats[i]),15,Grey,Left);
-                Label(1098,y,109,26,StatValue(d.Stats,Stats[i]),16,White,Right,true);
+                int y=144+(i-start)*25;
+                if ((i-start)%2==0) Fill(871,y,349,25,A(Ink,.48f));
+                Label(884,y,222,25,Words(Stats[i]),15,Grey,Left);
+                Label(1098,y,109,25,StatValue(d.Stats,Stats[i]),16,White,Right,true);
             }
             for (int i=0;i<2;i++)
                 if (Button(871+i*179,598,170,31,i==0?"Core & defenses":"Offense & utility",page==i)) page=i;
@@ -87,17 +87,24 @@ namespace Ashenfall.UI
         void Bag(int x,int y)
         {
             var h=d.Hero;
-            Section(x,y,424,$"INVENTORY     {h.Inventory.Count} / 60                    {h.Gold:N0} GOLD");
+            Section(x,y,424,$"INVENTORY     {h.Inventory.Count} / {InventoryService.Capacity(h)}                    {h.Gold:N0} GOLD");
             Grid(x,y+43,h.Inventory,0,false);
             Label(x,y+298,424,29,$"Scrap  {h.Scrap}      •      Dust  {h.ArcaneDust}      •      Crystals  {h.VeiledCrystals}",16,Gold);
         }
 
         void Grid(int x,int y,List<ItemData> items,int start,bool other)
         {
-            for(int i=0;i<60;i++)
+            int capacity=other?GameLimits.BagSize:InventoryService.Capacity(d.Hero);
+            for(int i=0;i<GameLimits.BagSize;i++)
             {
                 int j=start+i;
                 float u=x+i%10*42.5f,v=y+i/10*42;
+                if (!other && j>=capacity)
+                {
+                    Frame(u,v,39,39,Ink,Tint(Grey,.16f));
+                    Dot(u+19.5f,v+19.5f,3,Tint(Grey,.4f));
+                    continue;
+                }
                 var item=Item(items,j);
                 if (ItemData.IsEmpty(item)) { Frame(u,v,39,39,Ink,Tint(Grey)); continue; }
                 bool hover=Over(u,v,39,39);
@@ -139,23 +146,34 @@ namespace Ashenfall.UI
             Label(x+54,y+29,width-65,24,$"{source} / {item.Rarity} • {Words(item.Slot)} • Lv {item.Level}" +
                 (item.Sockets == 0 ? "" : $" • {item.Sockets} sockets") +
                 (item.Locked ? " • LOCKED" : ""),14,item.Locked ? Gold : Grey,Left);
-            string basics="";
+            float columnWidth=(width-24)*.5f;
+            int baseCount=0;
             foreach(var id in Stats)
-                if (Read(item.BaseStats,id)!=0)
-                    basics+=(basics==""?"":"     ")+Words(id)+"  "+StatValue(item.BaseStats,id);
-            Label(x+13,y+58,width-26,23,basics,15,White,Left,true);
-            int rows=(item.Affixes.Count+1)/2;
+            {
+                float value=Read(item.BaseStats,id);
+                if (value==0) continue;
+                string label=Words(id).Replace(" Percent","");
+                Label(x+12+baseCount%2*columnWidth,y+57+baseCount/2*18,columnWidth-5,18,
+                    $"{label}  {StatValue(value,id)}",14,White,Left,true);
+                baseCount++;
+            }
+            int affixY=y+63+(baseCount+1)/2*18;
             for (int i=0;i<item.Affixes.Count;i++)
             {
                 var a=item.Affixes[i];
-                float w=(width-24)*.5f;
-                Label(x+12+(i%2)*w,y+83+i/2*21,w-5,21,$"{a.Value:+0.##;-0.##;0}  {Words(a.Stat)}",14,Teal,Left);
+                string sign=a.Value>0?"+":"";
+                string label=Words(a.Stat).Replace(" Percent","");
+                Label(x+12+i%2*columnWidth,affixY+i/2*19,columnWidth-5,19,
+                    $"{sign}{StatValue(a.Value,a.Stat)}  {label}",14,Teal,Left);
             }
-            int top=y+84+rows*21;
+            int top=affixY+(item.Affixes.Count+1)/2*19;
             foreach(var power in item.Powers)
             {
-                Label(x+13,top,width-26,24,d.PowerDescription?.Invoke(power)??Words(power),15,c,Left,true);
-                top+=24;
+                string description=power==LegendaryPower.FrostNovaOnParry
+                    ? "Frost Nova on block • 2.5s cooldown"
+                    : d.PowerDescription?.Invoke(power)??Words(power);
+                Label(x+13,top,width-26,20,description,15,c,Left,true);
+                top+=20;
             }
             string lore=string.IsNullOrEmpty(item.SetId)?item.Lore:item.SetId+"   "+item.Lore;
             Label(x+13,top,width-26,y+231-top,lore,13,Grey,TextAnchor.MiddleLeft,false,true);
@@ -324,12 +342,16 @@ namespace Ashenfall.UI
         static string Price(ItemData item,Func<ItemData,int> price) =>
             ItemData.IsEmpty(item)||price==null?"":$"   /   {price(item)} gold";
 
-        static string StatValue(StatBlock block,StatId id)
+        static string StatValue(StatBlock block,StatId id) => StatValue(Read(block,id),id);
+
+        static string StatValue(float value,StatId id)
         {
+            if (id==StatId.InventorySlots) return value.ToString("0");
+            if (id==StatId.PickupRadius) return value.ToString("0.##")+"m";
             string suffix=id==StatId.CritMultiplier?"x":
                 id.ToString().EndsWith("Percent") || id is StatId.CritChance or StatId.BlockChance or StatId.LifeLeech ||
                 (id>=StatId.FireResistance && id<=StatId.ResistanceCap)?"%":"";
-            return Read(block,id).ToString("0.##")+suffix;
+            return value.ToString("0.##")+suffix;
         }
 
         static float Read(StatBlock s,StatId id) => id switch
@@ -367,6 +389,9 @@ namespace Ashenfall.UI
             StatId.AreaPercent => s.AreaPercent,
             StatId.CooldownRecoveryPercent => s.CooldownRecoveryPercent,
             StatId.ItemRarityPercent => s.ItemRarityPercent,
+            StatId.InventorySlots => s.InventorySlots,
+            StatId.PickupRadius => s.PickupRadius,
+            StatId.PlunderBonusPercent => s.PlunderBonusPercent,
             _ => 0
         };
     }

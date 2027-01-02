@@ -124,8 +124,8 @@ namespace Ashenfall.Presentation
         void Hit(HitEvent e)
         {
             if (e.Result.Evaded || (e.Hit.Flags & HitFlags.DamageOverTime) != 0) return;
-            bool heavy = e.Result.Parried || (e.Hit.Flags & HitFlags.Critical) != 0;
-            Burst(e.Hit.Point, e.Result.Parried ? Color.white : Flame(e.Hit.Element),
+            bool heavy = e.Result.Blocked || (e.Hit.Flags & HitFlags.Critical) != 0;
+            Burst(e.Hit.Point, e.Result.Blocked ? Color.white : Flame(e.Hit.Element),
                 heavy ? 27 : 11, -e.Hit.Direction);
         }
 

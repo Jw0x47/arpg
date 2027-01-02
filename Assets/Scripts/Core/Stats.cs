@@ -38,6 +38,9 @@ namespace Ashenfall.Core
         AreaPercent,
         CooldownRecoveryPercent,
         ItemRarityPercent,
+        InventorySlots,
+        PickupRadius,
+        PlunderBonusPercent,
     }
 
     // Additive bonuses. Chance, resistance, leech and percent fields use percentage points.
@@ -78,6 +81,9 @@ namespace Ashenfall.Core
         public float AreaPercent;
         public float CooldownRecoveryPercent;
         public float ItemRarityPercent;
+        public float InventorySlots;
+        public float PickupRadius;
+        public float PlunderBonusPercent;
 
         public static StatBlock Baseline => new StatBlock
         {
@@ -122,6 +128,9 @@ namespace Ashenfall.Core
                 case StatId.AreaPercent: AreaPercent += value; break;
                 case StatId.CooldownRecoveryPercent: CooldownRecoveryPercent += value; break;
                 case StatId.ItemRarityPercent: ItemRarityPercent += value; break;
+                case StatId.InventorySlots: InventorySlots += value; break;
+                case StatId.PickupRadius: PickupRadius += value; break;
+                case StatId.PlunderBonusPercent: PlunderBonusPercent += value; break;
                 default: throw new ArgumentOutOfRangeException(nameof(id));
             }
         }
@@ -161,6 +170,9 @@ namespace Ashenfall.Core
             AreaPercent = a.AreaPercent + b.AreaPercent,
             CooldownRecoveryPercent = a.CooldownRecoveryPercent + b.CooldownRecoveryPercent,
             ItemRarityPercent = a.ItemRarityPercent + b.ItemRarityPercent,
+            InventorySlots = a.InventorySlots + b.InventorySlots,
+            PickupRadius = a.PickupRadius + b.PickupRadius,
+            PlunderBonusPercent = a.PlunderBonusPercent + b.PlunderBonusPercent,
         };
     }
 
@@ -207,6 +219,14 @@ namespace Ashenfall.Core
         }
 
         // Keep entropy per defender, initially seeded in [0, 1).
+        public static bool Block(float blockChance, ref float entropy)
+        {
+            entropy += Mathf.Min(.75f, Mathf.Max(0f, blockChance) * .01f);
+            if (entropy < 1) return false;
+            entropy -= 1;
+            return true;
+        }
+
         public static bool Evade(float evasion, float accuracy, ref float entropy)
         {
             if (evasion <= 0) return false;

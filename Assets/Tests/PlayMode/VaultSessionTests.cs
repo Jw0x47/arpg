@@ -119,7 +119,7 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(true)]
         public void DeathBeforeExtractionVoidsRewardAndRespectsHardcore(bool hardcore)
         {
-            StartHero(Class.Vanguard, hardcore);
+            StartHero(hardcore);
             Assert.True(Game.OpenVault(0, VaultObjectiveKind.Monoliths));
             IgniteMonoliths();
             Use(Cache(VaultChestKind.Wooden));
@@ -214,7 +214,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void BountyRerollsChangeTasksAndOnlyTheTablePaysOnceAcrossReloads()
         {
-            StartHero(Class.Vanguard, seed: 0);
+            StartHero(seed: 0);
             Assert.AreEqual(3, Hero.Bounties.Select(b => b.Kind).Distinct().Count());
             Assert.False(Game.RerollBounty(0));
             Use(WorldObjectKind.BountyTable);
@@ -264,33 +264,27 @@ namespace Ashenfall.Tests.PlayMode
             Assert.Zero(Hero.Bounties[index].Progress);
         }
 
-        static void Fill(List<ItemData> items, ItemGenerator generator)
+        static void Fill(List<ItemData> items, ItemGenerator generator, int capacity = GameLimits.BagSize)
         {
-            while (items.Count < GameLimits.BagSize) items.Add(generator.Generate(1, Rarity.Common));
+            while (items.Count < capacity) items.Add(generator.Generate(1, Rarity.Common));
         }
 
         string[] AllIds() => Hero.Equipment.Where(i => !ItemData.IsEmpty(i)).Concat(Hero.Inventory)
             .Concat(Hero.PendingItems).Concat(Game.Data.Stash.Tabs.SelectMany(t => t.Items)).Select(i => i.Id).ToArray();
 
         [UnityTest]
-        public IEnumerator LegacyTwoHandedSaveWithNoBagOrStashSpaceRecoversShieldExactlyOnce()
+        public IEnumerator TwoHandedSaveWithNoBagOrStashSpaceRecoversShieldExactlyOnce()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             var generator = new ItemGenerator(314);
             var shield = Hero.Equipment[(int)Slot.OffHand];
             Hero.Equipment[(int)Slot.MainHand] = generator.Legendary(1, LegendaryPower.MagmaWaveOnSlam);
-            Fill(Hero.Inventory, generator);
+            Fill(Hero.Inventory, generator, InventoryService.Capacity(Hero));
             foreach (var tab in Game.Data.Stash.Tabs) Fill(tab.Items, generator);
             var ids = AllIds();
             var storage = new SaveManager();
             Assert.True(storage.SaveStash(Game.Data.Stash));
             Assert.True(Game.ReturnToTitle());
-            // Remove the trailing v2 character fields to load an actual pre-vault document.
-            string path = Path.Combine(storage.DirectoryPath, "slot-0.json");
-            string json = File.ReadAllText(path);
-            int start = json.LastIndexOf(',', json.IndexOf("\"Bounties\""));
-            int end = json.LastIndexOf('}', json.IndexOf("\"Options\""));
-            File.WriteAllText(path, json.Remove(start, end - start));
             Assert.True(Game.Continue(0));
             Assert.True(ItemData.IsEmpty(Hero.Equipment[(int)Slot.OffHand]));
             Assert.AreEqual(shield.Id, Hero.PendingItems.Single().Id);
@@ -341,7 +335,7 @@ namespace Ashenfall.Tests.PlayMode
         public IEnumerator InterruptedSummaryThenFullBagClaimSurvivesTwoColdStarts()
         {
             Enter();
-            Fill(Hero.Inventory, new ItemGenerator(930));
+            Fill(Hero.Inventory, new ItemGenerator(930), InventoryService.Capacity(Hero));
             var ids = AllIds().ToList();
             IgniteMonoliths();
             Use(Prop(ExtractionPortal));

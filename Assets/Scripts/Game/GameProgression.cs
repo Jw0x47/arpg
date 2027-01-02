@@ -82,8 +82,7 @@ namespace Ashenfall.Game
             Data.ExperienceFraction = (float)Hero.Experience / ProgressionService.RequiredXP(Hero);
             Data.RiftProgress = World.RiftProgress;
             Data.Prompt = World.Focus(eye)?.Prompt;
-            Data.Status = Combat.Frozen ? "Frozen" : Combat.Parrying ? "Parry" :
-                Combat.Blocking ? "Guarding" : World.FortuneActive ? "Fortune" :
+            Data.Status = Combat.Frozen ? "Frozen" : World.FortuneActive ? "Fortune" :
                 Hero.PendingItems.Count > 0 ? $"{Hero.PendingItems.Count} reserved • Free bag space" :
                 Hero.PassivePoints > 0 ? "P   •   Passive points available" :
                 Hero.Act == ActId.Sanctuary ? "J   Vault Altar    /    G   Interact" : null;

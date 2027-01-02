@@ -28,7 +28,7 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(-30f, 2.725f, 3.983717f)]
         public void AimDashIgnoresStrafeAndLiftsOnlyAboveHorizon(float pitch, float height, float horizontal)
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             var start = Vector3.up * 40;
             Motor.Teleport(start);
             Game.Rig.SetLook(90, pitch);
@@ -47,7 +47,7 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(true, 2)]
         public void JumpBudgetResetsOnlyOnLanding(bool tempest, int jumps)
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             if (tempest) Hero.Keystones.Add(KeystoneId.TempestStep);
             for (int i = 0; i < 10; ++i) Step();
             Assert.True(Motor.Grounded);
@@ -71,7 +71,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void MantleRequiresHeadroomAndClimbsSmoothly()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             var start = Vector3.up * 40;
             void Box(Vector3 center, Vector3 size)
             {
@@ -107,7 +107,7 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(144)]
         public void ContactWithGeneratedPadLaunchesThirteenMetresOnceAndLandingIsSafe(int hz)
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Assert.True(Game.OpenVault(0));
             var pad = Game.Layout.Updrafts.First(p => p.RoomIndex == 0);
             int events = 0;
@@ -148,7 +148,7 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(13, true)]
         public void LeapOnlyHitsDistantDummyWhenPlungingAndAfterTouchdown(int height, bool farHit)
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             var near = Game.World.Targets[0];
             var far = Game.World.Targets[1];
             var origin = Game.Layout.PlayerSpawn;
@@ -171,7 +171,7 @@ namespace Ashenfall.Tests.PlayMode
         {
             int seed = Enumerable.Range(0, 50).First(i => VaultChallenges.GenerateBingo(i)
                 .Tiles.Any(t => t.Kind == VaultProgressKind.Updrafts));
-            StartHero(Class.Vanguard);
+            StartHero();
             Assert.True(Game.OpenVault(seed));
             var map = Game.Layout;
             foreach (var poi in map.Pois)
@@ -197,7 +197,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void ControllerWalksAllGeneratedStairsWithoutJumpingOrMantling()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Assert.True(Game.OpenVault(0));
             foreach (var room in Game.Layout.Rooms)
             foreach (var (x, y, z, endY, endZ) in new[] {
@@ -222,7 +222,7 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(-9, 6.5f, 1, 13, 16)]
         public void MeleePursuitClimbsThePhysicalRamp(int x, float from, int z, float to, int goalZ)
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Assert.True(Game.OpenVault(0));
             var center = Game.Layout.Rooms[1].Center;
             Motor.Teleport(center + new Vector3(x, to, goalZ));

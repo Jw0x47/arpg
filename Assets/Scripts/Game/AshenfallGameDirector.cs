@@ -128,6 +128,7 @@ namespace Ashenfall.Game
             for (int i = 0; i < Data.Saves.Length; i++)
             {
                 Data.Saves[i] = storage.Load(i);
+                Data.SaveErrors[i] = Data.Saves[i] == null && storage.HasSlotFile(i) ? storage.LastError : null;
                 if (storage.LastError != null) UI.Notify($"Slot {i+1} could not be read. {storage.LastError}");
             }
             Sound.ApplyOptions(Data.Options);
@@ -143,7 +144,7 @@ namespace Ashenfall.Game
         public bool NewGame(int slot, string name = "Wayfarer", bool hardcore = false, int? seed = null)
         {
             if (State != GameState.Title || (uint)slot >= GameLimits.SaveSlots ||
-                storage.Load(slot) != null) return false;
+                storage.HasSlotFile(slot)) return false;
             string cleanName = string.IsNullOrWhiteSpace(name) ? "Wayfarer" : name.Trim();
             if (cleanName.Length > 18) cleanName = cleanName[..18];
             var data = new SaveData
@@ -155,9 +156,6 @@ namespace Ashenfall.Game
             StartHero(data);
             return true;
         }
-
-        public bool NewGame(int slot, Class _, bool hardcore = false, int? seed = null) =>
-            NewGame(slot, "Wayfarer", hardcore, seed);
 
         public bool Continue(int slot)
         {
@@ -174,6 +172,7 @@ namespace Ashenfall.Game
             if (State != GameState.Title || (uint)slot >= Data.Saves.Length) return false;
             if (!storage.Delete(slot)) return StorageError();
             Data.Saves[slot] = null;
+            Data.SaveErrors[slot] = null;
             return true;
         }
 
@@ -202,11 +201,10 @@ namespace Ashenfall.Game
             Data.Hero = save.Character;
             Data.Options = save.Options;
             InventoryService.ResolveHands(Hero);
-            MigrateKit();
+            RestoreKit();
             EnsureBounties();
             Sound.ApplyOptions(Data.Options);
             Data.Stash = storage.LoadStash();
-            InventoryService.NormalizeStash(Data.Stash);
             bool stashError = storage.LastError != null;
             items = new ItemGenerator(save.Seed);
             rolls = new DeterministicRng(save.Seed ^ 8351);
@@ -266,7 +264,9 @@ namespace Ashenfall.Game
             World = WorldRuntime.Build(Layout, Events, new WorldHooks
             {
                 Player = Rig.transform, Npc = BuildNpc, Spawn = spawn => Monsters.Spawn(spawn),
-                Pickup = Pickup, CanAutoPickup = () => Running && Hero.Inventory.Count < GameLimits.BagSize, Notify = UI.Notify,
+                Pickup = Pickup, CanAutoPickup = () => Running && Hero.Inventory.Count < InventoryService.Capacity(Hero),
+                PickupRadius = () => Mathf.Clamp(GameLimits.BasePickupRadius + Data.Stats.PickupRadius, .5f, 12f),
+                Notify = UI.Notify,
                 PatronCompleted = PatronCompleted, BrazierCompleted = BrazierCompleted
             });
             World.SetFilter(Hero.LootFilter);

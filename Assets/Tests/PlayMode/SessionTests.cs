@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Linq;
+using System.IO;
 using Ashenfall.Core;
 using Ashenfall.Items;
+using Ashenfall.Persistence;
 using Ashenfall.Player;
 using Ashenfall.World;
 using NUnit.Framework;
@@ -12,10 +14,26 @@ namespace Ashenfall.Tests.PlayMode
 {
     public sealed class SessionTests : MainSceneFixture
     {
+        [Test]
+        public void LegacySlotRequiresDeletionBeforeCharacterCreation()
+        {
+            StartHero();
+            var storage = new SaveManager();
+            File.WriteAllText(Path.Combine(storage.DirectoryPath, "slot-1.json"),
+                JsonUtility.ToJson(new SaveData { Version = 1 }));
+            Assert.True(Game.ReturnToTitle());
+            Assert.AreEqual("Incompatible legacy save. Delete slot to reuse.", Game.Data.SaveErrors[1]);
+            Assert.False(Game.Continue(1));
+            Assert.False(Game.NewGame(1));
+            Assert.True(Game.Delete(1));
+            Assert.Null(Game.Data.SaveErrors[1]);
+            Assert.True(Game.NewGame(1));
+        }
+
         [UnityTest]
         public IEnumerator PauseFreezesLiveProjectileAndReloadClearsOldSession()
         {
-            StartHero(Class.Spellweaver, seed: -395);
+            StartHero(seed: -395);
             var oldRig = Game.Rig;
             var oldWorld = Game.World;
             var oldBus = Game.Events;
@@ -56,16 +74,16 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void HardcoreMemorialSurvivesReloadAndRequiresDeletion()
         {
-            StartHero(Class.Shadowblade, true, 2);
+            StartHero(true, 2);
             Assert.IsTrue(Damage(10000).Killed);
             Assert.AreEqual(GameState.Dead, Game.State);
             Assert.IsFalse(Game.Respawn());
             Assert.IsTrue(Game.ReturnToTitle());
             Assert.IsTrue(Game.Data.Saves[2].Character.IsDead);
             Assert.IsFalse(Game.Continue(2));
-            Assert.IsFalse(Game.NewGame(2, Class.Spellweaver));
+            Assert.IsFalse(Game.NewGame(2));
             Assert.IsTrue(Game.Delete(2));
-            StartHero(Class.Spellweaver, slot: 2);
+            StartHero(slot: 2);
             Assert.IsTrue(Game.Combat.IsAlive);
         }
 
@@ -73,7 +91,7 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(false)]
         public void NormalDeathRestoresAtHub(bool resumeFromTitle)
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Damage(40);
             Assert.True(Game.Combat.UseFlask(FlaskId.Crimson));
             Assert.IsTrue(Damage(10000).Killed);
@@ -95,7 +113,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void TradingAndStashTransfersPersistOnceAcrossCharacters()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Use(Game.World.Objects.Single(o => o.name == "Quartermaster"));
             Game.Actions.Buy(Game.Data.Stock.FindIndex(i => i.Rarity == Rarity.Magic));
             var bought = Hero.Inventory.Single();
@@ -112,7 +130,7 @@ namespace Ashenfall.Tests.PlayMode
             for (int tab = 0; tab < 3; tab++) Game.Actions.Deposit(tab, 0);
             Assert.IsEmpty(Hero.Inventory);
             Assert.IsTrue(Game.ReturnToTitle());
-            StartHero(Class.Shadowblade, slot: 1);
+            StartHero(slot: 1);
             Use(WorldObjectKind.Stash);
             for (int tab = 0; tab < 3; tab++) Game.Actions.Withdraw(tab, 0);
             CollectionAssert.AreEqual(ids, Hero.Inventory.Select(i => i.Id));
@@ -128,7 +146,7 @@ namespace Ashenfall.Tests.PlayMode
         [UnityTest]
         public IEnumerator ChestDropLandsCanBeFilteredAndCollectedOnlyOnce()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Assert.True(Game.OpenVault(0));
             Game.Monsters.AutoTick = false;
             Use(Game.World.Objects.First(o => o.VaultKind == VaultInteractionKind.Chest && o.Available));

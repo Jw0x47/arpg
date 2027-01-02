@@ -7,6 +7,19 @@ namespace Ashenfall.Tests.EditMode
     public class StatAndRandomTests
     {
         [Test]
+        public void BlockEntropyCapsChanceAtSeventyFivePercent()
+        {
+            float entropy = .5f;
+            Assert.False(StatMath.Block(-20, ref entropy));
+            Assert.AreEqual(.5f, entropy);
+            int blocked = 0;
+            for (int i = 0; i < 100; i++)
+                if (StatMath.Block(120, ref entropy)) blocked++;
+            Assert.AreEqual(75, blocked);
+            Assert.AreEqual(.5f, entropy);
+        }
+
+        [Test]
         public void EveryAffixMapsToAnAdditiveStat()
         {
             foreach (StatId id in Enum.GetValues(typeof(StatId)))

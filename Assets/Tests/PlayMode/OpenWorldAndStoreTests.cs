@@ -39,7 +39,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void OutdoorCourtyardsAndTwentyFourMetreCausewaysHaveOpenSky()
         {
-            StartHero(Class.Vanguard, seed: 0);
+            StartHero(seed: 0);
             Assert.True(Game.OpenVault(0, VaultObjectiveKind.Monoliths, VaultTheme.VerdantOvergrowth));
 
             // Entry spawn courtyard has open sky overhead.
@@ -96,7 +96,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void EveryNonEntryTemplateHasRoofedSubCryptAndEnclosedBuildingWithNavigatorPath()
         {
-            StartHero(Class.Vanguard, seed: 0);
+            StartHero(seed: 0);
             var verifiedTemplates = new HashSet<VaultRoomTemplate>();
             bool verifiedBoss = false;
 
@@ -173,7 +173,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void ZeroFloorHolesUnderStairsAndEveryUpdraftReachesThirteenMetreSkyTerrace()
         {
-            StartHero(Class.Vanguard, seed: 0);
+            StartHero(seed: 0);
             var verifiedTemplates = new HashSet<VaultRoomTemplate>();
             bool verifiedEntry = false;
             bool verifiedBoss = false;
@@ -291,7 +291,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void QuartermasterSellBulkAndItemLockRespectPendingAndPersist()
         {
-            StartHero(Class.Vanguard, seed: 701);
+            StartHero(seed: 701);
             var gen = new ItemGenerator(404);
             var c0 = gen.Generate(1, Rarity.Common);
             var m0 = gen.Generate(1, Rarity.Magic);
@@ -306,11 +306,11 @@ namespace Ashenfall.Tests.PlayMode
             Assert.True(InventoryService.TryAdd(Hero, r0));
             Assert.True(InventoryService.TryAdd(Hero, lLocked));
             Assert.True(InventoryService.TryAdd(Hero, l0));
-            while (Hero.Inventory.Count < GameLimits.BagSize)
+            while (Hero.Inventory.Count < InventoryService.Capacity(Hero))
                 Assert.True(InventoryService.TryAdd(Hero, gen.Generate(1, Rarity.Common)));
             var pending = gen.Generate(3, Rarity.Rare);
             Hero.PendingItems.Add(pending);
-            Assert.AreEqual(GameLimits.BagSize, Hero.Inventory.Count);
+            Assert.AreEqual(InventoryService.Capacity(Hero), Hero.Inventory.Count);
 
             Use(Game.World.Objects.Single(o => o.name == "Quartermaster"));
             Assert.AreEqual(PanelId.Vendor, Game.UI.Panel);
@@ -324,12 +324,12 @@ namespace Ashenfall.Tests.PlayMode
             int goldBefore = Hero.Gold;
             Game.Actions.Sell(2);
             Assert.AreEqual(goldBefore, Hero.Gold);
-            Assert.AreEqual(GameLimits.BagSize, Hero.Inventory.Count);
+            Assert.AreEqual(InventoryService.Capacity(Hero), Hero.Inventory.Count);
             Assert.AreSame(mLocked, Hero.Inventory[2]);
 
             // SellBulk(Magic) matches preview, skips locked Magic, and delivers PendingItems.
             var (magicCount, magicGold) = InventoryService.PreviewSellBulk(Hero, Rarity.Magic);
-            Assert.AreEqual(56, magicCount);
+            Assert.AreEqual(InventoryService.Capacity(Hero) - 4, magicCount);
             goldBefore = Hero.Gold;
             Game.Actions.SellBulk(Rarity.Magic);
             Assert.AreEqual(goldBefore + magicGold, Hero.Gold);
@@ -370,7 +370,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void BromSalvageBulkAndItemLockRespectMaterialsOrbsAndPending()
         {
-            StartHero(Class.Vanguard, seed: 702);
+            StartHero(seed: 702);
             var gen = new ItemGenerator(505);
             var c0 = gen.Generate(1, Rarity.Common);
             var m0 = gen.Generate(2, Rarity.Magic);
@@ -385,7 +385,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.True(InventoryService.TryAdd(Hero, r0));
             Assert.True(InventoryService.TryAdd(Hero, l0));
             Assert.True(InventoryService.TryAdd(Hero, lLocked));
-            while (Hero.Inventory.Count < GameLimits.BagSize)
+            while (Hero.Inventory.Count < InventoryService.Capacity(Hero))
                 Assert.True(InventoryService.TryAdd(Hero, gen.Generate(1, Rarity.Common)));
             var pending = gen.Generate(3, Rarity.Rare);
             Hero.PendingItems.Add(pending);
@@ -408,7 +408,7 @@ namespace Ashenfall.Tests.PlayMode
 
             // Single Salvage rejects locked item.
             Game.Actions.Salvage(2);
-            Assert.AreEqual(GameLimits.BagSize, Hero.Inventory.Count);
+            Assert.AreEqual(InventoryService.Capacity(Hero), Hero.Inventory.Count);
             Assert.AreEqual(startScrap, Hero.Scrap);
             Assert.AreEqual(startOrbs, Hero.Currency.Sum());
 

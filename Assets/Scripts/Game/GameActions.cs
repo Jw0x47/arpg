@@ -130,8 +130,8 @@ namespace Ashenfall.Game
             Save = () => { if (Save()) UI.Notify("Journey saved."); },
             ApplyOptions = ApplyOptions,
             Travel = act => Travel(act),
-            Equip = i => Feedback(At(PanelId.Inventory) && InventoryService.TryEquip(Hero, i, Events), "Check the slot. Two-handed weapons need both hands."),
-            Unequip = slot => Feedback(At(PanelId.Inventory) && InventoryService.TryUnequip(Hero, slot, Events), "No room in bag."),
+            Equip = i => Feedback(At(PanelId.Inventory) && InventoryService.TryEquip(Hero, i, Events), "Check bag capacity and equipment slots. Two-handed weapons need both hands."),
+            Unequip = slot => Feedback(At(PanelId.Inventory) && InventoryService.TryUnequip(Hero, slot, Events), "Unequipping this item would exceed bag capacity."),
             Craft = (i, orb, essence) => Feedback(At(PanelId.Crafting) && items.Craft(Hero, i, orb, essence),
                 "That orb cannot modify the selected item.", "Craft complete."),
             Salvage = i => Feedback(At(PanelId.Crafting) && items.Salvage(Hero, i), "Select gear to salvage.", "Materials recovered."),
@@ -183,12 +183,12 @@ namespace Ashenfall.Game
             else Current.Options = Rig.Options = options;
         }
 
-        void MigrateKit()
+        void RestoreKit()
         {
-            // Reset obsolete slots and unlock the roster, then replay valid custom choices.
+            // Refresh weapon and potion slots, then restore valid ability choices.
             var saved = (GemLinkState[])Hero.SkillBar.Clone();
             VaultAbilityCatalog.ApplyDefaults(Hero);
-            foreach (var slot in new[] { SkillSlot.Q, SkillSlot.E, SkillSlot.F })
+            foreach (var slot in new[] { SkillSlot.RMB, SkillSlot.Q, SkillSlot.E, SkillSlot.F })
             {
                 var link = saved[(int)slot];
                 if (link.HasSkill && link.Supports.Count == 1)

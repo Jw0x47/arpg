@@ -28,7 +28,7 @@ namespace Ashenfall.Core
     public struct HitResult
     {
         public float DamageDealt, Absorbed;
-        public bool Evaded, Blocked, Parried, Killed;
+        public bool Evaded, Blocked, Killed;
     }
 
     public interface IDamageable

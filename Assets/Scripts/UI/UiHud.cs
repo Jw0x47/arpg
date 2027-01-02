@@ -173,7 +173,7 @@ namespace Ashenfall.UI
                 int x=426+index*72,i=(int)slot;
                 Frame(x,584,68,93,Tint(c,.17f),Tint(c,.7f));
                 Icon(icon,x+16,608,36,c);
-                if(d.Cooldowns[i]>0 && slot!=SkillSlot.R && slot!=SkillSlot.RMB)
+                if(d.Cooldowns[i]>0 && slot!=SkillSlot.R)
                 {
                     Image(art.Sweep(d.Cooldowns[i]/Mathf.Max(.01f,d.CooldownDurations[i])),
                         x+1,585,66,91,A(Ink,.8f));
@@ -184,17 +184,16 @@ namespace Ashenfall.UI
                 Label(x+2,651,64,23,name,14,White);
             }
             Tile(0,SkillSlot.LMB,"Weapon",UiArt.Gear(Slot.MainHand,Weapon),Gold);
-            Tile(1,SkillSlot.RMB,"Guard",UiArt.Shield,White);
             for(int i=0;i<AbilitySlots.Length;i++)
             {
                 var slot=AbilitySlots[i];
                 var gem=h.SkillBar[(int)slot];
-                string name=gem.Skill switch
+                string name=!gem.HasSkill?"Empty":gem.Skill switch
                 {
                     SkillId.LeapSlam=>"Leap", SkillId.FrostNova=>"Nova", SkillId.Fireball=>"Fireball",
                     SkillId.SpectralThrow=>"Javelin", SkillId.ArcaneBlink=>"Blink", SkillId.ChainLightning=>"Chain", _=>"Empty"
                 };
-                Tile(2+i,slot,name,AbilityIcon(gem.Skill),AbilityColor(gem.Skill));
+                Tile(1+i,slot,name,gem.HasSkill?AbilityIcon(gem.Skill):UiArt.Circle,gem.HasSkill?AbilityColor(gem.Skill):Grey);
             }
             int charges=h.FlaskCharges[0];
             Tile(5,SkillSlot.R,$"Potion {charges}/3",UiArt.Flask,charges>0?Red:Grey);

@@ -20,6 +20,8 @@ namespace Ashenfall.Persistence
         }
 
         string SlotPath(int slot) => Path.Combine(DirectoryPath, $"slot-{slot}.json");
+        public bool HasSlotFile(int slot) => (uint)slot < GameLimits.SaveSlots && File.Exists(SlotPath(slot));
+
         string StashPath => Path.Combine(DirectoryPath, "stash.json");
 
         public static bool CanPlay(SaveData data) =>
@@ -31,7 +33,9 @@ namespace Ashenfall.Persistence
             if ((uint)slot >= GameLimits.SaveSlots) return null;
             // JsonUtility constructs field initializers even for "{}". Require explicit fields on disk.
             var blank = new SaveData { Version = -1, SlotIndex = -1, Character = null, Options = null };
-            return Read(SlotPath(slot), blank, data => data.SavedUtcTicks > 0 && Valid(data, slot));
+            return Read(SlotPath(slot), blank, data =>
+                data.Version != SaveData.CurrentVersion ? Fail("Incompatible legacy save. Delete slot to reuse.") :
+                data.SavedUtcTicks > 0 && Valid(data, slot));
         }
 
         public bool Save(SaveData data)
@@ -61,14 +65,19 @@ namespace Ashenfall.Persistence
         public SharedStashData LoadStash()
         {
             LastError = null;
-            return Read(StashPath, new SharedStashData { Tabs = null }, ValidStash) ?? new SharedStashData();
+            var stash = Read(StashPath, new SharedStashData { Version = 0, Tabs = null },
+                data => data.Version != SharedStashData.CurrentVersion || ValidStash(data));
+            if (stash == null) return new SharedStashData();
+            if (stash.Version == SharedStashData.CurrentVersion) return stash;
+            LastError = null;
+            return new SharedStashData();
         }
 
         public bool SaveStash(SharedStashData stash)
         {
             LastError = null;
             if (!ValidStash(stash)) return Fail("Invalid shared stash.");
-            Read(StashPath, new SharedStashData { Tabs = null }, ValidStash);
+            LoadStash();
             return LastError == null && Write(StashPath, stash);
         }
 
@@ -88,7 +97,7 @@ namespace Ashenfall.Persistence
                 var json = File.ReadAllText(path);
                 JsonUtility.FromJsonOverwrite(json, data);
                 if (data != null && valid(data)) return data;
-                Fail("Invalid or unsupported save file.");
+                LastError ??= "Invalid or unsupported save file.";
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }
@@ -144,7 +153,7 @@ namespace Ashenfall.Persistence
                 !UniqueIds(c.Skills, 18) || !UniqueIds(c.Supports, 12) || !UniqueIds(c.Keystones, 6) ||
                 !UniqueIds(c.Waypoints, 5) || !UniqueIds(c.DefeatedBosses, 4)) return false;
 
-            // Missing on v1 characters. Unity can also create a blank inline object for null.
+            // Unity can materialize a blank inline object for null.
             c.PendingItems ??= new List<ItemData>();
             c.Bounties ??= new List<BountyData>();
             if (c.PendingVaultSummary is { CrateEarned: false }) c.PendingVaultSummary = null;
@@ -168,13 +177,13 @@ namespace Ashenfall.Persistence
             var ids = new HashSet<string>();
             foreach (var item in c.Equipment)
                 if (!ItemData.IsEmpty(item) && !ValidItem(item, ids)) return false;
-            return c.Inventory.TrueForAll(item => ValidItem(item, ids)) &&
+            return c.Inventory.Count <= c.BagCapacity() && c.Inventory.TrueForAll(item => ValidItem(item, ids)) &&
                 c.PendingItems.TrueForAll(item => ValidItem(item, ids));
         }
 
         static bool ValidStash(SharedStashData stash)
         {
-            if (stash?.Tabs?.Length != GameLimits.StashTabs) return false;
+            if (stash?.Version != SharedStashData.CurrentVersion || stash.Tabs?.Length != GameLimits.StashTabs) return false;
             var ids = new HashSet<string>();
             foreach (var tab in stash.Tabs)
                 if (tab?.Items == null || tab.Items.Count > GameLimits.BagSize ||
@@ -187,6 +196,6 @@ namespace Ashenfall.Persistence
             (uint)item.Rarity <= (uint)Rarity.Mythic && (uint)item.Weapon <= (uint)WeaponType.TowerShield &&
             item.Level >= 1 && item.Level <= GameLimits.MaxLevel + GameLimits.MaxTier &&
             UniqueIds(item.Powers, 24) && item.Powers.Count <= 2 && item.Affixes != null &&
-            item.Affixes.Count <= 6 && item.Affixes.TrueForAll(a => a != null && (uint)a.Stat <= (uint)StatId.ItemRarityPercent);
+            item.Affixes.Count <= 6 && item.Affixes.TrueForAll(a => a != null && (uint)a.Stat <= (uint)StatId.PlunderBonusPercent);
     }
 }

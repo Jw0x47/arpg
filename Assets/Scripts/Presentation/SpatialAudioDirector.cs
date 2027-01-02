@@ -245,8 +245,8 @@ namespace Ashenfall.Presentation
             if (e.Result.Evaded || (e.Hit.Flags & HitFlags.DamageOverTime) != 0) return;
             combatUntil = Time.time + 5;
             // PlayerDamagedEvent handles the crunch even for ward absorption or ongoing damage.
-            if (e.Hit.Faction == Faction.Enemy && !e.Result.Parried && !e.Result.Blocked) return;
-            Cue cue = e.Result.Parried ? Cue.Parry : e.Result.Blocked ? Cue.Guard :
+            if (e.Hit.Faction == Faction.Enemy && !e.Result.Blocked) return;
+            Cue cue = e.Result.Blocked ? Cue.Guard :
                 (e.Hit.Flags & HitFlags.Critical) != 0 ? Cue.Critical : e.Hit.Element switch
                 {
                     Element.Fire => Cue.Sear, Element.Cold => Cue.Crack,

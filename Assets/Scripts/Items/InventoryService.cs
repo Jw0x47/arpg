@@ -6,9 +6,11 @@ namespace Ashenfall.Items
 {
     public static class InventoryService
     {
+        public static int Capacity(CharacterState hero) => hero.BagCapacity();
+
         public static bool TryAdd(CharacterState hero, ItemData item)
         {
-            if (ItemData.IsEmpty(item) || hero.Inventory.Count >= GameLimits.BagSize ||
+            if (ItemData.IsEmpty(item) || hero.Inventory.Count >= Capacity(hero) ||
                 hero.Inventory.Exists(i => i.Id == item.Id) || hero.PendingItems.Exists(i => i.Id == item.Id) ||
                 Array.Exists(hero.Equipment, i => !ItemData.IsEmpty(i) && i.Id == item.Id)) return false;
             hero.Inventory.Add(item);
@@ -21,62 +23,24 @@ namespace Ashenfall.Items
             return !ItemData.IsEmpty(main) && main.Weapon.IsTwoHanded();
         }
 
-        public static void NormalizeItem(ItemData item)
-        {
-            if (ItemData.IsEmpty(item) || item.Weapon != WeaponType.Bow) return;
-            item.Weapon = WeaponType.Dagger;
-            if (!string.IsNullOrEmpty(item.Name) && item.Name.Contains("Bow"))
-                item.Name = item.Name.Replace("Bow", "Dagger");
-        }
-
-        static void NormalizeCharacterWeapons(CharacterState hero)
-        {
-            if (hero == null) return;
-            if (hero.Equipment != null)
-                for (int i = 0; i < hero.Equipment.Length; i++)
-                    NormalizeItem(hero.Equipment[i]);
-            if (hero.Inventory != null)
-                for (int i = 0; i < hero.Inventory.Count; i++)
-                    NormalizeItem(hero.Inventory[i]);
-            if (hero.PendingItems != null)
-                for (int i = 0; i < hero.PendingItems.Count; i++)
-                    NormalizeItem(hero.PendingItems[i]);
-        }
-
-        public static void NormalizeStash(SharedStashData stash)
-        {
-            if (stash?.Tabs == null) return;
-            for (int t = 0; t < stash.Tabs.Length; t++)
-            {
-                var items = stash.Tabs[t]?.Items;
-                if (items == null) continue;
-                for (int i = 0; i < items.Count; i++)
-                    NormalizeItem(items[i]);
-            }
-        }
-
-        // Also normalize old saves before the first stat calculation. Reserve gear in
-        // the character document when both the occupied main slot and bag are full.
+        // Reserve displaced shields when the bag is full.
         public static void ResolveHands(CharacterState hero)
         {
-            NormalizeCharacterWeapons(hero);
             var off = hero.Equipment[(int)Slot.OffHand];
             if (!BothHands(hero) || ItemData.IsEmpty(off)) return;
             hero.Equipment[(int)Slot.OffHand] = null;
-            if (hero.Inventory.Count < GameLimits.BagSize) hero.Inventory.Add(off);
+            if (hero.Inventory.Count < Capacity(hero)) hero.Inventory.Add(off);
             else hero.PendingItems.Add(off);
         }
 
         public static bool DeliverPending(CharacterState hero)
         {
-            int count = Math.Min(GameLimits.BagSize - hero.Inventory.Count, hero.PendingItems.Count);
+            int count = Math.Min(Capacity(hero) - hero.Inventory.Count, hero.PendingItems.Count);
             if (count <= 0) return false;
             hero.Inventory.AddRange(hero.PendingItems.GetRange(0, count));
             hero.PendingItems.RemoveRange(0, count);
             return true;
         }
-
-        static bool Ring(Slot slot) => slot is Slot.RingLeft or Slot.RingRight;
 
         public static bool TryEquip(CharacterState hero, int index, IGameEventBus bus = null, Slot? target = null)
         {
@@ -84,14 +48,14 @@ namespace Ashenfall.Items
             var item = hero.Inventory[index];
             if (ItemData.IsEmpty(item)) return false;
             var slot = target ?? item.Slot;
-            if (Ring(item.Slot) && !target.HasValue && !ItemData.IsEmpty(hero.Equipment[(int)slot]))
-            {
-                var other = slot == Slot.RingLeft ? Slot.RingRight : Slot.RingLeft;
-                if (ItemData.IsEmpty(hero.Equipment[(int)other])) slot = other;
-            }
-            if ((uint)slot >= GameLimits.EquipmentSlots || (slot != item.Slot && !(Ring(slot) && Ring(item.Slot)))) return false;
+            if ((uint)slot >= GameLimits.EquipmentSlots || slot != item.Slot) return false;
             if (slot == Slot.OffHand && (BothHands(hero) || item.Weapon.IsTwoHanded())) return false;
             var previous = hero.Equipment[(int)slot];
+            if (slot == Slot.Bag)
+            {
+                int afterCount = ItemData.IsEmpty(previous) ? hero.Inventory.Count - 1 : hero.Inventory.Count;
+                if (afterCount > CharacterState.BagCapacity(item)) return false;
+            }
             hero.Equipment[(int)slot] = item;
             if (ItemData.IsEmpty(previous)) hero.Inventory.RemoveAt(index);
             else hero.Inventory[index] = previous;
@@ -102,7 +66,9 @@ namespace Ashenfall.Items
 
         public static bool TryUnequip(CharacterState hero, Slot slot, IGameEventBus bus = null)
         {
-            if ((uint)slot >= GameLimits.EquipmentSlots || hero.Inventory.Count >= GameLimits.BagSize) return false;
+            if ((uint)slot >= GameLimits.EquipmentSlots) return false;
+            int capacity = slot == Slot.Bag ? GameLimits.BaseBagSize : Capacity(hero);
+            if (hero.Inventory.Count >= capacity) return false;
             var item = hero.Equipment[(int)slot];
             if (ItemData.IsEmpty(item)) return false;
             hero.Inventory.Add(item);

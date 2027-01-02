@@ -172,7 +172,7 @@ namespace Ashenfall.Player
             if (grounded) airJumps = 0;
             coyote = grounded ? .115f : coyote - dt;
             buffered = jump ? .12f : buffered - dt;
-            Sprinting = sprint && wish.sqrMagnitude > .01f && !combat.Blocking && !combat.Frozen;
+            Sprinting = sprint && wish.sqrMagnitude > .01f && !combat.Frozen;
             float speed = (Sprinting ? 8.4f : 5.5f) * combat.MovementMultiplier;
             horizontal = Vector3.MoveTowards(horizontal, wish * speed, dt * (Grounded ? 58 : 24));
             if (combat.Frozen) horizontal = Vector3.zero;

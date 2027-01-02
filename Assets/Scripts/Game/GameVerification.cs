@@ -84,11 +84,14 @@ namespace Ashenfall.Game
             yield return null;
             Require(State == GameState.Title && NewGame(0, "Elara", false, 701), "create");
             Require(State == GameState.Sanctuary && World.Targets.Count == 3, "sanctuary");
+            Require(SaveData.CurrentVersion == 2 && InventoryService.Capacity(Hero) == 20, "v2 starter bag");
             var dummy = World.Targets[1];
             Aim(Layout.PlayerSpawn, dummy.Transform.position + Vector3.up);
             Require(Combat.TryCast(SkillSlot.E, Data.Camera.transform.position, Data.Camera.transform.forward) && Combat.ProjectileCount >= 3, "multishot");
             Combat.Tick(.4f);
             Require(dummy.Dps > 0, "training DPS");
+            Require(Combat.TryCast(SkillSlot.RMB, Data.Camera.transform.position, Data.Camera.transform.forward) &&
+                Combat.Phasing, "RMB Phase Blink");
             Use(World.Objects.First(obj => obj.name == "Lyra"));
             Require(UI.Panel == PanelId.Gems && Combat.Paused && Monsters.Paused && World.Paused, "gemcutter");
             Actions.Vault.EquipAbility(SkillSlot.E, SkillId.ChainLightning, SupportGemId.Chain);
@@ -155,6 +158,16 @@ namespace Ashenfall.Game
             Actions.ToggleLock(1);
             Actions.SalvageBulk(Rarity.Mythic);
             Require(Hero.Inventory.Count == 0, "salvage cleanup");
+            ShowPanel(PanelId.None);
+            Use(World.Objects.First(obj => obj.name == "Quartermaster"));
+            Actions.Buy(Data.Stock.FindIndex(item => item.Slot == Slot.Bag));
+            Require(Hero.Inventory.Count == 1 && Hero.Inventory[0].Slot == Slot.Bag, "buy bag");
+            ShowPanel(PanelId.Inventory);
+            Actions.Equip(0);
+            Require(InventoryService.Capacity(Hero) > 20, "equip bag");
+            Require(InventoryService.TryAdd(Hero, items.Generate(1, Rarity.Common, Slot.Magnet)), "receive magnet");
+            Actions.Equip(0);
+            Require(Data.Stats.PickupRadius > 0, "equip magnet");
             ShowPanel(PanelId.None);
             Use(WorldObjectKind.MapDevice);
             Actions.Vault.SelectCrystal((int)VaultTheme.FrostspireCaverns, (int)VaultObjectiveKind.Monoliths);
@@ -322,7 +335,7 @@ namespace Ashenfall.Game
                 }
                 Require(Vault.ObjectiveComplete, "objective " + kind);
                 if (kind == VaultObjectiveKind.Monoliths)
-                    while (Hero.Inventory.Count < GameLimits.BagSize) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
+                    while (Hero.Inventory.Count < InventoryService.Capacity(Hero)) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
                 if (kind != VaultObjectiveKind.ElixirRush) Use(VaultProp(VaultInteractionKind.ExtractionPortal));
                 Require(Vault.Summary.ExtractionBonusXp == Vault.Summary.Experience / 2, "haul bonus");
                 ShowPanel(PanelId.None);
@@ -364,23 +377,23 @@ namespace Ashenfall.Game
             Require(OpenVault(), "death run");
             Combat.TakeDamage(new CombatHitInfo { Faction = Faction.Enemy, Damage = 100000, Flags = HitFlags.DamageOverTime });
             Require(!Vault.Summary.Extracted && !ClaimCrate() && ContinueSummary() && Respawn(), "vault death");
-            // Reproduce a pre-vault loadout with no bag or stash slots for a displaced shield.
+            // Exercise a conflicting loadout with no bag or stash slots for a displaced shield.
             var shield = Hero.Equipment[(int)Slot.OffHand];
             Hero.Equipment[(int)Slot.MainHand] = items.Legendary(1, LegendaryPower.MagmaWaveOnSlam);
-            while (Hero.Inventory.Count < GameLimits.BagSize) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
+            while (Hero.Inventory.Count < InventoryService.Capacity(Hero)) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
             foreach (var tab in Data.Stash.Tabs)
                 while (tab.Items.Count < GameLimits.BagSize) tab.Items.Add(items.Generate(1, Rarity.Common));
             Actions.ApplyOptions(new OptionsData { RelaxedVaultTimer = true });
-            Require(storage.SaveStash(Data.Stash) && ReturnToTitle() && Continue(2), "load old equipment");
+            Require(storage.SaveStash(Data.Stash) && ReturnToTitle() && Continue(2), "load conflicting equipment");
             Require(ItemData.IsEmpty(Hero.Equipment[(int)Slot.OffHand]) && Hero.PendingItems.Single().Id == shield.Id &&
-                Data.Options.RelaxedVaultTimer && Hero.VaultRoll == 7, "normalize legacy equipment");
+                Data.Options.RelaxedVaultTimer && Hero.VaultRoll == 7, "reserve displaced shield");
             ShowPanel(PanelId.Vendor);
             Actions.Sell(0);
             yield return null;
             Require(Hero.PendingItems.Count == 0 && Hero.Inventory.Last().Id == shield.Id &&
                 !InventoryService.TryEquip(Hero, Hero.Inventory.Count - 1), "no shield with two-handed weapon");
             Require(ReturnToTitle() && Continue(2) && Hero.Inventory.Count(i => i.Id == shield.Id) == 1, "shield persisted once");
-            Debug.Log("All five vault objectives, three crate tiers, timer, Hunter, bounties, interrupted claim, full bags and legacy shield recovery verified.");
+            Debug.Log("All five vault objectives, three crate tiers, timer, Hunter, bounties, interrupted claim, full bags and displaced shield recovery verified.");
         }
 
         void FrameView(Pose pose)
@@ -428,6 +441,8 @@ namespace Ashenfall.Game
             Capture(directory, "04-enclosed-crypt-or-interior-room");
 
             World.Paused = false;
+            Require(InventoryService.TryAdd(Hero, items.Generate(35, Rarity.Common, Slot.Magnet)) &&
+                InventoryService.TryEquip(Hero, Hero.Inventory.Count - 1, Events), "showcase magnet");
             var cluster = Layout.Pois[0].Position;
             Aim(cluster + Vector3.back * 2.65f, cluster + Vector3.up);
             var view = Rig.View;
@@ -475,7 +490,7 @@ namespace Ashenfall.Game
             Capture(directory, "09-vault-tab-compass-map-1600x900");
             UI.OverlayMap = false;
 
-            ProgressionService.GainXP(Hero, 14500);
+            ProgressionService.GainXP(Hero, Enumerable.Range(Hero.Level, 20).Sum(ProgressionService.RequiredXP));
             RefreshStats();
             ShowPanel(PanelId.Passives);
             foreach (var id in new[] { 0, 1, 2, 3, 4, 8, 9, 12, 13, 14, 16, 17, 20, 24, 28, 29, 32, 40, 44 })
@@ -496,8 +511,8 @@ namespace Ashenfall.Game
             Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Common, Slot.Gloves));
             Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Common, Slot.Boots));
             Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Magic, Slot.Helm));
-            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Magic, Slot.Belt));
-            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Rare, Slot.RingLeft));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Magic, Slot.Bag));
+            Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Rare, Slot.Magnet));
             Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Rare, Slot.Amulet));
             Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Legendary, Slot.Chest));
             Hero.Inventory.Add(items.Generate(Hero.Level, Rarity.Legendary, Slot.MainHand));

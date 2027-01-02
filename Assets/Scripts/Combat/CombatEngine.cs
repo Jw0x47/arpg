@@ -20,12 +20,10 @@ namespace Ashenfall.Combat
         public bool Moving { get; set; }
         public bool Paused { get; set; }
         public float RecoveryMultiplier { get; set; } = 1;
-        public bool Blocking { get; private set; }
-        public bool Parrying => Blocking && guardAge < .22f;
         public bool Frozen => StatusTime(Ailment.Freeze) > 0;
         public bool Phasing => phase > 0 || blinkTime > 0;
         public float MovementMultiplier => Frozen ? 0 :
-            (Blocking ? .55f : 1) * (StatusTime(Ailment.Chill) > 0 ? .55f : 1) *
+            (StatusTime(Ailment.Chill) > 0 ? .55f : 1) *
             Mathf.Max(.1f, 1 + Stats.MoveSpeedPercent * .01f);
         public float DashCooldown { get; private set; }
         public bool Invulnerable => immunity > 0 || ShrineTime(ShrineType.Invulnerability) > 0;
@@ -36,7 +34,9 @@ namespace Ashenfall.Combat
         DeterministicRng rng;
         readonly float[] cooldown = new float[6], period = new float[6],
             shrine = new float[5], status = new float[6], potency = new float[6];
-        float guardAge, guardRecovery, entropy, wardDelay, immunity, phase, dotClock;
+        float entropy, wardDelay, immunity, phase, dotClock;
+        float blockEntropy = .5f;
+        float frostBlockCooldown;
         int poisonStacks;
         float potionTime;
         float blinkTime, blinkSpeed, coldWardTime, coldWard;
@@ -103,11 +103,12 @@ namespace Ashenfall.Combat
             Hero.IsDead = false;
             Refill();
             foreach (var a in new[] { cooldown, status, shrine, potency }) Array.Clear(a, 0, a.Length);
-            Blocking = false;
+            blockEntropy = .5f;
+            frostBlockCooldown = 0;
             previous = null;
             poisonStacks = 0;
             potionTime = blinkTime = coldWardTime = coldWard = 0;
-            DashCooldown = guardRecovery = phase = immunity = wardDelay = dotClock = 0;
+            DashCooldown = phase = immunity = wardDelay = dotClock = 0;
         }
 
         public float Cooldown(SkillSlot slot) => cooldown[(int)slot];
@@ -140,17 +141,6 @@ namespace Ashenfall.Combat
             return true;
         }
 
-        public void SetBlocking(bool held)
-        {
-            held &= IsAlive && !Paused && !Frozen;
-            if (held && !Blocking)
-            {
-                guardAge = guardRecovery > 0 ? 1 : 0;
-                guardRecovery = .55f;
-            }
-            Blocking = held;
-        }
-
         public HitResult TakeDamage(CombatHitInfo hit)
         {
             var r = new HitResult();
@@ -160,18 +150,14 @@ namespace Ashenfall.Combat
             bool direct = (hit.Flags & HitFlags.DamageOverTime) == 0;
             var stats = Stats;
             Vector3 source = hit.Source ? hit.Source.transform.position : transform.position - hit.Direction;
-            Vector3 toward = Vector3.ProjectOnPlane(source - transform.position, Vector3.up);
-            bool guarded = direct && Blocking &&
-                Vector3.Dot(transform.forward, toward.normalized) >= Mathf.Cos(52.5f * Mathf.Deg2Rad);
-            if (guarded && Parrying) r.Blocked = r.Parried = true;
-            else if (direct && StatMath.Evade(stats.Evasion, 130 + Hero.Level * 8, ref entropy)) r.Evaded = true;
-            else r.Blocked = guarded;
+            if (direct && StatMath.Evade(stats.Evasion, 130 + Hero.Level * 8, ref entropy)) r.Evaded = true;
+            else if (direct && StatMath.Block(stats.BlockChance, ref blockEntropy)) r.Blocked = true;
 
-            if (!r.Evaded && !r.Parried)
+            if (!r.Evaded)
             {
                 float damage = StatMath.Mitigate(hit.Damage, hit.Element, stats);
                 if (StatusTime(Ailment.Shock) > 0) damage *= 1.3f;
-                if (r.Blocked) damage *= 1 - Mathf.Lerp(.65f, .85f, stats.BlockChance * .01f);
+                if (r.Blocked) damage *= .4f;
                 if (Has(LegendaryPower.ManaShield))
                 {
                     float shield = Mathf.Min(Mana, damage * .3f);
@@ -195,12 +181,11 @@ namespace Ashenfall.Combat
             if (direct && !r.Evaded)
             {
                 React(hit, r);
-                if (!r.Parried)
-                    Bus.Publish(new ThreatIndicatorEvent
-                    {
-                        SourcePosition = source,
-                        Duration = .65f, Intensity = Mathf.Clamp01(.25f + hit.Damage / MaxLife), DamageTaken = true
-                    });
+                Bus.Publish(new ThreatIndicatorEvent
+                {
+                    SourcePosition = source,
+                    Duration = .65f, Intensity = Mathf.Clamp01(.25f + hit.Damage / MaxLife), DamageTaken = true
+                });
             }
             if (r.DamageDealt > 0 || r.Absorbed > 0)
             {
@@ -222,7 +207,6 @@ namespace Ashenfall.Combat
         {
             int i = (int)hit.Ailment.Value;
             if (hit.Ailment == Ailment.Poison) poisonStacks = Mathf.Min(10, poisonStacks + 1);
-            if (hit.Ailment == Ailment.Freeze) SetBlocking(false);
             if (status[i] <= 0) potency[i] = 0;
             status[i] = Mathf.Max(status[i], hit.AilmentDuration > 0 ? hit.AilmentDuration : 3);
             potency[i] = Mathf.Max(potency[i], Mathf.Max(2, hit.Damage * .24f));
@@ -244,8 +228,7 @@ namespace Ashenfall.Combat
         {
             if (!Paused) visuals?.Tick(dt);
             if (!IsAlive || Paused || dt <= 0) return;
-            guardAge += dt;
-            guardRecovery -= dt;
+            frostBlockCooldown -= dt;
             wardDelay -= dt;
             immunity -= dt;
             phase -= dt;

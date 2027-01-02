@@ -62,9 +62,6 @@ namespace Ashenfall.Tests.PlayMode
             Assert.AreSame(Game.Rig.Camera, Game.Data.Camera);
         }
 
-        protected void StartHero(Class _, bool hardcore = false, int slot = 0, int seed = 701) =>
-            StartHero(hardcore, slot, seed);
-
         protected void Look(Vector3 target)
         {
             var euler = Quaternion.LookRotation(target - Eye.position).eulerAngles;
