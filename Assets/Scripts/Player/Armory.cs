@@ -95,8 +95,8 @@ namespace Ashenfall.Player
             for (int i = 0; i < 3; i++)
             {
                 float width = .16f + i * .026f;
-                Part(sleeve, Steel, 0,-.065f - i*.07f,0,width,.09f,width,0,.86f);
-                Part(sleeve, Brass, 0,-.04f - i*.07f,0,width + .008f,.018f,width + .008f);
+                Part(sleeve, Steel, 0,-.065f - i*.074f,0,width,.070f,width,0,.86f);
+                Part(sleeve, Brass, 0,-.03f - i*.074f,0,width + .008f,.018f,width + .008f);
             }
             Part(sleeve, Plum, 0,0,0,.144f,.08f,.14f);
             var palm = Joint(wrist, "Palm");
@@ -109,7 +109,7 @@ namespace Ashenfall.Player
                 var knuckle = Joint(palm, "Knuckle", new Vector3(sign*.042f,.056f - i*.037f,.035f));
                 fingers.Add(knuckle);
                 Part(knuckle, Steel, -sign*.026f,0,0,.098f,.038f,.055f);
-                Part(knuckle, Brass, -sign*.054f,0,0,.019f,.044f,.063f);
+                Part(knuckle, Brass, -sign*.054f,0,0,.019f,.034f,.063f);
                 var tip = Joint(knuckle, "Finger", new Vector3(-sign*.071f,0,-.023f));
                 Part(tip, Leather, 0,0,0,.052f,.037f,.077f);
             }
@@ -141,7 +141,7 @@ namespace Ashenfall.Player
                     Part(root, Edge,0,.19f + length/2,0,width,length,.055f,0,.54f);
                     Part(root, Steel,0,.19f + length/2,-.008f,width*.74f,length - .016f,.060f,0,.53f);
                     Part(root, Edge,0,.26f+length,0,width*.54f,.16f,.03f,0,.01f);
-                    Part(root, Ink,0,.188f+length*.38f,-.034f,.035f,length*.74f,.017f,0,.36f);
+                    Part(root, Ink,0,.191f+length*.38f,-.034f,.035f,length*.74f,.017f,0,.36f);
                     for (int i = 0; i < 4; i++)
                         Part(root, Aqua,0,.28f + i*.077f,-.044f,.017f,.041f,.011f,30);
                     for (int i = -1; i <= 1; i += 2)
@@ -169,13 +169,13 @@ namespace Ashenfall.Player
                     float h = staff ? .65f : .39f;
                     Part(root, Leather,0,staff ? .04f : .19f,0,.076f,staff ? 1.34f : .39f,.08f,0,.72f);
                     for (int i = 0; i < 5; i++)
-                        Part(root, i % 2 == 0 ? Brass : Aqua,0,h-.045f*i,0,.16f-i*.02f,.055f,.16f-i*.02f);
+                        Part(root, i % 2 == 0 ? Brass : Aqua,0,h-.048f*i,0,.165f-i*.02f,.046f,.165f-i*.02f);
                     for (int i = -1; i <= 1; i += 2)
                     {
-                        Part(root, Brass,i*.088f,h+.1f,0,.074f,.278f,.084f,-i*24,.15f);
-                        Part(root, Aqua,0,h+.145f+i*.075f,0,.155f,.163f,.15f,i==1?0:180,.04f,6);
+                        Part(root, Brass,i*.090f,h+.105f,0,.074f,.278f,.086f,-i*24,.15f);
+                        Part(root, Aqua,0,h+.148f+i*.0815f,0,.155f,.163f,.15f,i==1?0:180,.04f,6);
                     }
-                    Part(root, Bone,0,h+.15f,-.065f,.038f,.096f,.04f,12);
+                    Part(root, Bone,0,h+.15f,-.079f,.038f,.096f,.04f,12);
                     break;
             }
         }
@@ -190,8 +190,8 @@ namespace Ashenfall.Player
             Part(root, Brass,0,0,.032f,.05f,h-.11f,.046f);
             for (int i = -1; i <= 1; i += 2)
             {
-                Part(root, Brass,.082f*i,.086f,.03f,.038f,.29f,.038f,-i*49);
-                Part(root, Bone,.17f*i,h*.36f,.057f,.035f,.035f,.054f);
+                Part(root, Brass,.092f*i,.086f,.029f,.038f,.219f,.038f,-i*49);
+                Part(root, Bone,.17f*i,h*.36f,.026f,.035f,.035f,.054f);
             }
             Part(root, Brass,0,0,.01f,.206f,.207f,.091f,45);
             Part(root, Plum,0,0,-.02f,.15f,.15f,.078f,45);

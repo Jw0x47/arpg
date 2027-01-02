@@ -67,7 +67,8 @@ namespace Ashenfall.World
             if (door != null)
             {
                 var c = door.ChamberCenter - room.Center;
-                Add(c.x - 6, c.x + 6, 20, 32, c.y);
+                Add(8, 12, 20, 21, c.y);
+                Add(c.x - 6, c.x + 6, 21, 32, c.y);
                 if (Mathf.Approximately(c.y, 13f))
                     Add(6, 14, 17, 20, 13);
             }

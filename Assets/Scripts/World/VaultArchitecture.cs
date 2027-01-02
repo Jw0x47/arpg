@@ -15,10 +15,10 @@ namespace Ashenfall.World
             VaultRoomTier.Omega => Yellow, VaultRoomTier.Challenge => Crimson, _ => Rune
         };
 
-        static void Block(Stonework s, Vector3 center, Vector3 size, Finish finish)
+        static void Block(Stonework s, Vector3 center, Vector3 size, Finish finish, Vector3? visualSize = null)
         {
             s.Solid(center, size);
-            s.Box(center, size, finish);
+            s.Box(center, visualSize ?? size, finish);
         }
 
         void VaultHorizon()
@@ -49,7 +49,7 @@ namespace Ashenfall.World
                 float angle = i * (360f / crags);
                 var q = Quaternion.Euler(0, angle, 0);
                 float dist = 232f + Mathf.Lerp(-14f, 22f, rng.NextFloat());
-                var pos = center + q * forward * dist + down * 18f;
+                var pos = center + q * forward * dist + down * (18f + i * .012f);
                 float h = Mathf.Lerp(48f, 92f, rng.NextFloat());
                 float baseR = Mathf.Lerp(16f, 26f, rng.NextFloat());
                 var cragFinish = frost ? Basalt : verdant ? Wall : Basalt;
@@ -67,12 +67,12 @@ namespace Ashenfall.World
                 int spans = k % 2 == 0 ? 5 : 4;
                 for (int j = 0; j < spans; j++)
                 {
-                    var pier = arcCenter + q * right * ((j - spans * .5f + .5f) * 14f) + down * 18f;
+                    var pier = arcCenter + q * right * ((j - spans * .5f + .5f) * 14f) + down * (18.7f + k * .013f);
                     float pierH = 38f + (j % 2 == 0 ? 6f : 0f);
                     s.Box(pier + up * (pierH * .5f), new Vector3(3.4f, pierH, 4.2f), Wall, yaw);
                     if (j < spans - 1 && (j != 2 || k % 3 != 0))
                     {
-                        var lintel = pier + q * right * 7f + up * (pierH - 2f);
+                        var lintel = pier + q * right * 7f + up * (pierH - 2.12f);
                         s.Box(lintel, new Vector3(14f, 4f, 3.6f), Stone, yaw);
                     }
                 }
@@ -91,15 +91,15 @@ namespace Ashenfall.World
             {
                 var p = new Vector3(x, y, z);
                 s.Solid(p + down * .3f, new Vector3(width, .6f, depth));
-                s.Box(p + down * .4f, new Vector3(width, .4f, depth), canopy ? Wood : Basalt);
-                s.Box(p + down * .2f, new Vector3(width + .02f, .06f, depth + .02f), Bronze);
+                s.Box(p + down * .42f, new Vector3(width - .006f, .36f, depth - .006f), canopy ? Wood : Basalt);
+                s.Box(p + down * .22f, new Vector3(width - .004f, .04f, depth - .004f), Bronze);
                 int nx = Mathf.Max(1, Mathf.CeilToInt(width / 3));
                 int nz = Mathf.Max(1, Mathf.CeilToInt(depth / 3));
                 for (int a = 0; a < nx; a++)
                 for (int b = 0; b < nz; b++)
                 {
-                    var tile = p + new Vector3(width * ((a + .5f) / nx - .5f), -.1f, depth * ((b + .5f) / nz - .5f));
-                    s.Box(tile, new Vector3(width / nx - .022f, .2f, depth / nz - .022f),
+                    var tile = p + new Vector3(width * ((a + .5f) / nx - .5f), -.099f, depth * ((b + .5f) / nz - .5f));
+                    s.Box(tile, new Vector3(width / nx - .022f, .198f, depth / nz - .022f),
                         !canopy && rng.Chance(.25f) ? Stone : surface);
                 }
             }
@@ -130,7 +130,7 @@ namespace Ashenfall.World
                             if (topY <= deck.Floor + .18f) continue;
                             float h = topY - deck.Floor;
                             Block(s, new Vector3(p.x, deck.Floor + h * .5f, (z0 + z1) * .5f),
-                                new Vector3(3.92f, h, z1 - z0), Basalt);
+                                new Vector3(3.92f, h, z1 - z0), Basalt, visualSize: new Vector3(3.78f, h, z1 - z0 - .006f));
                         }
                     }
                 }
@@ -185,8 +185,8 @@ namespace Ashenfall.World
                 foreach (var slab in slabs)
                 {
                     if (Mathf.Abs(slab.Floor - wall.max.y) < .02f &&
-                        wall.max.x > slab.Left + .01f && wall.min.x < slab.Right - .01f &&
-                        wall.max.z > slab.South + .01f && wall.min.z < slab.North - .01f)
+                        wall.max.x > slab.Left - .12f && wall.min.x < slab.Right + .12f &&
+                        wall.max.z > slab.South - .12f && wall.min.z < slab.North + .12f)
                     {
                         visMaxY = wall.max.y - .602f;
                         break;
@@ -275,12 +275,12 @@ namespace Ashenfall.World
             var q = Quaternion.Euler(pitch, 0, 0);
             var middle = start + q * forward * (length / 2);
             s.Solid(middle + q * down * .22f, new Vector3(4, .44f, length), pitch);
-            s.Box(middle + q * down * .4f, new Vector3(3.92f, .4f, length), Basalt, pitch: pitch);
+            s.Box(middle + q * down * .4f, new Vector3(3.88f, .4f, length), Basalt, pitch: pitch);
             for (int i = 0; i < 26; ++i)
             {
                 var p = start + q * forward * (length * (i + .5f) / 26);
-                s.Box(p + down * .19f, new Vector3(3.92f, .38f, run / 26), i % 2 == 0 ? Stone : Ash);
-                s.Box(p + back * .17f, new Vector3(3.92f, .02f, .05f), Bronze);
+                s.Box(p + down * .19f, new Vector3(3.92f, .38f, run / 26 - .018f), i % 2 == 0 ? Stone : Ash);
+                s.Box(p + back * (run / 52 - .035f) + up * .008f, new Vector3(3.84f, .025f, .046f), Bronze);
             }
             for (int a = -1; a <= 1; a += 2)
                 s.Box(middle + right * 1.90f * a + q * up * .08f, new Vector3(.11f, .14f, length - .24f), trim, pitch: pitch);
@@ -290,17 +290,19 @@ namespace Ashenfall.World
         {
             int yaw = side * 90;
             var q = Quaternion.Euler(0, yaw, 0);
-            void WallSpan(float leftEdge, float rightEdge, float low, float high, Finish finish = Wall, float? visualHigh = null)
+            void WallSpan(float leftEdge, float rightEdge, float low, float high, Finish finish = Wall, float? visualHigh = null, float? visualLeft = null, float? visualRight = null)
             {
                 if (high <= low || rightEdge <= leftEdge) return;
                 var size = new Vector3(rightEdge - leftEdge, high - low, 1);
                 var center = q * new Vector3((leftEdge + rightEdge) / 2, (low + high) / 2, 20.5f);
                 s.Solid(center, side % 2 == 0 ? size : new Vector3(1, size.y, size.x));
                 float vHigh = Mathf.Min(high, visualHigh ?? high);
-                if (vHigh > low + .05f)
+                float vLeft = visualLeft ?? leftEdge;
+                float vRight = visualRight ?? rightEdge;
+                if (vHigh > low + .05f && vRight > vLeft)
                 {
-                    var vSize = new Vector3(rightEdge - leftEdge, vHigh - low, 1);
-                    var vCenter = q * new Vector3((leftEdge + rightEdge) / 2, (low + vHigh) / 2, 20.5f);
+                    var vSize = new Vector3(vRight - vLeft, vHigh - low, 1);
+                    var vCenter = q * new Vector3((vLeft + vRight) / 2, (low + vHigh) / 2, 20.5f);
                     s.Box(vCenter, side % 2 == 0 ? vSize : new Vector3(1, vSize.y, vSize.x), finish);
                 }
             }
@@ -331,17 +333,17 @@ namespace Ashenfall.World
             if (door != null)
             {
                 var p = door.ChamberCenter - room.Center;
-                Block(s, p + up * 4.5f, new Vector3(12, 1, 12), Basalt);
-                Block(s, p + up * 2 + forward * 6, new Vector3(12, 4, 1), Wall);
+                Block(s, p + up * 4.5f + forward * 1.01f, new Vector3(14, 1, 11.98f), Basalt);
+                Block(s, p + up * 2 + forward * 6.51f, new Vector3(14, 4, .98f), Wall);
                 for (int sign = -1; sign <= 1; sign += 2)
-                    Block(s, p + up * 2 + sign * right * 6, new Vector3(1, 4, 12), Wall);
+                    Block(s, p + up * 2 + sign * right * 6.5f + forward * .51f, new Vector3(1, 4, 10.98f), Wall);
                 s.Ring(p + up * .04f, 3, .1f, .04f, Crimson, 16, true);
                 LightPool(s, p + up * 3, Color.red, 10);
                 if (door.Position.y > 0)
                 {
                     // Flying stone arch support connecting the elevated y=13 chamber to the NE corner pier.
-                    s.Box(new Vector3(16.5f, 6.5f, 22), new Vector3(1.6f, 13, 1.6f), Basalt);
-                    s.Box(new Vector3(13.5f, 12.6f, 22), new Vector3(6, .9f, 2.4f), Stone);
+                    s.Box(new Vector3(16.5f, 6.17f, 22), new Vector3(1.6f, 12.34f, 1.6f), Basalt);
+                    s.Box(new Vector3(13.5f, 11.94f, 22), new Vector3(6, .9f, 2.4f), Stone);
                 }
             }
 
@@ -367,7 +369,7 @@ namespace Ashenfall.World
 
                     // Flanking causeway lantern plinth & compass plaque pillar at x = +-12.4m (no overhead lintel!).
                     var pier = q * new Vector3(sign * 12.4f, 0, 19.6f);
-                    s.Box(pier + up * 2.2f, new Vector3(1.1f, 4.4f, 1.1f), Basalt, yaw);
+                    s.Box(pier + up * 2.21f, new Vector3(1.1f, 4.38f, 1.1f), Basalt, yaw);
                     s.Box(pier + up * 4.55f, new Vector3(1.35f, .3f, 1.35f), Gold, yaw);
                     s.Box(pier + up * 5.05f, new Vector3(.55f, .65f, .55f), Accent(room), yaw);
                 }
@@ -382,12 +384,12 @@ namespace Ashenfall.World
                 var arch = destination.Tier == VaultRoomTier.Common ? room : destination;
                 s.Box(plaque, new Vector3(1.4f, 1.4f, .25f), Gold, yaw, 45);
                 s.Box(plaque, new Vector3(1.2f, 1.2f, .3f), Abyss, yaw, 45);
-                void Stroke(float x, float y, float length, float angle = 0)
-                    => s.Box(plaque + q * new Vector3(x * .65f, y * .65f, -.22f),
+                void Stroke(float x, float y, float length, float angle = 0, float relief = 0)
+                    => s.Box(plaque + q * new Vector3(x * .65f, y * .65f, -.22f - relief),
                         new Vector3(.08f, length * .65f, .1f), Accent(arch), yaw, angle);
-                if (side == 0) { Stroke(-.33f, 0, 1); Stroke(.33f, 0, 1); Stroke(0, 0, 1.17f, 34); }
-                else if (side == 3) { Stroke(-.41f, 0, .94f, 14); Stroke(.41f, 0, .94f, -14); Stroke(-.15f, -.17f, .67f, -28); Stroke(.15f, -.17f, .67f, 28); }
-                else { Stroke(0, .46f, .68f, 90); Stroke(0, 0, .68f, 90); Stroke(0, -.46f, .68f, 90); Stroke(-.31f, .23f, .5f); Stroke(side == 1 ? -.31f : .31f, -.23f, .5f); }
+                if (side == 0) { Stroke(-.33f, 0, 1); Stroke(.33f, 0, 1); Stroke(0, 0, 1.17f, 34, .025f); }
+                else if (side == 3) { Stroke(-.41f, 0, .94f, 14); Stroke(.41f, 0, .94f, -14); Stroke(-.15f, -.17f, .67f, -28, .025f); Stroke(.15f, -.17f, .67f, 28, .05f); }
+                else { Stroke(0, .46f, .68f, 90); Stroke(0, 0, .68f, 90); Stroke(0, -.46f, .68f, 90); Stroke(-.31f, .23f, .44f, relief: .025f); Stroke(side == 1 ? -.31f : .31f, -.23f, .44f, relief: .025f); }
                 return;
             }
 
@@ -396,13 +398,15 @@ namespace Ashenfall.World
             WallSpan(-20, 20, 0, 8.0f, Wall);
             for (int m = -4; m <= 4; m++)
             {
-                if (m % 2 == 0) WallSpan(m * 4 - 1.5f, m * 4 + 1.5f, 8.0f, 9.8f, Stone);
+                if (m % 2 == 0)
+                    WallSpan(m * 4 - 1.5f, m * 4 + 1.5f, 8.0f, 9.8f, Stone,
+                        visualLeft: m == -4 ? -15.294f : null, visualRight: m == 4 ? 15.294f : null);
             }
             foreach (float sign in new[] { -1f, 1f })
             {
                 float tx = sign * 17.5f;
                 WallSpan(tx - 2.2f, tx + 2.2f, 8.0f, 11.4f, Basalt);
-                s.Box(q * new Vector3(tx, 11.8f, 20.1f), new Vector3(4.8f, .6f, 1.6f), Accent(room), yaw);
+                s.Box(q * new Vector3(tx, 11.8f, 20.26f), new Vector3(4.8f, .6f, .69f), Accent(room), yaw);
             }
 
             if (door != null)
@@ -430,7 +434,7 @@ namespace Ashenfall.World
                 {
                     var p = q * new Vector3(j * 3, 0, 17.5f);
                     s.Halo(p + up * 2.9f, 4.2f, new Color(.68f, .17f, .02f));
-                    s.Pillar(p, .62f, .4f, 1.5f, Iron);
+                    s.Pillar(p + up * .015f, .62f, .4f, 1.485f, Iron);
                     s.Pillar(p + up * 1.5f, .34f, .88f, .55f, Gold);
                     s.Pillar(p + up * 2, .7f, .01f, 2.5f, hue);
                 }
@@ -446,23 +450,25 @@ namespace Ashenfall.World
             s.Solid(down * .4f, new Vector3(24, .8f, 16));
             s.Box(down * .4f, new Vector3(24, .8f, 15.96f), Stone);
             var pier = right * .4f;
-            Block(s, pier + up * 2.1f, new Vector3(2.2f, 4.2f, 2.2f), Wall);
+            Block(s, pier + up * 2.1f, new Vector3(2.2f, 4.2f, 2.2f), Wall, new Vector3(2.2f, 4.174f, 2.2f));
             s.Pillar(pier + up * 4.2f, 1.0f, .1f, 1.4f, Gold, 4);
             for (int i = 0; i < 4; i++)
                 s.Box(pier + up * (.3f + i * 1.2f), new Vector3(2.26f, .12f, 2.26f), i % 3 == 0 ? Gold : Rune);
+            // Split the transverse pavers at the runner.
             for (int row = -2; row <= 2; row++)
-                s.Box(new Vector3(0, .015f, row * 3.2f), new Vector3(22.4f, .03f, .24f), Paver);
-            s.Box(new Vector3(0, .02f, 0), new Vector3(2.2f, .04f, 15.96f), Ash);
+            for (int sign = -1; sign <= 1; sign += 2)
+                s.Box(new Vector3(sign * 6.16f, .018f, row * 3.2f), new Vector3(10.08f, .03f, .24f), Paver);
+            s.Box(new Vector3(0, .02f, 0), new Vector3(2.2f, .034f, 15.96f), Ash);
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 var curb = right * (12.2f * sign);
                 s.Solid(curb + up * 1.1f, new Vector3(.6f, 2.2f, 16));
                 s.Box(curb + up * .58f, new Vector3(.55f, 1.15f, 14.4f), Basalt);
-                s.Box(curb + up * 1.18f, new Vector3(.68f, .12f, 14.4f), Bronze);
+                s.Box(curb + up * 1.18f, new Vector3(.68f, .12f, 14.42f), Bronze);
                 for (int j = -2; j <= 2; j++)
                 {
                     var post = curb + forward * (j * 3.5f);
-                    s.Box(post + up * .7f, new Vector3(.85f, 1.4f, .85f), Stone);
+                    s.Box(post + up * .708f, new Vector3(.85f, 1.384f, .85f), Stone);
                     if (j is -2 or 2)
                     {
                         s.Pillar(post + up * 1.4f, .28f, .18f, 1.4f, Iron);
@@ -499,7 +505,7 @@ namespace Ashenfall.World
 
             float radius = room.Tier == VaultRoomTier.Boss ? 3.7f : 3;
             s.Ring(up * .03f, radius, .22f, .04f, Gold, 24, true);
-            s.Ring(up * .035f, radius - .25f, .08f, .04f, hue, 24, true);
+            s.Ring(up * .025f, radius - .25f, .08f, .06f, hue, 24, true);
             if (room.Tier == VaultRoomTier.Boss)
             {
                 for (int k = 0; k < 12; k++)
@@ -519,7 +525,7 @@ namespace Ashenfall.World
 
             if (room.Tier == VaultRoomTier.Entry)
             {
-                s.Pillar(new Vector3(0, 5.7f, -10), 1.4f, .08f, 5.5f, Cyan);
+                s.Pillar(new Vector3(0, 5.72f, -10), 1.4f, .08f, 5.5f, Cyan);
                 return;
             }
 
@@ -567,13 +573,13 @@ namespace Ashenfall.World
                 case SkyForgeOmega:
                     var anvil = new Vector3(0, 13, -2);
                     s.Ring(anvil + up * .04f, 1.85f, .12f, .06f, hue, 16, true);
-                    s.Pillar(anvil, 1.5f, .67f, 1.2f, Iron);
+                    s.Pillar(anvil + up * .012f, 1.5f, .67f, 1.188f, Iron);
                     s.Pillar(anvil + up * .12f, 1.5f, 1.36f, .17f, Gold);
                     s.Pillar(anvil + up * .94f, .94f, .86f, .12f, Bronze);
                     s.Pillar(anvil + up * 1.2f, .65f, 1.45f, .64f, Flame);
                     s.Halo(anvil + up * 2.35f, 4, new Color(.65f, .25f, .04f));
                     s.Box(anvil + up * 2, new Vector3(3.6f, .55f, 1.7f), Iron);
-                    s.Box(anvil + up * 2.3f, new Vector3(3.6f, .07f, 1.7f), Flame);
+                    s.Box(anvil + up * 2.3f, new Vector3(3.58f, .07f, 1.68f), Flame);
                     s.Box(anvil + up * 1.81f, new Vector3(3.63f, .08f, 1.74f), Gold);
                     var wheel = anvil + up * 2.45f + forward * 1.2f;
                     s.Ring(wheel, 2.15f, .34f, .34f, Bronze, 24);
@@ -592,7 +598,7 @@ namespace Ashenfall.World
                     {
                         var dir = Quaternion.Euler(0, k * 30, 0) * forward;
                         s.Box(dir * 7 + up * 16, new Vector3(.6f, .6f, 6), Oak, k * 30, pitch: -18);
-                        s.Pillar(dir * 9.5f + up * 16.4f, 3.2f, .45f, 2.4f, k % 2 == 0 ? Green : Cloth);
+                        s.Pillar(dir * 9.5f + up * (16.4f + (k % 3) * .035f), 3.2f, .45f, 2.4f, k % 2 == 0 ? Green : Cloth);
                     }
                     s.Pillar(new Vector3(0, 18.2f, 0), 7.5f, .6f, 5.0f, Green, 10);
                     break;
@@ -633,67 +639,72 @@ namespace Ashenfall.World
                 float w = side % 2 == 0 ? bounds.size.x : bounds.size.z;
                 float depth = side % 2 == 0 ? bounds.size.z : bounds.size.x;
                 var face = bounds.center + q * forward * (depth / 2) - up * (h / 2);
-                void Panel(float x, float y, float width, float height, float relief, Finish finish, float tilt = 0) =>
-                    s.Box(face + q * right * x + up * y, new Vector3(width, height, relief), finish, yaw, tilt);
-                if (w <= .65f) continue;
-                for (float y = .3f; y < h; y += feature == SplitCanyon ? 1.3f : 3)
-                    Panel(0, y, w, .22f, .14f, feature == LivingCanopyOmega ? Oak : Bronze);
-                Panel(0, h - .25f, w, .1f, .2f, light);
+                void Panel(float x, float y, float width, float height, float relief, Finish finish, float tilt = 0, float baseDepth = 0) =>
+                    s.Box(face + q * (right * x + forward * (baseDepth + relief * .5f + .002f)) + up * y,
+                        new Vector3(width, height, relief), finish, yaw, tilt);
+                if (w < .9f) continue;
+                float band = Mathf.Max(.2f, w - .36f);
+                for (float y = .3f; y < h - .42f; y += feature == SplitCanyon ? 1.3f : 3)
+                    Panel(0, y, band, .22f, .065f, feature == LivingCanopyOmega ? Oak : Bronze);
+                Panel(0, h - .25f, band, .1f, .09f, light);
                 if (w < 1.5f) continue;
+                // Leave room for the relief on the perpendicular wall at an inside corner.
+                w -= .68f;
                 int bays = Mathf.Max(1, Mathf.RoundToInt(w / 2));
                 float span = w / bays;
                 for (int j = 0; j < bays; j++)
                 {
                     float x = (j + .5f) * span - w / 2;
+                    const float ornament = .095f;
                     switch (feature)
                     {
                         case CentralSpire:
-                            Panel(x - span * .45f, h / 2, .16f, h, .26f, Wood);
+                            Panel(x - span * .29f, h / 2, .14f, h - .18f, .13f, Wood, baseDepth: .011f);
                             if (h >= 3.5f)
                             {
-                                Panel(x, h * .55f, 1, 1.65f, .13f, Wood);
-                                Panel(x, h * .55f, .72f, 1.35f, .16f, light);
-                                Panel(x, h * .55f, .1f, 1.4f, .2f, Iron);
-                                Panel(x, h * .55f, .85f, .12f, .2f, Iron);
+                                Panel(x, h * .55f, 1, 1.65f, .08f, Wood, baseDepth: ornament);
+                                Panel(x, h * .55f, .72f, 1.35f, .045f, light, baseDepth: .18f);
+                                Panel(x, h * .55f, .1f, 1.4f, .045f, Iron, baseDepth: .23f);
+                                Panel(x, h * .55f, .85f, .12f, .045f, Iron, baseDepth: .28f);
                             }
                             break;
                         case CitadelAmphitheater when room.Tier == VaultRoomTier.Common:
                             for (float y = .55f; y < h - .45f; y += .8f)
                             {
-                                Panel(x, y - .25f, span, .1f, .31f, Oak);
+                                Panel(x, y - .25f, span - .36f, .1f, .21f, Oak, baseDepth: .095f);
                                 for (int book = 0; book < 6; book++)
-                                    Panel(x + (book - 2.5f) * span / 6, y + .1f, span / 7, .48f + .05f * (book % 3), .2f,
-                                        (book + j) % 3 == 0 ? Cloth : book % 2 == 0 ? Gold : Iron);
+                                    Panel(x + (book - 2.5f) * (span - .36f) / 6, y + .1f, (span - .36f) / 7, .48f + .05f * (book % 3), .2f,
+                                        (book + j) % 3 == 0 ? Cloth : book % 2 == 0 ? Gold : Iron, baseDepth: ornament);
                             }
                             break;
                         case ForgeFoundry:
                         case SkyForgeOmega:
-                            Panel(x, h / 2, span * .8f, h - .8f, .2f, Basalt);
-                            Panel(x, h * .4f, .72f, h * .62f, .23f, light);
+                            Panel(x, h / 2, span * .8f, h - .8f, .10f, Basalt, baseDepth: ornament);
+                            Panel(x, h * .4f, .72f, h * .62f, .04f, light, baseDepth: .20f);
                             for (float y = 1; y < h * .73f; y += .7f)
-                                Panel(x, y, 1, .23f, .32f, Iron);
+                                Panel(x, y, 1, .23f, .07f, Iron, baseDepth: .245f);
                             break;
                         case CursedOssuary:
                             if (h >= 3f)
                             {
-                                Panel(x, h * .48f, 1.27f, 2.2f, .18f, Abyss);
-                                Panel(x, h * .48f, .8f, .8f, .24f, Snow, 45);
-                                Panel(x, h * .48f, .45f, .45f, .28f, Violet, 45);
+                                Panel(x, h * .48f, 1.27f, 2.2f, .08f, Abyss, baseDepth: ornament);
+                                Panel(x, h * .48f, .8f, .8f, .05f, Snow, 45, .18f);
+                                Panel(x, h * .48f, .45f, .45f, .04f, Violet, 45, .235f);
                             }
                             break;
                         case FrozenGauntlet:
                         case MotherlodeOmega:
-                            Panel(x, h * .52f, .75f, h * .72f, .21f, j % 2 == 0 ? light : Blue, j % 2 == 0 ? 6 : -6);
-                            Panel(x, h * .4f, .26f, h * .4f, .25f, White, -5);
+                            Panel(x, h * .52f, .75f, h * .72f, .11f, j % 2 == 0 ? light : Blue, j % 2 == 0 ? 6 : -6, ornament);
+                            Panel(x, h * .4f, .26f, h * .4f, .045f, White, -5, .21f);
                             break;
                         case SplitCanyon:
-                            Panel(x, h * .45f, .1f, h * .72f, .16f, Basalt, 7);
+                            Panel(x, h * .45f, .1f, h * .72f, .10f, Basalt, 7, ornament);
                             break;
                         default:
-                            Panel(x, h / 2, span * .64f, h - .8f, .18f, feature == LivingCanopyOmega ? Oak : Basalt);
-                            Panel(x, h / 2, .15f, h - .9f, .23f, light);
-                            Panel(x, h * .55f, .75f, .75f, .26f, Gold, 45);
-                            Panel(x, h * .55f, .5f, .5f, .3f, light, 45);
+                            Panel(x, h / 2, span * .64f, h - .8f, .08f, feature == LivingCanopyOmega ? Oak : Basalt, baseDepth: ornament);
+                            Panel(x, h / 2, .15f, h - .9f, .04f, light, baseDepth: .18f);
+                            Panel(x, h * .55f, .75f, .75f, .04f, Gold, 45, .225f);
+                            Panel(x, h * .55f, .5f, .5f, .04f, light, 45, .27f);
                             break;
                     }
                 }

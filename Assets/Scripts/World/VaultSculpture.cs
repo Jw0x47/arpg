@@ -73,7 +73,7 @@ namespace Ashenfall.World
                 var p = Quaternion.Euler(0,j*45,0)*forward*.82f;
                 s.Box(p+up*1.18f,new Vector3(.12f,1.8f,.12f),Iron,j*45);
                 s.Box(p+up*1.18f,new Vector3(.23f,.23f,.22f),hue,j*45,45);
-                s.Pillar(p+up*2.22f,.17f,.01f,j%2 == 0 ? .62f : .38f,champion ? Gold : Iron,5);
+                s.Pillar(p+up*2.30f,.17f,.01f,j%2 == 0 ? .62f : .38f,champion ? Gold : Iron,5);
             }
             s.Pillar(up*2,.98f,1.07f,.22f,champion ? Gold : Bronze);
             s.Pillar(up*2.22f,.93f,.93f,.08f,hue);
@@ -91,7 +91,7 @@ namespace Ashenfall.World
                 var q = Quaternion.Euler(0,j*60,0);
                 var p = q*forward*1.12f;
                 for (int a = -1; a <= 1; a+=2)
-                    s.Box(p+q*right*.1f*a+up*.43f,new Vector3(.31f,.085f,.1f),Cyan,j*60,-a*45);
+                    s.Box(p+q*right*.143f*a+up*.43f,new Vector3(.31f,.085f,.1f),Cyan,j*60,-a*45);
                 s.Pillar(p+up*.7f,.035f,.002f,1+j%3,Cyan,4);
             }
         }
@@ -145,7 +145,7 @@ namespace Ashenfall.World
                     var p = j == 0 ? zero : Quaternion.Euler(0,j*60,0)*forward*.46f;
                     if (kind == VaultOre)
                     {
-                        s.Pillar(p,.34f,.27f,.36f,Iron,5);
+                        s.Pillar(p,j == 0 ? .282f : .17f,j == 0 ? .27f : .158f,.36f,Iron,5);
                         Crystal(s,p,.27f,j == 0 ? 1.75f : .74f+j*.11f,j%2 == 0 ? Cyan : Violet);
                     }
                     else for (int k = 0; k < (j == 0 ? 9 : j+1); k++)
@@ -161,14 +161,14 @@ namespace Ashenfall.World
             };
             s.Pillar(zero,1.1f,.81f,.3f,Stone);
             s.Pillar(up*.3f,.8f,.61f,.15f,Gold);
-            s.Ring(up*.05f,1.32f,.12f,.04f,hue,12,true);
+            s.Ring(up*.032f,1.32f,.12f,.076f,hue,12,true);
             switch (kind)
             {
                 case Hourglass:
                     s.Pillar(up*.45f,.55f,.025f,.8f,Heart);
                     s.Pillar(up*1.25f,.025f,.55f,.8f,Yellow);
                     for (int a = -1; a <= 1; a+=2)
-                        s.Pillar(right*.59f*a,.065f,.065f,2.05f,Bronze);
+                        s.Pillar(right*.59f*a+up*.045f,.065f,.065f,2.005f,Bronze);
                     s.Pillar(up*2.05f,.7f,.7f,.17f,Gold);
                     break;
                 case Monolith:

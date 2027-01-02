@@ -66,10 +66,10 @@ namespace Ashenfall.World
             for (int i = 0; i < 4; i++)
             {
                 var dir = Quaternion.Euler(0, i * 90, 0);
-                sky.Box(dir * forward * 185, new Vector3(380, 200, 1), Wall, i * 90);
+                sky.Box(dir * forward * 185, new Vector3(368.96f, 200, 1), Wall, i * 90);
                 for (int j = -5; j <= 5; j++)
                 {
-                    var basePos = dir * new Vector3(j * 9, -13, town ? 36 : 120);
+                    var basePos = dir * new Vector3(j * 9, -13 - .055f * (j + 5) - .014f * i, town ? 36 : 120);
                     float h = rng.Range(18, 42);
                     sky.Pillar(basePos, 7, 3, h, Basalt, 6);
                     sky.Pillar(basePos + up * h, 4, .01f, 12, ice ? Snow : Wall, 6);
@@ -102,7 +102,7 @@ namespace Ashenfall.World
             s.Pillar(p + up, .22f, .48f, .32f, Gold);
             s.Pillar(p + up * 1.32f, .32f, .01f, .96f, cold ? Rune : Flame, 6);
             for (int i = -1; i <= 1; i++)
-                s.Pillar(p + new Vector3(.18f * i, 1.32f, -.14f), .15f, .01f, i == 0 ? .64f : .42f, cold ? White : Heart, 5);
+                s.Pillar(p + new Vector3(.265f * i, 1.327f + Mathf.Abs(i) * .006f, -.14f), .15f, .01f, i == 0 ? .64f : .42f, cold ? White : Heart, 5);
         }
 
         static void Column(Stonework s, Vector3 p, float height)
@@ -191,15 +191,17 @@ namespace Ashenfall.World
                         continue;
                     }
                     float h = town ? 5 : x >= 10 ? 14 : 7;
-                    s.Box(center + dir * .45f + up * h * .5f, new Vector3(length, h, 1), Basalt, yaw);
+                    s.Box(center + dir * .45f + up * h * .5f, new Vector3(length - .12f, h, 1), Basalt, yaw);
                     s.Solid(center + up * h * .5f, size + up * h);
                     int blocks = Mathf.CeilToInt(length / 2.5f);
                     float span = length / blocks;
                     for (int b = 0; b < blocks; b++)
                     {
                         var p = center + across * ((b + .5f) * span - length * .5f);
+                        bool corner = b == (sign < 0 ? 0 : blocks - 1);
+                        var brick = corner ? p - across * (sign * .095f) : p;
                         for (int layer = 0; layer < 5; layer++)
-                            s.Box(p + up * (.5f + layer), new Vector3(span - .04f,.96f,.36f),
+                            s.Box(brick + up * (.5f + layer), new Vector3(span - (corner ? .23f : .04f),.96f,.36f),
                                 rng.Chance(.23f) ? Stone : Wall, yaw);
                         if (b % 2 == 0)
                         {
@@ -209,8 +211,8 @@ namespace Ashenfall.World
                                     new Vector3(.21f, q == 0 ? 2.6f : 1.8f,.06f), town ? Glass : Rune, yaw);
                         }
                     }
-                    s.Box(center + up * .25f, new Vector3(length,.5f,.67f), Stone, yaw);
-                    s.Box(center + up * 5, new Vector3(length,.28f,.7f), Bronze, yaw);
+                    s.Box(center + up * .265f, new Vector3(length - .7f,.5f,.67f), Stone, yaw);
+                    s.Box(center + up * (5 + (i % 2) * .012f), new Vector3(length - .64f,.28f,.7f), Bronze, yaw);
                     if (h > 6)
                         s.Box(center + up * 6, new Vector3(length,.8f,.9f), Wall, yaw);
                 }
@@ -360,28 +362,28 @@ namespace Ashenfall.World
                 var q = Quaternion.Euler(0, i * 90, 0);
                 for (int j = -2; j <= 2; j++)
                 {
-                    var p = q * new Vector3(j * 7, 0, 18);
+                    var p = q * new Vector3(j * 7, 0, 21);
                     float h = j == 0 ? 18 : rng.Range(8, 15);
-                    s.Pillar(p, 4.6f, 4, h, Wall);
+                    s.Pillar(p, 3.4f, 2.8f, h, Wall);
                     for (int k = -1; k <= 1; k++)
                     {
                         float yaw = i * 90 + k * 45;
                         var line = Quaternion.Euler(0,yaw,0) * back;
-                        var pos = p + up * (h * .55f) + line * 4.05f;
+                        var pos = p + up * (h * .55f) + line * 2.95f;
                         s.Box(pos,new Vector3(1.04f,h * .65f,.39f),Basalt,yaw);
                         s.Box(pos + line * .22f,new Vector3(.42f,h * .47f,.13f),Cloth,yaw);
                         s.Box(pos + line * .31f,new Vector3(.58f,.58f,.14f),Gold,yaw,45);
                     }
-                    s.Pillar(p + up * h, 4.65f, .08f, h * .7f, Cloth);
+                    s.Pillar(p + up * h, 3.45f, .08f, h * .7f, Cloth);
                     s.Pillar(p + up * h * 1.7f, .2f, .01f, 2, Gold);
                     for (int k = 0; k < 3; k++)
                     {
-                        s.Pillar(p + up * (h - 1 + k * .45f),4.17f,4.35f,.23f,k == 1 ? Gold : Basalt);
+                        s.Pillar(p + up * (h - 1 + k * .45f),2.97f,3.15f,.23f,k == 1 ? Gold : Basalt);
                         for (int b = -1; b <= 1; b++)
                         {
                             var angle = i * 90 + b * 45;
                             var normal = Quaternion.Euler(0, angle, 0) * back;
-                            var window = p + normal * 4 + up * (h - 3.6f + k * .92f);
+                            var window = p + normal * 2.9f + up * (h - 3.6f + k * .92f);
                             s.Box(window,new Vector3(.6f, .68f,.16f),Glass,angle);
                         }
                     }
@@ -426,7 +428,7 @@ namespace Ashenfall.World
                     stall.Box(new Vector3(j * .49f,2.97f,.7f),new Vector3(.47f,.36f,.1f),stripe);
                     stall.Box(new Vector3(j * .49f,2.79f,.7f),new Vector3(.33f,.33f,.14f),Gold,tilt:45);
                 }
-                stall.Box(new Vector3(0,.55f,-1.15f),new Vector3(3.9f,1.1f,.95f),Wood);
+                stall.Box(new Vector3(0,.558f,-1.15f),new Vector3(3.9f,1.084f,.95f),Wood);
                 stall.Box(new Vector3(0,1.1f,-1.15f),new Vector3(4.2f,.13f,1.16f),Oak);
                 stall.Solid(new Vector3(0,.58f,-1.15f),new Vector3(4,1.16f,1));
                 for (int j = -3; j <= 3; j++)
