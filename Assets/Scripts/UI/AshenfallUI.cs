@@ -144,12 +144,21 @@ namespace Ashenfall.UI
                 else if (d.State == GameState.Title) Title();
                 else if (d.State == GameState.Loading) Label(0,315,1280,70,"ENTERING   ASHENFALL",28,Gold);
                 else if (d.State is GameState.Dead or GameState.Victory or GameState.Paused) Menu();
-                else if (d.Hero != null && Painting) Hud();
+                else if (d.Hero != null)
+                {
+                    if (d.Layout?.IsHarvest == true && !OverlayMap &&
+                        ((Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.F2) || Click(332,4,660,22)))
+                    {
+                        Event.current.Use();
+                        CopyTelemetry();
+                    }
+                    if (Painting) Hud();
+                }
                 if (!string.IsNullOrEmpty(message) && Time.unscaledTime < messageUntil)
                 {
                     bool map=OverlayMap && Panel==PanelId.None;
-                    float x=map?21:330, y=map?281:Panel==PanelId.None?101:79;
-                    float w=map?306:620, h=map?70:39;
+                    float x=map?21:330, y=map?281:Panel==PanelId.None?108:24;
+                    float w=map?306:620, h=map?70:36;
                     Frame(x,y,w,h,Ink,Gold);
                     Label(x+11,y+1,w-22,h-2,message,16,White,Center,false,map);
                 }

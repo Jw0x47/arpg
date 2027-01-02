@@ -203,12 +203,35 @@ namespace Ashenfall.UI
         }
         static readonly string[] DistrictKey={"harvest","forge","vanguard","merchant","arcana","divine"};
 
+        public string CurrentTelemetry()
+        {
+            if (d?.Layout == null) return "";
+            if (d.Camera && d.Layout.Rooms.Count > 0) LocatePlayer();
+            int i = chart?.Here >= 0 ? chart.Here : 0;
+            string district = chart?.Layout == d.Layout && chart != null ? City(i).ToUpperInvariant() + " / " + Place(i) : (d.AreaName ?? "District");
+            float feetY = d.Camera ? d.Camera.transform.position.y - 1.62f : 0f;
+            string timerText = d.Options.RelaxedVaultTimer ? Clock(d.DistrictSeconds) + " (Relaxed)" : Clock(d.DistrictSeconds);
+            return BuildStamp.FormatTelemetry(Application.platform, d.Layout.Seed, district, feetY, d.Contract, timerText, d.RunFinds, d.RunKills);
+        }
+
+        void CopyTelemetry()
+        {
+            if (d?.Layout == null) return;
+            GUIUtility.systemCopyBuffer = CurrentTelemetry();
+            Notify("Copied playtest telemetry");
+        }
+
         void DistrictHud()
         {
             int i=chart.Here;
             bool relaxed=d.Options.RelaxedVaultTimer;
             bool hurry=!relaxed&&d.Away&&d.DistrictSeconds<=120;
             Color timer=hurry?Red:d.Away?Gold:Teal;
+            float feetY=d.Camera?d.Camera.transform.position.y-1.62f:0f;
+            string timerText=relaxed?"RELAXED":Clock(d.DistrictSeconds);
+            Fill(332,4,660,22,A(Ink,.84f));
+            Fill(332,25,660,1,A(Gold,.42f));
+            Label(338,4,648,22,BuildStamp.FormatHudOverlay(d.Layout.Seed,Place(i),feetY,d.Contract,timerText,d.RunFinds,d.RunKills),12,Grey,Center,false);
             Fill(21,22,302,133,A(Ink,.89f));
             Fill(21,22,3,133,timer);
             Label(37,27,192,22,City(i).ToUpperInvariant(),13,Banner(City(i)),Left,true);

@@ -20,11 +20,11 @@ namespace Ashenfall.Tests.EditMode
             var layout = design.CreateLayout(7);
             Assert.AreEqual(7, layout.Seed);
             Assert.AreEqual(Vector3.zero, layout.PlayerSpawn);
-            Assert.AreEqual(new Vector3(16, 4, 12), layout.Rooms[0].Size);
+            Assert.AreEqual(new Vector3(16, 18, 12), layout.Rooms[0].Size);
         }
 
-        [TestCase(512, true)]
-        [TestCase(513, false)]
+        [TestCase(1024, true)]
+        [TestCase(1025, false)]
         public void BakedBuildingPartsRespectObjectLimitAndAllowMetadata(int count, bool accepted)
         {
             var parts = Enumerable.Range(1, count - 1).Select(index =>
@@ -33,7 +33,7 @@ namespace Ashenfall.Tests.EditMode
             string withParts = Valid.Replace(@"""material"":""stone""}]}]}",
                 @"""material"":""stone""}," + string.Join(",", parts) + "]}]}");
             Assert.AreEqual(accepted, HarvestDesign.TryParse(withParts, out _, out var error), error);
-            if (!accepted) StringAssert.Contains("512 objects", error);
+            if (!accepted) StringAssert.Contains("1024 objects", error);
         }
 
         [TestCase(@"""yaw"":0,", "")]
@@ -108,6 +108,21 @@ namespace Ashenfall.Tests.EditMode
             string plain = Objects(Marker("crate", "box", @",""inactive"":true"));
             Assert.False(HarvestDesign.TryParse(plain, out _, out var error));
             StringAssert.Contains("inactive", error);
+        }
+
+        [Test]
+        public void ElevationPitAndBuildStampValidateCleanly()
+        {
+            string elevated = Valid.Replace(@"""width"":16", @"""elevation"":3.12,""pit"":{""x"":0,""z"":0,""w"":6,""d"":4,""depth"":2.34,""material"":""stone""},""width"":16");
+            Assert.True(HarvestDesign.TryParse(elevated, out var design, out var error), error);
+            Assert.AreEqual(3.12f, design.CreateLayout(7).Rooms[0].Center.y, 1e-4f);
+
+            string badPit = Valid.Replace(@"""width"":16", @"""pit"":{""x"":6,""z"":0,""w"":8,""d"":4,""depth"":2.34,""material"":""stone""},""width"":16");
+            Assert.False(HarvestDesign.TryParse(badPit, out _, out var pitError));
+            StringAssert.Contains("pit", pitError);
+
+            StringAssert.StartsWith("v0.2.0   /   AF-", Ashenfall.Core.BuildStamp.DisplayId);
+            Assert.AreNotEqual("v0.1.2   /   AF-0102", Ashenfall.Core.BuildStamp.DisplayId);
         }
     }
 }

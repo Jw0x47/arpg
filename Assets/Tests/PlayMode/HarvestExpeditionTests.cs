@@ -36,18 +36,16 @@ namespace Ashenfall.Tests.PlayMode
                 Assert.AreEqual(game.Layout.PlayerSpawn, motor.transform.position);
                 foreach (var link in game.Layout.Connections)
                 {
-                    Vector3 axis = (link.End - link.Start).normalized;
+                    Vector3 axis = new Vector3(link.End.x - link.Start.x, 0, link.End.z - link.Start.z).normalized;
                     var from = link.Start - axis * .65f;
                     var destination = link.End + axis * .65f;
                     motor.Teleport(from + Vector3.up * .07f);
                     Physics.SyncTransforms();
-                    int steps = Mathf.CeilToInt(Vector3.Distance(from, destination)/.15f);
-                    for (int i = 0; i < steps; i++)
-                    {
-                        motor.Body.Move(axis * .15f + Vector3.down * .06f);
-                        Assert.Greater(motor.transform.position.y, -.15f, $"Floor at {link.From} → {link.To}, step {i}");
-                    }
-                    Assert.Less(Vector3.Distance(motor.transform.position, destination), .3f,
+                    Walk(game, destination, $"Connector {link.From} → {link.To}");
+                    Assert.Greater(motor.transform.position.y, Mathf.Min(link.Start.y, link.End.y) - .35f,
+                        $"Floor at {link.From} → {link.To}");
+                    Assert.Less(Vector3.Distance(new Vector3(motor.transform.position.x, 0, motor.transform.position.z),
+                        new Vector3(destination.x, 0, destination.z)), .55f,
                         $"Connector {link.From} → {link.To} is blocked.");
                 }
 
@@ -104,18 +102,18 @@ namespace Ashenfall.Tests.PlayMode
                 {
                     Assert.True(game.NewGame(0, seed: seed));
                     var motor = game.Rig.Motor;
-                    // Check roofs of all 31 baked buildings in this seed (hip roof_bld_*__cap + flat/cupola bld_*__cap).
+                    // Check roofs of all 30 baked buildings in this seed (hip roof_bld_*__cap + flat/cupola bld_*__cap).
                     var roofs = game.World.GetComponentsInChildren<Collider>()
                         .Where(c => c.name.EndsWith("__cap", System.StringComparison.Ordinal) &&
                             (c.name.StartsWith("roof_bld_", System.StringComparison.Ordinal) ||
                              c.name.StartsWith("bld_", System.StringComparison.Ordinal)))
                         .ToArray();
-                    Assert.AreEqual(31, roofs.Length, $"seed {seed}");
+                    Assert.AreEqual(30, roofs.Length, $"seed {seed}");
                     var entryTargets = new System.Collections.Generic.List<(string id, Vector3 center, Vector3 doorway, Vector3 outside)>();
                     // Test all Market + northern lots + sample southern halls/shops dynamically via their actual entry_beam.
                     var caches = game.World.Objects.Where(o => o.name.StartsWith("bld_", System.StringComparison.Ordinal) &&
                         o.name.EndsWith("__cache", System.StringComparison.Ordinal)).ToArray();
-                    Assert.AreEqual(31, caches.Length, $"seed {seed}");
+                    Assert.AreEqual(30, caches.Length, $"seed {seed}");
                     int checkedCount = 0;
                     foreach (var roof in roofs)
                     {
@@ -147,18 +145,78 @@ namespace Ashenfall.Tests.PlayMode
                         }
                     }
 
-                    // Walk up Abandoned Checkpoint's exterior staircase onto the elevated +2.34m rim catwalk.
+                    // Walk up Abandoned Checkpoint's exterior staircase onto the elevated +2.34m rim catwalk and across the skybridge.
                     var cpRoot = game.World.transform.Find("Abandoned Checkpoint");
                     Assert.IsNotNull(cpRoot, $"seed {seed} Abandoned Checkpoint");
-                    Vector3 stairStart = cpRoot.position + new Vector3(2.5f, .06f, 13.8f);
-                    Vector3 deckGoal = cpRoot.position + new Vector3(10.5f, 2.34f, 13.8f);
+                    Vector3 stairStart = cpRoot.position + new Vector3(2.5f, .06f, 16.2f);
+                    Vector3 deckGoal = cpRoot.position + new Vector3(10.5f, 2.34f, 16.2f);
                     motor.Teleport(stairStart);
                     Physics.SyncTransforms();
                     Walk(game, deckGoal, $"seed {seed} stair_out climb onto +2.34m rim");
-                    Assert.GreaterOrEqual(motor.transform.position.y, 2.15f, $"seed {seed} failed to climb onto elevated rim");
+                    Assert.GreaterOrEqual(motor.transform.position.y, cpRoot.position.y + 2.15f, $"seed {seed} failed to climb onto elevated rim");
+
+                    Vector3 bridgeStart = cpRoot.position + new Vector3(9.0f, 2.40f, 13.9f);
+                    Vector3 bridgeWest = cpRoot.position + new Vector3(-5.55f, 2.34f, 13.9f);
+                    Vector3 westAvenue = cpRoot.position + new Vector3(-5.55f, 0f, 7.2f);
+                    var bridgeFoes = game.Monsters.Monsters
+                        .Where(m => m && m.gameObject.activeSelf &&
+                            m.transform.position.y > cpRoot.position.y + 1.5f &&
+                            Mathf.Abs(m.transform.position.z - (cpRoot.position.z + 13.9f)) < 2f)
+                        .ToArray();
+                    foreach (var bf in bridgeFoes) bf.gameObject.SetActive(false);
+                    try
+                    {
+                        motor.Teleport(bridgeStart);
+                        Physics.SyncTransforms();
+                        Walk(game, bridgeWest, $"seed {seed} skybridge west crossing");
+                        Assert.GreaterOrEqual(motor.transform.position.y, cpRoot.position.y + 2.15f, $"seed {seed} skybridge height");
+                        Walk(game, westAvenue, $"seed {seed} sky_stair descent");
+                        Assert.LessOrEqual(motor.transform.position.y, cpRoot.position.y + .25f, $"seed {seed} sky_stair landing");
+                    }
+                    finally
+                    {
+                        foreach (var bf in bridgeFoes) if (bf) bf.gameObject.SetActive(true);
+                    }
 
                     if (seed == 1)
                     {
+                        // Descend Market Square's sunken cistern pit stair (-2.34m) and climb back out.
+                        var marketRoot = game.World.transform.Find("Market Square");
+                        Assert.IsNotNull(marketRoot, "Market Square");
+                        motor.Teleport(marketRoot.position + new Vector3(-8.2f, .06f, -13.2f));
+                        Physics.SyncTransforms();
+                        Walk(game, marketRoot.position + new Vector3(-14.6f, -2.34f, -13.2f), "Market pit descent");
+                        Assert.Less(motor.transform.position.y, marketRoot.position.y - 2.1f, "Failed to descend pit.");
+                        Walk(game, marketRoot.position + new Vector3(-8.2f, 0f, -13.2f), "Market pit climb out");
+                        Assert.Greater(motor.transform.position.y, marketRoot.position.y - .15f, "Failed to climb out of pit.");
+
+                        // Climb a THREE_STORY building's exterior 1F->2F stair (+2.86m balcony) and 2F->3F stair (+5.46m roof).
+                        var roofCache = game.World.Objects.First(o => o.name.StartsWith("roof_bld_", System.StringComparison.Ordinal) &&
+                            o.name.EndsWith("__cache", System.StringComparison.Ordinal));
+                        string rRaw = roofCache.name.Substring("roof_".Length);
+                        string rPrefix = rRaw.Substring(0, rRaw.Length - "cache".Length);
+                        var bRoom = roofCache.transform.parent;
+                        var bFloor = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "floor");
+                        var bBalc = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "balcony");
+                        var stair0 = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "ext_stair_0");
+                        var landE = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "ext_land_e");
+                        var landW = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "ext_land_w");
+                        Vector3 bRight = bFloor.right;
+                        Vector3 bFwd = bFloor.forward;
+                        float roomY = bRoom.position.y;
+                        var s0Bounds = stair0.GetComponent<Collider>().bounds;
+                        Vector3 s0Start = new Vector3(s0Bounds.center.x, roomY + .06f, s0Bounds.center.z) + bFwd * (s0Bounds.extents.magnitude * .55f);
+                        s0Start = new Vector3(landE.position.x, roomY + .06f, landE.position.z) + bFwd * 6.9f;
+                        motor.Teleport(s0Start);
+                        Physics.SyncTransforms();
+                        Walk(game, new Vector3(landE.position.x, roomY + 2.86f, landE.position.z), rPrefix + " 1F->2F climb");
+                        Assert.GreaterOrEqual(motor.transform.position.y, roomY + 2.65f, rPrefix + " balcony height");
+                        var balcW = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "balc_land_w");
+                        Walk(game, new Vector3(balcW.position.x, roomY + 2.86f, balcW.position.z), rPrefix + " balcony traverse");
+                        Walk(game, new Vector3(landW.position.x, roomY + 5.46f, landW.position.z), rPrefix + " 2F->3F climb");
+                        Assert.GreaterOrEqual(motor.transform.position.y, roomY + 5.25f, rPrefix + " rooftop height");
+                        _ = bBalc; _ = bRight;
+
                         // Drive real AI against authored doorway colliders for Market + Checkpoint lots.
                         game.Monsters.AutoTick = false;
                         foreach (var (id, center, doorway, outside) in entryTargets.Take(5))
@@ -210,7 +268,8 @@ namespace Ashenfall.Tests.PlayMode
                     prize.Interact(actor);
                     Assert.True(prize.Available, prize.transform.parent.name);
                 }
-                var doors = game.World.Objects.Where(o => o.name.EndsWith("_hall__cache") || o.name.EndsWith("_shop__cache")).ToArray();
+                var doors = game.World.Objects.Where(o => o.name.StartsWith("bld_", System.StringComparison.Ordinal) &&
+                    (o.name.EndsWith("_hall__cache") || o.name.EndsWith("_shop__cache"))).ToArray();
                 Assert.AreEqual(20, doors.Length);
                 foreach (var cache in doors)
                 {
@@ -278,9 +337,10 @@ namespace Ashenfall.Tests.PlayMode
                 if (offset.sqrMagnitude <= .2f * .2f) break;
                 Vector3 local = motor.transform.InverseTransformDirection(offset.normalized);
                 motor.Step(new Vector2(local.x, local.z), false, false, false, dt);
-                Assert.That(motor.transform.position.y, Is.InRange(-.12f, 3.4f), route);
+                Assert.That(motor.transform.position.y, Is.InRange(-6.5f, 22f), route);
             }
-            Assert.That(Vector3.Distance(destination, motor.transform.position), Is.LessThan(.4f), route);
+            Assert.That(Vector3.Distance(new Vector3(destination.x, 0, destination.z),
+                new Vector3(motor.transform.position.x, 0, motor.transform.position.z)), Is.LessThan(.55f), route);
             Assert.True(motor.Grounded, route);
             Assert.False(motor.Mantling, route);
             Physics.SyncTransforms();

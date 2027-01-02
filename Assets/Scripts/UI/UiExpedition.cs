@@ -5,7 +5,7 @@ namespace Ashenfall.UI
 {
     public sealed partial class AshenfallUI
     {
-        const string BuildId="v0.1.2   /   AF-0102";
+        static string BuildId => BuildStamp.DisplayId;
         const string ArchGlyph="3 29 3 14 5 9 10 5 16 3 22 5 27 9 29 14 29 29 23 29 23 15 21 11 16 9 11 11 9 15 9 29 3 29/1 18 10 18/22 18 31 18/12 24 16 20 20 24/16 20 16 30";
 
         bool Primary(float x,float y,float w,float h,string text)
@@ -135,7 +135,8 @@ namespace Ashenfall.UI
             if(Button(249,551,367,33,"Copy playtest details"))
             {
                 string timerText = d.Options.RelaxedVaultTimer ? Clock(d.DistrictSeconds) + " (Relaxed)" : Clock(d.DistrictSeconds);
-                GUIUtility.systemCopyBuffer=$"Ashenfall {BuildId} • {Application.platform} • Seed {d.Layout.Seed} • {district} • {d.Contract} • {timerText} • {d.RunFinds} finds / {d.RunKills} kills";
+                float feetY = d.Camera ? d.Camera.transform.position.y - 1.62f : 0f;
+                GUIUtility.systemCopyBuffer = BuildStamp.FormatTelemetry(Application.platform, d.Layout.Seed, district, feetY, d.Contract, timerText, d.RunFinds, d.RunKills);
                 Notify("Copied build, seed and expedition details");
             }
             if(dead)

@@ -69,12 +69,12 @@ namespace Ashenfall.Tests.EditMode
         }
 
         // Companion cases in studio/tests/districts.test.js.
-        [TestCase(1, "Silk Exchange", 128, "Flooded Courtyard", "Market Square|Abandoned Checkpoint|Ancient Reservoir|Astral Walk", 57)]
-        [TestCase(2, "Silk Exchange", 138, "Ancient Reservoir", "Market Square|Aqueduct Crossing|Flooded Courtyard|Bell Garden", 57)]
-        [TestCase(42, "Muster Court", 130, "Flooded Courtyard", "Market Square|Forest Clearing|Ruined Sluice|Flooded Courtyard", 51)]
-        [TestCase(719, "Customs Quay", 128, "Ancient Reservoir", "Forest Clearing|Abandoned Checkpoint|Ruined Sluice|Flooded Courtyard", 53)]
-        [TestCase(104729, "Quenching Yard", 137, "Ancient Reservoir", "Aqueduct Crossing|Abandoned Checkpoint|Flooded Courtyard|Ancient Reservoir", 43)]
-        [TestCase(int.MaxValue, "Bell Garden", 136, "Processional Way", "Ruined Sluice|Flooded Courtyard|Ancient Reservoir|Kiln Row", 55)]
+        [TestCase(1, "Silk Exchange", 169, "Flooded Courtyard", "Market Square|Abandoned Checkpoint|Ancient Reservoir|Astral Walk", 61)]
+        [TestCase(2, "Silk Exchange", 176, "Ancient Reservoir", "Market Square|Aqueduct Crossing|Flooded Courtyard|Bell Garden", 64)]
+        [TestCase(42, "Muster Court", 171, "Flooded Courtyard", "Market Square|Forest Clearing|Ruined Sluice|Flooded Courtyard", 55)]
+        [TestCase(719, "Customs Quay", 173, "Ancient Reservoir", "Forest Clearing|Abandoned Checkpoint|Ruined Sluice|Flooded Courtyard", 58)]
+        [TestCase(104729, "Quenching Yard", 171, "Ancient Reservoir", "Aqueduct Crossing|Abandoned Checkpoint|Flooded Courtyard|Ancient Reservoir", 49)]
+        [TestCase(int.MaxValue, "Bell Garden", 169, "Processional Way", "Ruined Sluice|Flooded Courtyard|Ancient Reservoir|Kiln Row", 64)]
         public void MatchesStudioRouteAndLoot(int seed, string south, int sources, string keeper, string beacons, int foes)
         {
             var asset = Resources.Load<TextAsset>(HarvestDesign.Resource);
@@ -107,13 +107,18 @@ namespace Ashenfall.Tests.EditMode
             {
                 var design = saved.ForSeed(seed);
                 var layout = design.CreateLayout(seed);
+                float span = layout.Rooms.Max(r => r.Center.y) - layout.Rooms.Min(r => r.Center.y);
+                Assert.GreaterOrEqual(span, 12f, $"seed {seed} elevation span");
                 foreach (var link in layout.Connections)
                 {
                     Assert.GreaterOrEqual(link.PassageWidth, 2f);
                     Assert.AreNotEqual(link.From, link.To);
                 }
                 foreach (var spawn in layout.Spawns)
-                    Assert.GreaterOrEqual(spawn.Position.y, -0.01f);
+                {
+                    float roomY = layout.Rooms[((HarvestSpawnData)spawn).Room].Center.y;
+                    Assert.GreaterOrEqual(spawn.Position.y, roomY - 2.5f);
+                }
             }
         }
     }

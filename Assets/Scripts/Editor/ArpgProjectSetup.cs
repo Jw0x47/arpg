@@ -57,7 +57,13 @@ namespace Ashenfall.Editor
             var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, path, target, BuildOptions.None);
             if (report == null || report.summary.result != BuildResult.Succeeded || !File.Exists(path))
                 throw new InvalidOperationException($"Build failed for {target}: {report?.summary.result}, {report?.summary.totalErrors} errors");
-            Debug.Log($"Built {path} ({report.summary.totalSize} bytes)");
+            string dataDir = Path.Combine(Path.GetDirectoryName(path), Path.GetFileNameWithoutExtension(path) + "_Data");
+            Directory.CreateDirectory(dataDir);
+            string sha = Ashenfall.Core.BuildStamp.ResolveGitShortSha(Directory.GetCurrentDirectory()) ?? "devbuild";
+            string serial = "AF-" + sha.ToUpperInvariant();
+            string stampJson = $"{{\"version\":\"{Ashenfall.Core.BuildStamp.Version}\",\"commit\":\"{sha}\",\"serial\":\"{serial}\",\"builtAtUtc\":\"{DateTime.UtcNow:o}\"}}\n";
+            File.WriteAllText(Path.Combine(dataDir, "build-stamp.json"), stampJson);
+            Debug.Log($"Built {path} ({report.summary.totalSize} bytes) [{Ashenfall.Core.BuildStamp.Version} / {serial}]");
         }
     }
 }
