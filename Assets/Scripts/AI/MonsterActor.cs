@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Ashenfall.Core;
 using Ashenfall.Combat;
+using Ashenfall.World;
 using UnityEngine;
 
 namespace Ashenfall.AI
@@ -59,6 +60,7 @@ namespace Ashenfall.AI
         {
             director = owner;
             Data = data;
+            Harvest = data as HarvestSpawnData;
             HomePosition = transform.position;
             var (height, life, speed, power) = data.Archetype switch
             {
@@ -90,7 +92,6 @@ namespace Ashenfall.AI
             float powerScale = 1f + .10f * level + .0020f * level * level;
             MaxLife = Life = life * rank * hpScale * (owner.Has(WaystoneModifier.MonsterLife) ? 1.4f : 1f);
             basePower = power * Mathf.Sqrt(rank) * powerScale * (owner.Has(WaystoneModifier.MonsterDamage) ? 1.3f : 1f);
-            if (owner.District) basePower *= IsBoss ? .64f : .76f;
             baseSpeed = speed * (owner.Has(WaystoneModifier.MonsterSpeed) ? 1.25f : 1);
             body = gameObject.AddComponent<CapsuleCollider>();
             body.height = Height;

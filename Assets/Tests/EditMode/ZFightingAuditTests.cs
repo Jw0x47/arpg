@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
 using Ashenfall.Core;
 using Ashenfall.Player;
@@ -13,6 +14,7 @@ namespace Ashenfall.Tests
     internal sealed class CoplanarOverlapScanner
     {
         readonly float planeEps, minArea;
+        readonly int maxExamples;
         readonly StringBuilder examples = new();
         int violations;
 
@@ -53,11 +55,14 @@ namespace Ashenfall.Tests
             public override int GetHashCode() => HashCode.Combine(X, Y, Z, D);
         }
 
-        public CoplanarOverlapScanner(float planeEps = .0015f, float minArea = 1e-4f)
+        public CoplanarOverlapScanner(float planeEps = .0015f, float minArea = 1e-4f, int maxExamples = 25)
         {
             this.planeEps = planeEps;
             this.minArea = minArea;
+            this.maxExamples = maxExamples;
         }
+
+        public int Violations => violations;
 
         public void Scan(GameObject root)
         {
@@ -68,6 +73,11 @@ namespace Ashenfall.Tests
             {
                 var mesh = filter.sharedMesh;
                 if (!mesh) continue;
+                // BatchStreet merges render geometry and disables the source renderers, so those
+                // filters are never drawn and must not double-count against "Street surfaces".
+                // The 2 x 2 x 2 "Sky" cube is a shader canvas, not architecture.
+                if (!filter.TryGetComponent<MeshRenderer>(out var renderer) || !renderer.enabled) continue;
+                if (filter.name == "Sky") continue;
                 var points = mesh.vertices;
                 for (int i = 0; i < points.Length; i++)
                     points[i] = filter.transform.TransformPoint(points[i]);
@@ -137,7 +147,7 @@ namespace Ashenfall.Tests
                         float area = OverlapArea(a, b, c, p, q, r);
                         if (area <= minArea) continue;
                         violations++;
-                        if (violations <= 25)
+                        if (violations <= maxExamples)
                             examples.AppendLine($"{root.name}: {Describe(triangle)} vs {Describe(other)} " +
                                 $"normal {n:F5}, plane delta {delta:G6}, overlap area {area:G6}");
                     }
@@ -149,8 +159,14 @@ namespace Ashenfall.Tests
             }
         }
 
-        static string Describe(Triangle t) =>
-            $"{t.Filter.transform.parent?.name}/{t.Filter.name} triangle {t.Index} at {t.Center:F5}";
+        // Local coordinates inside the parent (a room root for batched street geometry) make
+        // batched overlaps traceable to the Studio prop that produced them.
+        static string Describe(Triangle t)
+        {
+            var parent = t.Filter.transform.parent;
+            string local = parent ? $" local {parent.InverseTransformPoint(t.Center):F3}" : "";
+            return $"{parent?.name}/{t.Filter.name} triangle {t.Index} at {t.Center:F5}{local}";
+        }
 
         static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
 
@@ -337,6 +353,88 @@ namespace Ashenfall.Tests
                 Audit(vault, $"Vault chambers y={chamberY}");
             }
             Audit(DungeonGenerator3D.GenerateVault(732), "Populated vault");
+            scanner.AssertClean();
+        }
+
+        // ---- Harvest streets --------------------------------------------------------------------
+        static string Bracketed(string json, string key)
+        {
+            int start = json.IndexOf("\"" + key + "\"", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(start, 0, key);
+            start = json.IndexOf('[', start);
+            int depth = 0;
+            bool quoted = false;
+            for (int i = start; i < json.Length; i++)
+            {
+                char c = json[i];
+                if (c == '"' && json[i - 1] != '\\') quoted = !quoted;
+                if (quoted) continue;
+                if (c == '[') depth++;
+                else if (c == ']' && --depth == 0) return json.Substring(start, i - start + 1);
+            }
+            throw new FormatException(key);
+        }
+
+        static HarvestDesign SavedHarvest(out string text)
+        {
+            var asset = Resources.Load<TextAsset>(HarvestDesign.Resource);
+            Assert.NotNull(asset);
+            text = asset.text;
+            Assert.True(HarvestDesign.TryParse(text, out var design, out var error), error);
+            return design;
+        }
+
+        static void AuditHarvest(CoplanarOverlapScanner scanner, HarvestDesign design, string name)
+        {
+            var layout = design.CreateLayout(design.Seed);
+            var world = WorldRuntime.BuildHarvest(design, layout, new GameEventBus(), new WorldHooks(), _ => null);
+            try { world.name = name; scanner.Scan(world.gameObject); }
+            finally { world.Clear(); }
+        }
+
+        [Test]
+        public void ZeroCoplanarOverlapsAcrossAllHarvestBuildingTemplates()
+        {
+            var saved = SavedHarvest(out string text);
+            var library = typeof(HarvestDesign).GetField("Data", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(saved);
+            var ids = new List<string>();
+            foreach (var building in (Array)library.GetType().GetField("buildings").GetValue(library))
+                ids.Add((string)building.GetType().GetField("id").GetValue(building));
+            Assert.GreaterOrEqual(ids.Count, 28, "Expected the 28–30 Harvest building templates.");
+            string palette = Bracketed(text, "palette"), buildings = Bracketed(text, "buildings");
+            var scanner = new CoplanarOverlapScanner(.0015f, 1e-4f, 3000);
+            foreach (string id in ids)
+            {
+                // Four instances at all lot rotations, spaced so the footprints never touch.
+                var lots = new StringBuilder();
+                var spots = new[] { (-9.5f, -8f, 0), (9.5f, -8f, 90), (-9.5f, 8f, 180), (9.5f, 8f, 270) };
+                for (int i = 0; i < spots.Length; i++)
+                    lots.Append($"{(i > 0 ? "," : "")}{{\"id\":\"t{i}\",\"x\":{spots[i].Item1},\"z\":{spots[i].Item2},\"yaw\":{spots[i].Item3},\"pool\":[\"{id}\"]}}");
+                string json = "{\"version\":1,\"id\":\"harvest\",\"name\":\"Harvest\",\"start\":\"lab\",\"seed\":1," +
+                    $"\"palette\":{palette},\"buildings\":{buildings},\"rooms\":[{{\"id\":\"lab\",\"name\":\"Template lab\",\"kind\":\"plaza\"," +
+                    "\"ground\":\"pavement\",\"width\":38,\"depth\":32,\"budget\":512,\"exits\":[],\"objects\":[" +
+                    "{\"id\":\"lab_spawn\",\"kind\":\"spawn\",\"x\":0,\"y\":0,\"z\":0,\"w\":1,\"h\":1.8,\"d\":1,\"yaw\":0,\"material\":\"teal\"}]," +
+                    $"\"lots\":[{lots}]}}]}}";
+                Assert.True(HarvestDesign.TryParse(json, out var lab, out var error), id + ": " + error);
+                var placed = lab.ForSeed(2);
+                int before = scanner.Violations;
+                AuditHarvest(scanner, placed, "Template " + id);
+                TestContext.WriteLine($"{id}: {scanner.Violations - before} overlaps");
+            }
+            scanner.AssertClean();
+        }
+
+        [Test]
+        public void ZeroCoplanarOverlapsAcrossMultiSeedHarvestWorlds()
+        {
+            var saved = SavedHarvest(out _);
+            var scanner = new CoplanarOverlapScanner(.0015f, 1e-4f, 3000);
+            foreach (int seed in new[] { 1, 2, 42, 719, 104729 })
+            {
+                int before = scanner.Violations;
+                AuditHarvest(scanner, saved.ForSeed(seed), $"Harvest seed {seed}");
+                TestContext.WriteLine($"seed {seed}: {scanner.Violations - before} overlaps");
+            }
             scanner.AssertClean();
         }
     }

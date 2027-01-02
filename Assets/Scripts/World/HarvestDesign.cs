@@ -43,7 +43,26 @@ namespace Ashenfall.World
             [DataMember(IsRequired = true)] public Exit[] exits;
             [DataMember(IsRequired = true)] public Prop[] objects;
             [DataMember] public Lot[] lots;
+            [DataMember] public Encounter[] encounters;
             public Room Copy() => (Room)MemberwiseClone();
+        }
+
+        // Only authored patrol routes are needed at runtime. Waves, budgets and simulation stay in Studio.
+        [DataContract] internal sealed class Encounter
+        {
+            [DataMember] public string id, kind;
+            [DataMember] public Slot[] slots;
+            [DataMember] public Point[] route;
+        }
+
+        [DataContract] internal sealed class Slot
+        {
+            [DataMember] public string marker, role;
+        }
+
+        [DataContract] internal sealed class Point
+        {
+            [DataMember] public float x, z;
         }
 
         [DataContract] internal sealed class Exit
@@ -100,6 +119,9 @@ namespace Ashenfall.World
         public int ActiveSources { get; }
         public string Name => Data.name;
         public int ObjectiveCount { get; }
+        // Rooms holding one of this seed's active alchemy beacons, in room order, and the Keeper's arena.
+        public string[] BeaconRoomNames { get; }
+        public string KeeperRoomName { get; }
 
         public static bool TryParse(string json, out HarvestDesign design, out string error)
         {
@@ -140,13 +162,16 @@ namespace Ashenfall.World
                 var room = data.rooms[i];
                 Require(room != null && Id(room.id) && rooms.TryAdd(room.id, i), "Invalid or duplicate room ID.");
                 ValidateRoom(room);
-                ObjectiveCount += room.objects.Count(p => p.kind == "objective");
+                ObjectiveCount += room.objects.Count(p => p.kind == "objective" && !p.inactive);
                 ActiveSources += room.objects.Count(p => p.kind == "loot" && !p.inactive);
             }
             Require(Id(data.start) && rooms.ContainsKey(data.start), "Start must reference an existing room.");
             Start = rooms[data.start];
             RoomNames = data.rooms.Select(r => r.name).ToArray();
             RoomFactions = data.rooms.Select(r => r.faction ?? "harvest").ToArray();
+            BeaconRoomNames = data.rooms.Where(r => r.objects.Any(p => p.kind == "objective" && !p.inactive))
+                .Select(r => r.name).ToArray();
+            KeeperRoomName = data.rooms.FirstOrDefault(r => r.objects.Any(p => p.kind == "enemy" && p.id == "keeper" && !p.inactive))?.name;
             ValidateLibrary();
             Centers = new Vector3[data.rooms.Length];
             StepsHome = new int[data.rooms.Length];
@@ -172,7 +197,8 @@ namespace Ashenfall.World
                     Range(prop.y, -256, 256) && float.IsFinite(prop.yaw) &&
                     Range(prop.w, .01f, 256) && Range(prop.h, .01f, 256) && Range(prop.d, .01f, 256),
                     $"Invalid object {prop?.id} in {room.id}.");
-                Require(!prop.inactive || prop.reward != null, $"Only reward sources can be inactive in {room.id}.");
+                Require(!prop.inactive || prop.reward != null || prop.kind is "objective" or "enemy",
+                    $"Only reward sources, beacons and enemy markers can be inactive in {room.id}.");
                 if (prop.reward is Reward reward)
                 {
                     Require(prop.kind == "loot" && reward.Cost > 0 && reward.chance is >= 0 and <= 100 &&
@@ -284,6 +310,8 @@ namespace Ashenfall.World
             return Name;
         }
 
+        // Role, threshold and patrol loop travel with each Harvest enemy. The AI reads them to hold
+        // treasury gates, perches and avenue rounds, so no Core layout contract changes.
         public DungeonLayoutData CreateLayout(int seed)
         {
             var layout = new DungeonLayoutData { Seed = seed, Act = ActId.Sanctuary, IsHarvest = true };
@@ -292,34 +320,79 @@ namespace Ashenfall.World
                 var room = Data.rooms[i];
                 layout.Rooms.Add(new RoomData { Center = Centers[i], Size = new Vector3(room.width, 4, room.depth),
                     Type = i == Start ? RoomType.Entrance : RoomType.Hall });
-                int guard = 0;
                 foreach (var prop in room.objects)
                 {
                     Vector3 position = Centers[i] + prop.Position;
                     if (i == Start && prop.kind == "spawn") layout.PlayerSpawn = position;
-                    if (prop.kind != "enemy") continue;
-                    var archetype = room.kind switch
+                    if (prop.kind != "enemy" || prop.inactive) continue;
+                    string role = RoleOf(prop);
+                    var spawn = new HarvestSpawnData { Position = position, Role = role, Marker = prop.id, Room = i,
+                        Archetype = Choose(room, role, StepsHome[i], prop.id.StartsWith("guard_cmd", StringComparison.Ordinal)) };
+                    if (role == "keeper")
                     {
-                        "arena" => MonsterArchetype.Golem,
-                        "gateway" or "outpost" => MonsterArchetype.ShieldKnight,
-                        "bridge" or "courtyard" or "ruin" => MonsterArchetype.Wisp,
-                        _ => MonsterArchetype.Hound
-                    };
-                    bool first = guard++ == 0;
-                    archetype = room.faction switch
-                    {
-                        "forge" => first ? MonsterArchetype.Golem : MonsterArchetype.Bomber,
-                        "merchant" => first ? MonsterArchetype.Brute : MonsterArchetype.Archer,
-                        "vanguard" => first ? MonsterArchetype.ShieldKnight : MonsterArchetype.Hound,
-                        "arcana" => first ? MonsterArchetype.BeamCultist : MonsterArchetype.Wisp,
-                        "divine" => first ? MonsterArchetype.Gargoyle : MonsterArchetype.Revenant,
-                        _ => archetype
-                    };
-                    layout.Spawns.Add(new MonsterSpawnData { Position = position, Archetype = archetype });
+                        spawn.Rank = MonsterRank.Boss;
+                        spawn.Boss = BossId.Malakor;
+                        spawn.Archetype = MonsterArchetype.Golem;
+                    }
+                    else if (spawn.Marker.StartsWith("guard_cmd", StringComparison.Ordinal) && StepsHome[i] >= 3)
+                        spawn.Rank = MonsterRank.Champion;
+                    if (role == "patrol") spawn.Route = Route(room, prop.id, Centers[i]);
+                    layout.Spawns.Add(spawn);
                 }
             }
             foreach (var link in Links) layout.Connections.Add(link);
             return layout;
         }
+
+        static Vector3[] Route(Room room, string marker, Vector3 center)
+        {
+            var plan = room.encounters?.FirstOrDefault(e => e.kind == "patrol" && e.route?.Length >= 2 &&
+                e.slots != null && e.slots.Any(s => s.marker == marker));
+            return plan?.route.Select(p => center + new Vector3(p.x, 0, p.z)).ToArray();
+        }
+
+        // Pack composition is where Harvest danger is tuned: scouts one step from Market, mixed
+        // defenders at treasuries, commanders and heavier faction archetypes in the deep streets.
+        static MonsterArchetype Choose(Room room, string role, int steps, bool commander)
+        {
+            bool scout = steps <= 1;
+            var faction = room.faction ?? "harvest";
+            return role switch
+            {
+                "ranged" => faction switch
+                {
+                    "arcana" or "divine" => scout ? MonsterArchetype.Archer : MonsterArchetype.BeamCultist,
+                    _ => MonsterArchetype.Archer
+                },
+                "patrol" => faction switch
+                {
+                    _ when scout => MonsterArchetype.Hound,
+                    "forge" => MonsterArchetype.Bomber,
+                    "arcana" => MonsterArchetype.Wisp,
+                    "divine" => MonsterArchetype.Revenant,
+                    "harvest" => room.kind is "bridge" or "courtyard" or "ruin" ? MonsterArchetype.Wisp : MonsterArchetype.Hound,
+                    _ => MonsterArchetype.Hound
+                },
+                _ => scout ? (commander ? MonsterArchetype.ShieldKnight : MonsterArchetype.Swarmer) : faction switch
+                {
+                    "forge" => commander ? MonsterArchetype.Golem : MonsterArchetype.Brute,
+                    "vanguard" => MonsterArchetype.ShieldKnight,
+                    "merchant" => MonsterArchetype.Brute,
+                    "arcana" => commander ? MonsterArchetype.BeamCultist : MonsterArchetype.Wisp,
+                    "divine" => commander ? MonsterArchetype.Gargoyle : MonsterArchetype.Revenant,
+                    _ => room.kind is "arena" or "outpost" or "gateway" ? MonsterArchetype.ShieldKnight : MonsterArchetype.Hound
+                }
+            };
+        }
+    }
+
+    // Harvest-only extension of the Core spawn record.
+    [Serializable]
+    public sealed class HarvestSpawnData : MonsterSpawnData
+    {
+        public string Role;      // guard, ranged, patrol or keeper
+        public string Marker;    // Studio enemy marker ID
+        public int Room;         // Harvest room index
+        public Vector3[] Route;  // world-space patrol loop, patrols only
     }
 }

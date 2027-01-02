@@ -86,7 +86,8 @@ namespace Ashenfall.World
                 string district = (target.faction ?? "harvest").ToUpperInvariant();
                 string detail = market ? "RETURN TO MARKET" :
                     homeward ? "MARKET VIA " + district :
-                    target.objects.Any(o=>o.kind=="objective") ? "ALCHEMY BEACON" : district;
+                    target.objects.Any(o=>o.kind=="enemy" && o.id=="keeper" && !o.inactive) ? "KEEPER'S ARENA" :
+                    target.objects.Any(o=>o.kind=="objective" && !o.inactive) ? "ALCHEMY BEACON" : district;
                 float yaw = Mathf.Atan2(exit.Direction.x,exit.Direction.z) * Mathf.Rad2Deg;
                 var at = exit.Mouth(room) - exit.Direction * .2f;
                 string backSubtitle = current == design.Start ? "SAFE HAVEN  •  BANK ARCH" : (room.faction ?? "harvest").ToUpperInvariant();
@@ -96,7 +97,8 @@ namespace Ashenfall.World
                 for(int s=-1;s<=1;s+=2)
                 {
                     var foot = right * s * (exit.width/2+.22f);
-                    frame.Pillar(foot,.21f,.13f,4.2f,Finish.Oak);
+                    // Lifted 4 mm so the pillar base never shares a plane with the perimeter wall beside the exit.
+                    frame.Pillar(foot + up*.004f,.21f,.13f,4.196f,Finish.Oak);
                     frame.Pillar(foot+up*3.92f,.26f,.26f,.18f,Finish.Bronze);
                     frame.Pillar(foot+up*4.1f,.16f,.16f,.39f,homeward?Finish.Cyan:Finish.Heart);
                     frame.Pillar(foot+up*4.49f,.24f,.02f,.33f,Finish.Bronze);
@@ -113,7 +115,8 @@ namespace Ashenfall.World
                 if (lintel == null) continue;
                 var location = lintel.Position + Quaternion.Euler(0,lot.yaw,0) * back * .35f;
                 StreetSign(root, location + up * .51f, lot.yaw, Mathf.Clamp(lintel.w+.74f,2.8f,5),trade);
-                var roof = Array.Find(room.objects,p=>p.id=="roof_bld_"+lot.id+"__cap");
+                // Hip roofs emit roof_cap. Flat parapet, cupola and monitor roofs emit a plain cap slab.
+                var roof = Array.Find(room.objects,p=>p.id=="roof_bld_"+lot.id+"__cap" || p.id=="bld_"+lot.id+"__cap");
                 if (roof != null) Crest(root,roof,room.faction);
             }
         }
@@ -162,9 +165,10 @@ namespace Ashenfall.World
                     break;
                 default:
                     crest.Pillar(zero,.074f,.046f,1.84f,Finish.Bronze);
+                    // Each chevron bar gets its own thickness so overlapping bars never share a face plane.
                     for(int i=0;i<3;i++)
                     for(int s=-1;s<=1;s+=2)
-                        crest.Box(new Vector3(.23f*s,.56f+i*.45f,0),new Vector3(.65f,.19f,.17f),Finish.Gold,tilt:s*43);
+                        crest.Box(new Vector3(.23f*s,.56f+i*.45f,0),new Vector3(.65f,.19f,.17f+.008f*(i*2+(s>0?1:0))),Finish.Gold,tilt:s*43);
                     crest.Pillar(up*1.83f,.14f,.04f,.46f,Finish.Gold);
                     break;
             }

@@ -136,11 +136,13 @@ namespace Ashenfall.AI
             if (source == null) return;
             Vector3 origin = source.transform.position;
             Vector3 eye = origin + Vector3.up * .9f;
+            // Guards call for help across their courtyard, patrols only their own squad, perches stay quiet.
+            float radius = source.Role switch { "guard" => 12f, "patrol" => 8f, "ranged" => 6f, _ => 9.5f };
             foreach (var other in monsters)
             {
                 if (other == null || other == source || !other.IsAlive || other.IsBoss || other.Engaged) continue;
                 Vector3 pos = other.transform.position;
-                if (Mathf.Abs(pos.y - origin.y) > 3.5f || (pos - origin).sqrMagnitude > 90.25f) continue;
+                if (Mathf.Abs(pos.y - origin.y) > 3.5f || (pos - origin).sqrMagnitude > radius * radius) continue;
                 if (!Obstructed(eye, pos + Vector3.up * .9f)) other.Engage();
             }
         }

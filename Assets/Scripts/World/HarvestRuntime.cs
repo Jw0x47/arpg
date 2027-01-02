@@ -170,8 +170,8 @@ namespace Ashenfall.World
                     FinishHarvest(glyph, tint);
                     return;
                 case "enemy":
-                    Ellipse(shape, zero, new Vector3(size.x, Mathf.Min(.05f, size.y), size.z), .8f, 4, false);
-                    break;
+                    // Authoring marker only. The spawn is placed by CreateLayout, never drawn on the street.
+                    return;
                 case "loot" when prop.reward != null:
                     BindReward(shape, prop, room, size);
                     break;
