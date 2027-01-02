@@ -190,12 +190,13 @@ namespace Ashenfall.Game
                     break;
                 case VaultInteractionKind.VaultOre:
                     Track(VaultOres);
-                    Hero.Scrap += 6;
-                    Hero.VeiledCrystals += 2;
-                    Hero.Currency[(int)CurrencyOrbId.SocketChisel]++;
-                    Feed("Scrap", 6, Color.white);
-                    Feed("Veiled Crystals", 2, Color.cyan);
-                    Feed("Socket Chisel", 1, Color.yellow);
+                    int scrap = ScalePlunder(6), oreCrystals = ScalePlunder(2), chisels = ScalePlunder(1);
+                    Hero.Scrap += scrap;
+                    Hero.VeiledCrystals += oreCrystals;
+                    Hero.Currency[(int)CurrencyOrbId.SocketChisel] += chisels;
+                    Feed("Scrap", scrap, Color.white);
+                    Feed("Veiled Crystals", oreCrystals, Color.cyan);
+                    Feed("Socket Chisel", chisels, Color.yellow);
                     PlunderXp(45 + 4 * level);
                     Relic(ScavengerItemId.ChampionCrest);
                     Elixir(VaultOres, e.Position, 8);
@@ -203,8 +204,12 @@ namespace Ashenfall.Game
             }
         }
 
+        int ScalePlunder(int amount) =>
+            Mathf.RoundToInt(amount * (1f + Mathf.Max(0f, Data.Stats.PlunderBonusPercent) * .01f));
+
         void VaultGold(int gold)
         {
+            gold = ScalePlunder(gold);
             run.Gold += gold;
             Hero.Gold += gold;
             Feed("Gold", gold, new Color(1, .8f, .25f));
@@ -219,18 +224,19 @@ namespace Ashenfall.Game
 
         void OpenChest(VaultChestKind kind, Vector3 position, int level)
         {
+            float rarityBoost = Mathf.Clamp(Data.Stats.ItemRarityPercent * .001f, 0f, .12f);
             switch (kind)
             {
                 case VaultChestKind.Wooden:
                     Track(WoodenChests);
                     VaultGold(rolls.Range(15, 26) + level);
                     PlunderXp(25 + 3 * level);
-                    World.Drop(items.RollDrop(level, MonsterRank.Normal), position);
+                    World.Drop(items.RollDrop(level, MonsterRank.Normal, Data.Stats.ItemRarityPercent), position);
                     Relic(ScavengerItemId.CrimsonGoblet);
                     break;
                 case VaultChestKind.Ornate:
                     Track(OrnateChests);
-                    World.Drop(items.Generate(level, rolls.Chance(.22f) ? Rarity.Legendary : Rarity.Rare), position);
+                    World.Drop(items.Generate(level, rolls.Chance(.22f + rarityBoost) ? Rarity.Legendary : Rarity.Rare), position);
                     var orb = (CurrencyOrbId)rolls.Range((int)CurrencyOrbId.Chaos, (int)CurrencyOrbId.SocketChisel + 1);
                     Hero.Currency[(int)orb]++;
                     Feed(orb.ToString(), 1, Color.yellow);
@@ -239,12 +245,13 @@ namespace Ashenfall.Game
                     break;
                 case VaultChestKind.Gilded:
                     Track(GildedChests);
-                    Hero.ArcaneDust += 5;
-                    Hero.VeiledCrystals += 2;
-                    for (int i = 0; i < 3; i++) Hero.Currency[rolls.Range(0, GameLimits.CurrencyTypes)]++;
-                    Feed("Arcane Dust", 5, Color.white);
-                    Feed("Veiled Crystals", 2, Color.cyan);
-                    Feed("Orbs", 3, Color.yellow);
+                    int dust = ScalePlunder(5), gildedCrystals = ScalePlunder(2), orbs = ScalePlunder(3);
+                    Hero.ArcaneDust += dust;
+                    Hero.VeiledCrystals += gildedCrystals;
+                    for (int i = 0; i < orbs; i++) Hero.Currency[rolls.Range(0, GameLimits.CurrencyTypes)]++;
+                    Feed("Arcane Dust", dust, Color.white);
+                    Feed("Veiled Crystals", gildedCrystals, Color.cyan);
+                    Feed("Orbs", orbs, Color.yellow);
                     VaultGold(rolls.Range(50, 91) + 3 * level);
                     PlunderXp(60 + 5 * level);
                     Relic(ScavengerItemId.GildedIdol);
@@ -266,14 +273,15 @@ namespace Ashenfall.Game
                     Track(AltarChests);
                     PlunderXp(120 + 8 * level);
                     float chance = rolls.NextFloat();
-                    World.Drop(items.Generate(level, chance < .1f ? Rarity.Mythic :
-                        chance < .4f ? Rarity.Set : Rarity.Legendary), position);
+                    World.Drop(items.Generate(level, chance < .1f + rarityBoost ? Rarity.Mythic :
+                        chance < .4f - rarityBoost * .5f ? Rarity.Set : Rarity.Legendary), position);
                     break;
             }
         }
 
         void PlunderXp(int amount)
         {
+            amount = ScalePlunder(amount);
             run.Experience += amount;
             int mastery = Hero.ParagonLevel;
             if (ProgressionService.GainXP(Hero, amount) > 0 || mastery != Hero.ParagonLevel) RefreshStats();

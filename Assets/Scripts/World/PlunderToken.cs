@@ -82,9 +82,10 @@ namespace Ashenfall.World
                     float age = t-wait;
                     token.Rotate(480*Time.deltaTime,150*Time.deltaTime,0);
                     var goal = hooks.Player.position+up;
+                    float pull = Mathf.Max(2.2f, (hooks.PickupRadius?.Invoke() ?? GameLimits.BasePickupRadius) * 1.6f);
                     if (age < .24f)
                         token.position = start+radial*(age*4)+up*(age*(10-22*age));
-                    else if ((goal-start).sqrMagnitude <= 36)
+                    else if ((goal-start).sqrMagnitude <= pull * pull)
                     {
                         token.position = MoveTowards(token.position,goal,Time.deltaTime*(18+10*fraction));
                         if ((goal-token.position).sqrMagnitude < .01f)

@@ -169,7 +169,7 @@ namespace Ashenfall.Tests.EditMode
         [Test]
         public void StaticOverloadCancelsWindingSwipe()
         {
-            var hero = CharacterState.Create(Class.Vanguard, "Hero");
+            var hero = CharacterState.Create("Hero");
             var engine = player.Transform.gameObject.AddComponent<CombatEngine>();
             engine.Initialize(hero, StatBlock.Baseline, bus);
             var actor = Spawn(MonsterArchetype.Brute, 1.5f);
@@ -184,19 +184,21 @@ namespace Ashenfall.Tests.EditMode
         }
 
         [Test]
-        public void PerfectParryChillsAttacker()
+        public void PassiveBlockMitigatesMonsterSwipe()
         {
-            var hero = CharacterState.Create(Class.Vanguard, "Hero");
+            var hero = CharacterState.Create("Hero");
             var engine = player.Transform.gameObject.AddComponent<CombatEngine>();
-            engine.Initialize(hero, StatBlock.Baseline, bus);
+            var stats = StatBlock.Baseline;
+            stats.BlockChance = 50;
+            engine.Initialize(hero, stats, bus);
             ai.Initialize(layout, engine, bus);
-            var actor = Spawn(MonsterArchetype.Swarmer, 1.5f);
+            Spawn(MonsterArchetype.Swarmer, 1.5f);
             var swipe = Windup();
-            ai.Step(swipe.Delay - swipe.Age - .1f);
-            engine.SetBlocking(true);
-            ai.Step(.12f);
-            Assert.AreEqual(engine.MaxLife, engine.Life);
-            Assert.True(actor.Affected(Ailment.Chill));
+            HitEvent landed = default;
+            bus.Subscribe<HitEvent>(e => { if (ReferenceEquals(e.Target, engine)) landed = e; });
+            ai.Step(swipe.Delay - swipe.Age + .02f);
+            Assert.True(landed.Result.Blocked);
+            Assert.AreEqual(landed.Hit.Damage * .4f, engine.MaxLife - engine.Life, .001f);
         }
 
         [Test]

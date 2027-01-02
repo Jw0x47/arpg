@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Ashenfall.Core
 {
     public static class GameLimits
     {
         public const int SaveSlots = 3, EquipmentSlots = 10, BagSize = 60, StashTabs = 3;
+        public const int BaseBagSize = 20;
+        public const float BasePickupRadius = 1.35f;
         public const int SkillSlots = 6, SupportsPerSkill = 3, Flasks = 5, CurrencyTypes = 7;
         public const int BingoSide = 3, BountySlots = 3, ScavengerItems = 4;
         public const int VaultSeconds = 15 * 60, HourglassSeconds = 90, HunterPulseSeconds = 10;
@@ -71,7 +74,6 @@ namespace Ashenfall.Core
     public class CharacterState
     {
         public string Name;
-        public Class Class;
         public bool Hardcore;
         public bool IsDead;
         public int Level = 1;
@@ -116,6 +118,16 @@ namespace Ashenfall.Core
             for (int i = 0; i < SkillBar.Length; ++i) SkillBar[i] = new GemLinkState();
         }
 
+        public int BagCapacity()
+        {
+            var bag = Equipment[(int)Slot.Bag];
+            return ItemData.IsEmpty(bag) ? GameLimits.BaseBagSize : BagCapacity(bag);
+        }
+
+        public static int BagCapacity(ItemData bag) =>
+            Mathf.Clamp(GameLimits.BaseBagSize + Mathf.RoundToInt(bag.TotalStats().InventorySlots),
+                GameLimits.BaseBagSize, GameLimits.BagSize);
+
         public bool HasPower(LegendaryPower power)
         {
             foreach (var item in Equipment)
@@ -134,12 +146,6 @@ namespace Ashenfall.Core
             return hero;
         }
 
-        public static CharacterState Create(Class heroClass, string name, bool hardcore = false)
-        {
-            var hero = Create(name, hardcore);
-            hero.Class = heroClass;
-            return hero;
-        }
     }
 
     [Serializable]
@@ -152,6 +158,8 @@ namespace Ashenfall.Core
     [Serializable]
     public class SharedStashData
     {
+        public const int CurrentVersion = 2;
+        public int Version = CurrentVersion;
         public StashTab[] Tabs = new StashTab[GameLimits.StashTabs];
 
         public SharedStashData()
@@ -171,7 +179,7 @@ namespace Ashenfall.Core
     [Serializable]
     public class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
         public int Version = CurrentVersion;
         public int SlotIndex;
         public int Seed;

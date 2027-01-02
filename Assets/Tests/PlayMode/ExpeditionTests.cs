@@ -3,6 +3,7 @@ using System.Linq;
 using Ashenfall.AI;
 using Ashenfall.Core;
 using Ashenfall.Game;
+using Ashenfall.Items;
 using Ashenfall.World;
 using NUnit.Framework;
 using UnityEngine;
@@ -14,9 +15,9 @@ namespace Ashenfall.Tests.PlayMode
     public sealed class ExpeditionTests : VaultFixture
     {
         [Test]
-        public void LegacyFloorAndKillBountyMigrateWithoutUnlockingTravel()
+        public void ReturningHeroRestoresSanctuaryKitAndBounties()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Hero.Act = ActId.FrostspireBastion;
             Hero.Floor = 2;
             Hero.Waypoints.Add(Hero.Act);
@@ -28,7 +29,7 @@ namespace Ashenfall.Tests.PlayMode
             Hero.Skills.Clear();
             Reload();
             Assert.AreEqual(ActId.Sanctuary, Hero.Act);
-            Assert.False(Hero.SkillBar[1].HasSkill);
+            Assert.AreEqual(SkillId.ArcaneBlink, Hero.SkillBar[1].Skill);
             Assert.AreEqual(SkillId.LeapSlam, Hero.SkillBar[2].Skill);
             Assert.True(VaultAbilityCatalog.All.All(a => Hero.Skills.Contains(a.Skill)));
             Assert.True(Hero.Bounties.All(b => VaultChallenges.IsGoal(b.Kind)));
@@ -41,7 +42,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void PortalUsesSavedCrystalAndJournalRoutesToBingo()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Use(WorldObjectKind.MapDevice);
             Game.Actions.Vault.SelectCrystal((int)VaultTheme.VerdantOvergrowth, (int)VaultObjectiveKind.ElixirRush);
             Reload();
@@ -124,29 +125,31 @@ namespace Ashenfall.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator MagnetHonorsFilterBagAndFourPointEightMetreRange()
+        public IEnumerator EquippedMagnetHonorsFilterBagAndPickupRange()
         {
             Enter();
             Game.Monsters.AutoTick = false;
-            var items = new Ashenfall.Items.ItemGenerator(12);
+            var items = new ItemGenerator(12);
+            var magnet = items.Generate(1, Rarity.Common, Slot.Magnet);
+            Equip(magnet);
+            float radius = GameLimits.BasePickupRadius + Game.Data.Stats.PickupRadius;
             var item = items.Generate(1, Rarity.Common);
             var loot = Game.World.Drop(item, Map.PlayerSpawn);
             loot.Land();
-            Game.Rig.Motor.Teleport(loot.Landing + Vector3.right * 4.9f);
+            Game.Rig.Motor.Teleport(loot.Landing + Vector3.right * (radius + .2f));
             yield return null;
             yield return null;
             Assert.IsEmpty(Hero.Inventory);
             Game.CycleFilter();
-            Game.Rig.Motor.Teleport(loot.Landing + Vector3.right * 4.7f);
+            Game.Rig.Motor.Teleport(loot.Landing + Vector3.right * (radius - .2f));
             yield return null;
             Assert.False(loot.Visible);
-            while (Hero.Inventory.Count < GameLimits.BagSize) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
+            while (Hero.Inventory.Count < InventoryService.Capacity(Hero)) Hero.Inventory.Add(items.Generate(1, Rarity.Common));
             Game.World.SetFilter(LootFilterLevel.All);
             yield return null;
             Assert.True(loot.Visible);
             Hero.Inventory.RemoveAt(0);
-            yield return null;
-            yield return null;
+            yield return new WaitForSeconds(.25f);
             Assert.AreSame(item, Hero.Inventory.Last());
             Assert.IsEmpty(Game.World.Loot);
         }
@@ -173,10 +176,51 @@ namespace Ashenfall.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator MagnetPullsGearBeyondBasePickupRange()
+        {
+            Enter();
+            Game.Monsters.AutoTick = false;
+            Assert.AreEqual(1.35f, GameLimits.BasePickupRadius);
+            Assert.Zero(Game.Data.Stats.PickupRadius);
+            var items = new ItemGenerator(72);
+            var item = items.Generate(1, Rarity.Common);
+            var drop = Game.World.Drop(item, Game.Rig.transform.position + Vector3.forward * 2.5f);
+            drop.Land();
+            Game.Rig.Motor.Teleport(drop.Landing + Vector3.back * 2);
+            yield return null;
+            Assert.True(drop.Visible);
+
+            Equip(items.Generate(1, Rarity.Common, Slot.Magnet));
+            Assert.Greater(Game.Data.Stats.PickupRadius, 0);
+            yield return new WaitForSeconds(.25f);
+            Assert.True(drop.Collected);
+            Assert.AreSame(item, Hero.Inventory.Single());
+        }
+
+        [Test]
+        public void MagnetPlunderBonusScalesOreAndCoinRewards()
+        {
+            var magnet = new ItemGenerator(73).Generate(1, Rarity.Common, Slot.Magnet);
+            magnet.BaseStats.PlunderBonusPercent = 50;
+            Enter();
+            Equip(magnet);
+            int level = Game.Monsters.Level;
+            Use(Prop(VaultOre));
+            Assert.AreEqual(9, Hero.Scrap);
+            Assert.AreEqual(3, Hero.VeiledCrystals);
+            Assert.AreEqual(3, Hero.Currency[(int)CurrencyOrbId.SocketChisel]);
+            Assert.AreEqual(Mathf.RoundToInt((45 + 4 * level) * 1.5f), Run.PlunderFeed.Single(x => x.Label == "Plunder XP").Amount);
+            Use(Prop(CoinPile));
+            Assert.That(Hero.Gold - 100, Is.InRange(Mathf.RoundToInt((35 + 2 * level) * 1.5f),
+                Mathf.RoundToInt((65 + 2 * level) * 1.5f)));
+        }
+
+        [UnityTest]
         public IEnumerator OneCleaveSmashesEntryClusterAndVacuumsEachDrop()
         {
             Enter();
             Game.Monsters.AutoTick = false;
+            Equip(new ItemGenerator(73).Generate(35, Rarity.Common, Slot.Magnet));
             int pops = 0;
             Game.Events.Subscribe<PlunderPopEvent>(e =>
             {
@@ -197,10 +241,9 @@ namespace Ashenfall.Tests.PlayMode
             Assert.That(pops, Is.InRange(4 * drops, 7 * drops));
         }
 
-        [TestCase(false, false)]
-        [TestCase(true, false)]
-        [TestCase(true, true)]
-        public void TrackingSwipeHitsMovingPlayerAndRespectsGuardAndParry(bool guard, bool parry)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TrackingSwipeHitsMovingPlayerAndRespectsPassiveBlock(bool block)
         {
             Enter();
             var start = Game.Rig.transform.position;
@@ -214,20 +257,21 @@ namespace Ashenfall.Tests.PlayMode
             var aim = swipe.Aim;
             Game.Rig.Motor.Teleport(start + Vector3.right);
             Look(actor.transform.position + Vector3.up);
-            Game.Combat.SetBlocking(guard);
-            if (!parry) Game.Combat.Tick(.3f);
+            var stats = Game.Combat.Stats;
+            stats.BlockChance = block ? 75 : 0;
+            stats.Evasion = 0;
+            stats.MaxWard = 0;
+            Game.Combat.SetStats(stats);
+            HitEvent landed = default;
+            Game.Events.Subscribe<HitEvent>(e => { if (ReferenceEquals(e.Target, Game.Combat)) landed = e; });
             Game.Monsters.Step(.1f);
             Assert.Greater(swipe.Aim.x, aim.x);
             float life = Hero.Life;
             Game.Monsters.Step(.22f);
-            if (parry) Assert.AreEqual(life, Hero.Life);
-            else
-            {
-                Assert.Greater(Game.UI.HurtFlashAlpha, .35f);
-                Assert.Positive(life - Hero.Life);
-                if (guard) Assert.Less(life - Hero.Life, 10);
-                else Assert.Greater(life - Hero.Life, 10);
-            }
+            Assert.Greater(Game.UI.HurtFlashAlpha, .35f);
+            Assert.AreEqual(block, landed.Result.Blocked);
+            float expected = StatMath.Mitigate(landed.Hit.Damage, landed.Hit.Element, stats) * (block ? .4f : 1);
+            Assert.AreEqual(expected, life - Hero.Life, .001f);
         }
     }
 }

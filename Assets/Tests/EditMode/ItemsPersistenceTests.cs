@@ -19,7 +19,7 @@ namespace Ashenfall.Tests.EditMode
         {
             var root = Environment.GetEnvironmentVariable("ASHENFALL_SAVE_DIR") ?? Path.GetTempPath();
             saves = new SaveManager(Path.Combine(root, Guid.NewGuid().ToString("N")));
-            data = new SaveData { Character = ProgressionService.Create(Class.Spellweaver, "Ásta"), Seed = 17 };
+            data = new SaveData { Character = ProgressionService.Create("Ásta"), Seed = 17 };
             loot = new ItemGenerator(17);
         }
 
@@ -99,7 +99,7 @@ namespace Ashenfall.Tests.EditMode
             Assert.True(saves.SaveStash(stash));
             Assert.True(saves.Delete(0));
             var loaded = saves.LoadStash();
-            var other = CharacterState.Create(Class.Shadowblade, "Enna");
+            var other = CharacterState.Create("Enna");
             for (int i = 0; i < 3; i++)
             {
                 Assert.True(InventoryService.Withdraw(other, loaded, i, 0));
@@ -111,16 +111,47 @@ namespace Ashenfall.Tests.EditMode
         }
 
         [Test]
+        public void LegacyStashResetsAndAcceptsTransfers()
+        {
+            var legacy = new SharedStashData { Version = 1 };
+            legacy.Tabs[0].Items.Add(loot.Generate(1, Rarity.Common));
+            Directory.CreateDirectory(saves.DirectoryPath);
+            File.WriteAllText(Path.Combine(saves.DirectoryPath, "stash.json"), UnityEngine.JsonUtility.ToJson(legacy));
+
+            var stash = saves.LoadStash();
+            Assert.AreEqual(2, stash.Version);
+            Assert.Null(saves.LastError);
+            foreach (var tab in stash.Tabs) Assert.IsEmpty(tab.Items);
+            var item = loot.Generate(1, Rarity.Magic, Slot.Magnet);
+            data.Character.Inventory.Add(item);
+            Assert.True(InventoryService.Deposit(data.Character, stash, 0, 0));
+            Assert.True(saves.SaveStash(stash), saves.LastError);
+            Assert.AreEqual(item.Id, saves.LoadStash().Tabs[0].Items[0].Id);
+        }
+
+        [Test]
+        public void SaveValidatesEquippedBagCapacity()
+        {
+            var hero = data.Character;
+            for (int i = 0; i <= GameLimits.BaseBagSize; i++)
+                hero.Inventory.Add(loot.Generate(1, Rarity.Common));
+            Assert.False(saves.Save(data));
+            hero.Equipment[(int)Slot.Bag] = loot.Generate(1, Rarity.Common, Slot.Bag);
+            Assert.True(saves.Save(data), saves.LastError);
+            Assert.AreEqual(21, saves.Load(0).Character.Inventory.Count);
+        }
+
+        [Test]
         public void CorruptStashRemainsRecoverable()
         {
             Assert.True(saves.SaveStash(new SharedStashData()));
             string path = Directory.GetFiles(saves.DirectoryPath)[0];
-            File.WriteAllText(path, "{}");
+            File.WriteAllText(path, "{\"Version\":2}");
             var fallback = saves.LoadStash();
             Assert.AreEqual(3, fallback.Tabs.Length);
             Assert.NotNull(saves.LastError);
             Assert.False(saves.SaveStash(fallback));
-            Assert.AreEqual("{}", File.ReadAllText(path));
+            Assert.AreEqual("{\"Version\":2}", File.ReadAllText(path));
         }
 
         [TestCase("{oops")]
@@ -236,7 +267,7 @@ namespace Ashenfall.Tests.EditMode
             // Compare bulk orb/material totals against sequential single-item salvages with same seed.
             var bulkGen = new ItemGenerator(99);
             var singleGen = new ItemGenerator(99);
-            var refSingleHero = ProgressionService.Create(Class.Spellweaver, "Ref");
+            var refSingleHero = ProgressionService.Create("Ref");
             refSingleHero.Inventory.AddRange(new[] { common, magic });
             Assert.True(singleGen.Salvage(refSingleHero, 0));
             Assert.True(singleGen.Salvage(refSingleHero, 0));

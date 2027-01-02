@@ -15,7 +15,7 @@ namespace Ashenfall.Tests.PlayMode
 
         [TestCase(WeaponType.Axe, SkillId.CleavingStrike)]
         [TestCase(WeaponType.Dagger, SkillId.CleavingStrike)]
-        [TestCase(WeaponType.Staff, SkillId.GlacialSpike)]
+        [TestCase(WeaponType.Wand, SkillId.CleavingStrike)]
         public void StarterHitsAndRespectsCooldown(WeaponType weapon, SkillId primary)
         {
             StartHero();
@@ -34,7 +34,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void PiercingJavelinPiercesCollinearTargetsInOrder()
         {
-            StartHero(Class.Shadowblade);
+            StartHero();
             Game.ShowPanel(PanelId.Gems);
             Game.Actions.Vault.EquipAbility(SkillSlot.Q, SkillId.SpectralThrow, SupportGemId.ConcentratedForce);
             Game.ShowPanel(PanelId.None);
@@ -49,6 +49,7 @@ namespace Ashenfall.Tests.PlayMode
             CollectionAssert.AreEqual(Targets, hits);
         }
 
+        [TestCase(SkillSlot.RMB, SkillId.ArcaneBlink)]
         [TestCase(SkillSlot.Q, SkillId.Fireball)]
         [TestCase(SkillSlot.E, SkillId.FrostNova)]
         [TestCase(SkillSlot.F, SkillId.ArcaneBlink)]
@@ -74,7 +75,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void JumpLandsAndDashEvadesOnlyDuringItsImmunityWindow()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             var motor = Game.Rig.Motor;
             const float dt = 1f / 60;
             for (int i = 0; i < 10; i++) motor.Step(Vector2.zero, false, false, false, dt);
@@ -97,7 +98,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void SinglePotionHealsInstantlyThenOverThreeSeconds()
         {
-            StartHero(Class.Spellweaver);
+            StartHero();
             var combat = Game.Combat;
             Damage(combat.MaxLife * .8f);
             float injured = Hero.Life;
@@ -111,25 +112,31 @@ namespace Ashenfall.Tests.PlayMode
         }
 
         [Test]
-        public void LegendaryParryFreezesAttackerAndPreventsDamage()
+        public void LegendaryBlockFreezesAttackerWithCooldown()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Equip(new ItemGenerator(97).Legendary(1, LegendaryPower.FrostNovaOnParry));
+            var stats = Game.Combat.Stats;
+            stats.Evasion = 0;
+            stats.BlockChance = 75;
+            Game.Combat.SetStats(stats);
             var attacker = Game.Monsters.Spawn(new MonsterSpawnData
             {
                 Position = Game.Rig.transform.position + Vector3.forward * 3, Archetype = MonsterArchetype.Golem
             });
             Physics.SyncTransforms();
-            float before = Hero.Life;
-            Game.Combat.SetBlocking(true);
-            var result = Game.Combat.TakeDamage(new CombatHitInfo
-            {
-                Damage = 100, Faction = Faction.Enemy, Source = attacker.gameObject, Flags = HitFlags.Melee
-            });
-            Assert.IsTrue(result.Parried);
-            Assert.AreEqual(before, Hero.Life);
-            Assert.Less(attacker.Life, attacker.MaxLife);
-            Assert.IsTrue(attacker.Affected(Ailment.Freeze));
+            var hit = new CombatHitInfo { Damage = 10, Faction = Faction.Enemy, Source = attacker.gameObject, Flags = HitFlags.Melee };
+            var result = Game.Combat.TakeDamage(hit);
+            Assert.True(result.Blocked);
+            Assert.Positive(result.DamageDealt);
+            Assert.True(attacker.Affected(Ailment.Freeze));
+            float life = attacker.Life;
+            Assert.True(Game.Combat.TakeDamage(hit).Blocked);
+            Assert.AreEqual(life, attacker.Life);
+            Game.Combat.Tick(2.5f);
+            Game.Combat.TakeDamage(hit);
+            Assert.True(Game.Combat.TakeDamage(hit).Blocked);
+            Assert.Less(attacker.Life, life);
         }
     }
 }

@@ -48,33 +48,24 @@ namespace Ashenfall.Tests.EditMode
         }
 
         [Test]
-        public void AllHandsAreClassifiedAndDualWieldIsRetained()
+        public void OnlyGreatswordAndWarhammerClaimBothHands()
         {
             var types = Enum.GetValues(typeof(WeaponType)).Cast<WeaponType>();
-            CollectionAssert.AreEquivalent(new[] { WeaponType.Greatsword, WeaponType.Warhammer, WeaponType.Staff },
+            CollectionAssert.AreEquivalent(new[] { WeaponType.Greatsword, WeaponType.Warhammer },
                 types.Where(w => w.IsTwoHanded()));
-            var hero = ProgressionService.Create(Class.Vanguard, "Sable");
-            var dagger = new ItemGenerator(41).Generate(1, Rarity.Common, Slot.OffHand);
-            dagger.Weapon = WeaponType.Dagger;
-            hero.Inventory.Add(dagger);
-            Assert.True(InventoryService.TryEquip(hero, hero.Inventory.Count - 1));
-            InventoryService.ResolveHands(hero);
-            Assert.AreSame(dagger, hero.Equipment[(int)Slot.OffHand]);
-            Assert.IsEmpty(hero.PendingItems);
         }
 
         [TestCase(WeaponType.Greatsword)]
         [TestCase(WeaponType.Warhammer)]
-        [TestCase(WeaponType.Staff)]
         public void FullBagSwapReservesShieldExactlyOnceAndRejectsReequip(WeaponType weapon)
         {
-            var hero = ProgressionService.Create(Class.Vanguard, "Oak");
+            var hero = ProgressionService.Create("Oak");
             var items = new ItemGenerator(103);
             var shield = hero.Equipment[(int)Slot.OffHand];
             var axe = hero.Equipment[(int)Slot.MainHand];
             var main = items.Generate(1, Rarity.Common, Slot.MainHand);
             main.Weapon = weapon;
-            while (hero.Inventory.Count < GameLimits.BagSize - 1)
+            while (hero.Inventory.Count < InventoryService.Capacity(hero) - 1)
                 hero.Inventory.Add(items.Generate(1, Rarity.Common));
             hero.Inventory.Add(main);
             Assert.True(InventoryService.TryEquip(hero, hero.Inventory.Count - 1));
@@ -93,29 +84,6 @@ namespace Ashenfall.Tests.EditMode
             Assert.True(InventoryService.TryEquip(hero, hero.Inventory.IndexOf(axe)));
             Assert.True(InventoryService.TryEquip(hero, hero.Inventory.IndexOf(shield)));
             Assert.AreSame(shield, hero.Equipment[(int)Slot.OffHand]);
-        }
-
-        [Test]
-        public void LegacyBowMigratesToDaggerAcrossEquipmentInventoryPendingAndStash()
-        {
-            var hero = new CharacterState();
-            hero.Equipment[(int)Slot.MainHand] = new ItemData { Id = "eq-bow", Slot = Slot.MainHand, Weapon = WeaponType.Bow, Name = "Swift Bow" };
-            hero.Equipment[(int)Slot.OffHand] = new ItemData { Id = "eq-shield", Slot = Slot.OffHand, Weapon = WeaponType.HeaterShield, Name = "Heater" };
-            hero.Inventory.Add(new ItemData { Id = "bag-bow", Slot = Slot.MainHand, Weapon = WeaponType.Bow, Name = "Hunter Bow" });
-            hero.PendingItems.Add(new ItemData { Id = "pend-bow", Slot = Slot.MainHand, Weapon = WeaponType.Bow, Name = "War Bow" });
-            InventoryService.ResolveHands(hero);
-            Assert.AreEqual(WeaponType.Dagger, hero.Equipment[(int)Slot.MainHand].Weapon);
-            Assert.AreEqual("Swift Dagger", hero.Equipment[(int)Slot.MainHand].Name);
-            Assert.AreEqual(WeaponType.HeaterShield, hero.Equipment[(int)Slot.OffHand].Weapon);
-            Assert.AreEqual(WeaponType.Dagger, hero.Inventory[0].Weapon);
-            Assert.AreEqual("Hunter Dagger", hero.Inventory[0].Name);
-            Assert.AreEqual(WeaponType.Dagger, hero.PendingItems[0].Weapon);
-            Assert.AreEqual("War Dagger", hero.PendingItems[0].Name);
-            var stash = new SharedStashData();
-            stash.Tabs[1].Items.Add(new ItemData { Id = "stash-bow", Slot = Slot.MainHand, Weapon = WeaponType.Bow, Name = "Astral Bow" });
-            InventoryService.NormalizeStash(stash);
-            Assert.AreEqual(WeaponType.Dagger, stash.Tabs[1].Items[0].Weapon);
-            Assert.AreEqual("Astral Dagger", stash.Tabs[1].Items[0].Name);
         }
 
         [Test]
@@ -229,7 +197,7 @@ namespace Ashenfall.Tests.EditMode
             var storage = new SaveManager(dir);
             try
             {
-                var hero = ProgressionService.Create(Class.Vanguard, "Thorn");
+                var hero = ProgressionService.Create("Thorn");
                 var save = new SaveData { Character = hero };
                 var reserved = new ItemGenerator(25).Generate(7, Rarity.Rare);
                 hero.PendingItems.Add(reserved);

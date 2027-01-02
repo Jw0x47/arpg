@@ -15,6 +15,7 @@ namespace Ashenfall.World
         public Action<Vector3, MonsterRank> Reward;
         public Func<ItemData, bool> Pickup;
         public Func<bool> CanAutoPickup;
+        public Func<float> PickupRadius;
         public Action<string> Notify;
         public Action<int> BrazierCompleted; // ObjectiveProps index, after final wave or 8s hold
         public Action<int> PatronCompleted;  // Altars index, after trial kills or 8s hold

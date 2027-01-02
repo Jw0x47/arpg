@@ -52,7 +52,7 @@ namespace Ashenfall.Tests
         {
             root = new GameObject("Combat fixture");
             origin = new Vector3(90, 50, 90);
-            hero = CharacterState.Create(Class.Vanguard, "Test");
+            hero = CharacterState.Create("Test");
             bus = new GameEventBus();
             stats = StatBlock.Baseline;
             stats.CritChance = 0;
@@ -148,18 +148,21 @@ namespace Ashenfall.Tests
         }
 
         [Test]
-        public void GuardHasWindowAndCannotBeSpammed()
+        public void PassiveBlockMitigatesAndSkipsAilmentAndKnockback()
         {
-            engine.SetBlocking(true);
-            Assert.IsTrue(engine.TakeDamage(Incoming()).Parried);
-            engine.SetBlocking(false);
-            engine.SetBlocking(true);
-            Assert.IsFalse(engine.Parrying);
-            Assert.AreEqual(3.5f, engine.TakeDamage(Incoming()).DamageDealt, .001f);
-            engine.Tick(.6f);
-            engine.SetBlocking(false);
-            engine.SetBlocking(true);
-            Assert.IsTrue(engine.Parrying);
+            stats.BlockChance = 50;
+            engine.SetStats(stats);
+            var hit = Incoming(Ailment.Freeze);
+            hit.Knockback = 10;
+            var start = engine.transform.position;
+            var first = engine.TakeDamage(hit);
+            Assert.True(first.Blocked);
+            Assert.AreEqual(4, first.DamageDealt, .001);
+            Assert.False(engine.Frozen);
+            Assert.AreEqual(start, engine.transform.position);
+            Assert.False(engine.TakeDamage(hit).Blocked);
+            Assert.True(engine.Frozen);
+            Assert.AreNotEqual(start, engine.transform.position);
         }
 
         [Test]
@@ -241,20 +244,16 @@ namespace Ashenfall.Tests
         }
 
         [Test]
-        public void ActiveGuardRequiresFrontalHitAndScalesWithBlockStat()
+        public void PassiveBlockWorksFromBehindAndIgnoresDamageOverTime()
         {
             stats.BlockChance = 100;
             engine.SetStats(stats);
-            Assert.False(engine.TakeDamage(Incoming()).Blocked);
-            engine.SetBlocking(true);
-            engine.Tick(.21f);
             var hit = Incoming();
-            hit.Direction = Quaternion.Euler(0, 53, 0) * Vector3.back;
+            hit.Direction = Vector3.forward;
+            hit.Flags = HitFlags.DamageOverTime;
             Assert.False(engine.TakeDamage(hit).Blocked);
-            hit.Direction = Quaternion.Euler(0, 52, 0) * Vector3.back;
-            Assert.True(engine.TakeDamage(hit).Parried);
-            engine.Tick(.02f);
-            Assert.AreEqual(1.5f, engine.TakeDamage(hit).DamageDealt, .001f);
+            hit.Flags = HitFlags.Melee;
+            Assert.True(engine.TakeDamage(hit).Blocked);
         }
 
         [Test]
@@ -281,8 +280,8 @@ namespace Ashenfall.Tests
         [TestCase(WeaponType.Greatsword, SkillId.CleavingStrike)]
         [TestCase(WeaponType.Warhammer, SkillId.CleavingStrike)]
         [TestCase(WeaponType.Dagger, SkillId.CleavingStrike)]
-        [TestCase(WeaponType.Staff, SkillId.GlacialSpike)]
-        [TestCase(WeaponType.Wand, SkillId.GlacialSpike)]
+        [TestCase(WeaponType.Bow, SkillId.CleavingStrike)]
+        [TestCase(WeaponType.Wand, SkillId.CleavingStrike)]
         public void EquippedWeaponDrivesFreeAttack(WeaponType weapon, SkillId attack)
         {
             hero.Equipment[0] = new ItemData { Id = "weapon", Weapon = weapon };
@@ -299,19 +298,8 @@ namespace Ashenfall.Tests
         }
 
         [Test]
-        public void AllPlayerWeaponsCanGuardAndSwallowtailSplitsTwinBladesOnCrit()
+        public void SwallowtailSplitsTwinBladesOnCrit()
         {
-            foreach (WeaponType weapon in new[]
-            {
-                WeaponType.Axe, WeaponType.Dagger, WeaponType.Greatsword, WeaponType.Warhammer, WeaponType.Staff, WeaponType.Wand, WeaponType.Bow
-            })
-            {
-                hero.Equipment[0] = new ItemData { Id = "w-" + weapon, Weapon = weapon };
-                engine.SetBlocking(true);
-                Assert.True(engine.Blocking, weapon.ToString());
-                engine.SetBlocking(false);
-            }
-
             hero.Equipment[0] = new ItemData
             {
                 Id = "swallowtail", Slot = Slot.MainHand, Weapon = WeaponType.Dagger,
@@ -372,11 +360,12 @@ namespace Ashenfall.Tests
         }
 
         [Test]
-        public void SpellweaverStartsWithoutWardAndLegacyBaselineRegeneratesOnce()
+        public void StarterWardComesFromShieldAndBaselineRegeneratesOnce()
         {
             var mage = ProgressionService.Create("Wayfarer");
-            Assert.Zero(mage.Ward);
-            Assert.Zero(ProgressionService.ResolveStats(mage).MaxWard);
+            Assert.AreEqual(7, mage.Ward);
+            Assert.Zero(mage.BaseStats.MaxWard);
+            Assert.AreEqual(7, ProgressionService.ResolveStats(mage).MaxWard);
             Assert.AreEqual(.35f, ProgressionService.ResolveStats(mage).LifeRegen);
             mage.BaseStats.LifeRegen = 0;
             Assert.AreEqual(.35f, ProgressionService.ResolveStats(mage).LifeRegen);
@@ -528,11 +517,11 @@ namespace Ashenfall.Tests
             engine.Tick(.7f);
             Assert.True(Cast(SkillId.Fireball));
             engine.Tick(.7f);
-            Assert.True(Cast(SkillId.GlacialSpike));
+            Assert.True(Cast(SkillId.FrostNova));
             engine.Tick(.7f);
             Assert.AreEqual(13, t.Hits[0].Damage, .001f);
             Assert.AreEqual(10.4f, t.Hits[1].Damage, .001f);
-            Assert.AreEqual(28, t.Hits[2].Damage, .001f);
+            Assert.AreEqual(21.7f, t.Hits[2].Damage, .001f);
         }
 
         [Test]
@@ -609,7 +598,7 @@ namespace Ashenfall.Tests
                 Assert.Greater(archer.MaxLife, swarmer.MaxLife);
 
                 // Undergeared hero (starter gear at level 1, or Rare gear 14 levels behind).
-                var under = ProgressionService.Create(Class.Vanguard, "Under");
+                var under = ProgressionService.Create("Under");
                 under.Level = level;
                 if (level > 15)
                 {
@@ -625,7 +614,7 @@ namespace Ashenfall.Tests
                 }
 
                 // On-level hero (starter gear at level 1, Rare gear at level 15/35/50).
-                var geared = ProgressionService.Create(Class.Vanguard, "Geared");
+                var geared = ProgressionService.Create("Geared");
                 geared.Level = level;
                 if (level > 1)
                 {
@@ -638,11 +627,17 @@ namespace Ashenfall.Tests
                 Assert.GreaterOrEqual(Mathf.CeilToInt(swarmer.MaxLife / cleave.Damage), 2, $"Lv {level} Cleave vs Swarmer");
                 Assert.GreaterOrEqual(Mathf.CeilToInt(brute.MaxLife / cleave.Damage), 4, $"Lv {level} Cleave vs Brute");
 
-                float ehp = gearedStats.MaxLife + gearedStats.MaxWard;
-                float swarmerHit = StatMath.Mitigate(swarmer.Power, Element.Physical, gearedStats);
-                float bruteHit = StatMath.Mitigate(brute.Power, Element.Physical, gearedStats);
-                Assert.GreaterOrEqual(swarmerHit, ehp * .10f, $"Lv {level} Swarmer hit {swarmerHit:F1} vs EHP {ehp:F1}");
-                Assert.GreaterOrEqual(bruteHit, ehp * .22f, $"Lv {level} Brute hit {bruteHit:F1} vs EHP {ehp:F1}");
+                AssertThreat(underStats, .10f, .20f);
+                AssertThreat(gearedStats, .05f, .12f);
+
+                void AssertThreat(StatBlock defense, float swarmerFraction, float bruteFraction)
+                {
+                    float pool = defense.MaxLife + defense.MaxWard;
+                    float swarmerHit = StatMath.Mitigate(swarmer.Power, Element.Physical, defense);
+                    float bruteHit = StatMath.Mitigate(brute.Power, Element.Physical, defense);
+                    Assert.GreaterOrEqual(swarmerHit, pool * swarmerFraction, $"Lv {level} Swarmer hit {swarmerHit:F1} vs EHP {pool:F1}");
+                    Assert.GreaterOrEqual(bruteHit, pool * bruteFraction, $"Lv {level} Brute hit {bruteHit:F1} vs EHP {pool:F1}");
+                }
             }
         }
     }

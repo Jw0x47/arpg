@@ -12,13 +12,12 @@ namespace Ashenfall.UI
         bool dragging;
         readonly Dictionary<int, Vector2> points=new();
 
-        static readonly SkillSlot[] AbilitySlots={SkillSlot.Q,SkillSlot.E,SkillSlot.F};
+        static readonly SkillSlot[] AbilitySlots={SkillSlot.RMB,SkillSlot.Q,SkillSlot.E,SkillSlot.F};
         public void SelectSkill(int slot) => skillIndex=VaultAbilityCatalog.IsAbilitySlot((SkillSlot)slot)?slot:(int)SkillSlot.Q;
         public void SelectNode(int id) => nodeId=id;
 
         WeaponType Weapon => d.Hero.Equipment[(int)Slot.MainHand]?.Weapon ?? WeaponType.None;
-        string AttackName => VaultAbilityCatalog.WeaponAttack(Weapon) == SkillId.GlacialSpike
-            ? "Arcane bolt" : "Cleave";
+        string AttackName => Weapon == WeaponType.Wand ? "Wand Strike" : "Cleave";
         static string AbilityIcon(SkillId skill) =>
             skill==SkillId.SpectralThrow?UiArt.Arrow:UiArt.Skills[(int)skill];
 
@@ -31,24 +30,19 @@ namespace Ashenfall.UI
         void Abilities()
         {
             Header("Vault Abilities");
-            void WeaponSlot(int x,string key,string name,string icon,string detail)
-            {
-                Frame(x,108,200,104,Ink,Border);
-                Icon(icon,x+12,124,39,Grey);
-                Label(x+63,117,125,22,key,15,Gold,Left,true);
-                Label(x+63,139,125,26,name,18,White,Left,true);
-                Label(x+12,172,176,28,detail,15,Grey,Left);
-            }
-            WeaponSlot(59,"LMB",AttackName,UiArt.Gear(Slot.MainHand,Weapon),(Weapon==WeaponType.None?"Unarmed":Words(Weapon))+"   /   0 mana");
-            WeaponSlot(269,"RMB  /  C","Guard",UiArt.Shield,"Parry in the first 0.22s");
+            Frame(59,108,180,104,Ink,Border);
+            Icon(UiArt.Gear(Slot.MainHand,Weapon),71,125,39,Grey);
+            Label(122,117,109,22,"LMB",15,Gold,Left,true);
+            Label(122,139,109,26,AttackName,18,White,Left,true);
+            Label(71,172,156,28,$"0 mana   /   Block {d.Stats.BlockChance:0}%",15,Grey,Left);
             for(int i=0;i<AbilitySlots.Length;i++)
             {
-                int x=479+i*250,slot=(int)AbilitySlots[i];
+                int x=251+i*245,slot=(int)AbilitySlots[i];
                 var link=d.Hero.SkillBar[slot];
                 var ability=link.HasSkill?VaultAbilityCatalog.Get(link.Skill):null;
                 bool active=skillIndex==slot;
-                Frame(x,108,240,104,active?Tint(Gold,.16f):Ink,active?Gold:Over(x,108,240,104)?Teal:Border);
-                if(active) Fill(x,108,240,3,Gold);
+                Frame(x,108,233,104,active?Tint(Gold,.16f):Ink,active?Gold:Over(x,108,233,104)?Teal:Border);
+                if(active) Fill(x,108,233,3,Gold);
                 Label(x+16,116,48,22,AbilitySlots[i].ToString(),16,Gold,Left,true);
                 if(ability!=null)
                 {
@@ -57,13 +51,13 @@ namespace Ashenfall.UI
                     Label(x+69,131,162,32,ability.Name,18,White,Left,true);
                     Label(x+69,164,162,26,link.Supports.Contains(ability.AugmentB)?ability.NameB:ability.NameA,16,c,Left);
                 }
-                else Label(x,139,240,40,"Choose an ability",16,Grey);
-                if(Click(x,108,240,104)) SelectSkill(slot);
+                else Label(x,139,233,40,"Choose an ability",16,Grey);
+                if(Click(x,108,233,104)) SelectSkill(slot);
             }
 
             var selected=(SkillSlot)skillIndex;
             var current=d.Hero.SkillBar[skillIndex];
-            Section(59,224,1160,$"SELECT Q, E OR F ABOVE     /     CHOOSE AN AUGMENT BELOW TO EQUIP ON    [ {selected} ]");
+            Section(59,224,1160,$"SELECT RMB, Q, E OR F ABOVE     /     CHOOSE AN AUGMENT BELOW TO EQUIP ON    [ {selected} ]");
             for(int i=0;i<VaultAbilityCatalog.All.Count;i++)
             {
                 var a=VaultAbilityCatalog.All[i];

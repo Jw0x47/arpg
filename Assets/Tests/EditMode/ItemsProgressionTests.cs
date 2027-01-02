@@ -45,28 +45,26 @@ namespace Ashenfall.Tests.EditMode
             Assert.AreEqual(baseline.MaxLife, h.Life);
             Assert.AreEqual(3, h.FlaskCharges[0]);
             Assert.True(h.Hardcore);
-            foreach (Class legacy in Enum.GetValues(typeof(Class)))
-            {
-                var other = ProgressionService.Create(legacy, "Other", true);
-                Assert.AreEqual(baseline, ProgressionService.ResolveStats(other));
-            }
+            Assert.AreEqual(20, InventoryService.Capacity(h));
         }
 
         [Test]
-        public void GeneratedItemsNeverRollBowAcrossAllRarities()
+        public void GeneratedWeaponsUseMeleeWandsAndPassiveShields()
         {
             var generator = new ItemGenerator(4242);
             var rarities = (Rarity[])Enum.GetValues(typeof(Rarity));
             for (int i = 0; i < 500; i++)
             {
                 var item = generator.Generate(1 + (i % 50), rarities[i % rarities.Length]);
-                Assert.AreNotEqual(WeaponType.Bow, item.Weapon);
+                Assert.False(item.Weapon is WeaponType.Bow or WeaponType.Staff);
+                if (item.Slot == Slot.OffHand)
+                    Assert.True(item.Weapon is WeaponType.HeaterShield or WeaponType.TowerShield);
             }
         }
 
         [TestCase(Rarity.Common, 0, 0)]
         [TestCase(Rarity.Magic, 1, 2)]
-        [TestCase(Rarity.Rare, 3, 6)]
+        [TestCase(Rarity.Rare, 2, 5)]
         [TestCase(Rarity.Legendary, 4, 6)]
         [TestCase(Rarity.Set, 4, 4)]
         [TestCase(Rarity.Mythic, 6, 6)]
@@ -145,7 +143,7 @@ namespace Ashenfall.Tests.EditMode
             var bus = new GameEventBus();
             bus.Subscribe<EquipmentChangedEvent>(_ => changes++);
             var starter = hero.Equipment[0];
-            for (int i = 0; i < 60; i++) Assert.True(InventoryService.TryAdd(hero, loot.Generate(1, Rarity.Common, Slot.MainHand)));
+            for (int i = 0; i < InventoryService.Capacity(hero); i++) Assert.True(InventoryService.TryAdd(hero, loot.Generate(1, Rarity.Common, Slot.MainHand)));
             Assert.False(InventoryService.TryAdd(hero, loot.Generate(1, Rarity.Common)));
             Assert.False(InventoryService.TryEquip(hero, 0, bus, Slot.Chest));
             Assert.True(InventoryService.TryEquip(hero, 0, bus));
@@ -159,16 +157,85 @@ namespace Ashenfall.Tests.EditMode
         }
 
         [Test]
-        public void TenSlotsAndFlexibleRings()
+        public void TenSlotsIncludingRingBagAndMagnet()
         {
+            ItemGenerator.EquipStarter(hero);
+            var axe = hero.Equipment[0];
             hero = new CharacterState();
             foreach (Slot slot in Enum.GetValues(typeof(Slot)))
             {
-                hero.Inventory.Add(loot.Generate(1, Rarity.Legendary, slot == Slot.RingRight ? Slot.RingLeft : slot));
+                hero.Inventory.Add(slot == Slot.MainHand ? axe : loot.Generate(1, Rarity.Legendary, slot));
                 Assert.True(InventoryService.TryEquip(hero, 0));
             }
             Assert.AreEqual(10, hero.Equipment.Count(i => !ItemData.IsEmpty(i)));
             Assert.IsEmpty(hero.Inventory);
+        }
+
+        [Test]
+        public void BagCannotShrinkBelowTheCarriedCount()
+        {
+            var large = loot.Generate(50, Rarity.Mythic, Slot.Bag);
+            var small = loot.Generate(1, Rarity.Common, Slot.Bag);
+            Assert.True(InventoryService.TryAdd(hero, large));
+            Assert.True(InventoryService.TryEquip(hero, 0));
+            Assert.AreEqual(60, InventoryService.Capacity(hero));
+            Assert.True(InventoryService.TryAdd(hero, small));
+            while (hero.Inventory.Count <= CharacterState.BagCapacity(small))
+                Assert.True(InventoryService.TryAdd(hero, loot.Generate(1, Rarity.Common)));
+            Assert.False(InventoryService.TryEquip(hero, 0));
+            Assert.False(InventoryService.TryUnequip(hero, Slot.Bag));
+            Assert.AreSame(large, hero.Equipment[(int)Slot.Bag]);
+            Assert.AreSame(small, hero.Inventory[0]);
+            hero.Inventory.RemoveAt(hero.Inventory.Count - 1);
+            Assert.True(InventoryService.TryEquip(hero, 0));
+            Assert.AreEqual(28, InventoryService.Capacity(hero));
+            hero.Inventory.RemoveRange(0, hero.Inventory.Count - 19);
+            Assert.True(InventoryService.TryUnequip(hero, Slot.Bag));
+            Assert.AreEqual(20, hero.Inventory.Count);
+            Assert.AreEqual(20, InventoryService.Capacity(hero));
+        }
+
+        [Test]
+        public void OnboardingAffixesRespectSlotAndLevel()
+        {
+            foreach (Slot slot in Enum.GetValues(typeof(Slot)))
+            {
+                for (int i = 0; i < 80; i++)
+                {
+                    var item = loot.Generate(1, Rarity.Rare, slot);
+                    Assert.That(item.Affixes.Count, Is.InRange(2, 3));
+                    foreach (var affix in item.Affixes)
+                    {
+                        Assert.False(affix.Stat is StatId.ChaosDamage or StatId.ChaosResistance or StatId.LifeLeech or
+                            StatId.CritMultiplier or StatId.CritChance);
+                        if (affix.Stat == StatId.InventorySlots) Assert.AreEqual(Slot.Bag, slot);
+                        if (affix.Stat is StatId.PickupRadius or StatId.ItemRarityPercent or StatId.PlunderBonusPercent)
+                            Assert.AreEqual(Slot.Magnet, slot);
+                    }
+                    if (slot == Slot.Magnet)
+                        Assert.True(item.Affixes.All(a => a.Stat is StatId.PickupRadius or StatId.ItemRarityPercent or
+                            StatId.PlunderBonusPercent or StatId.MoveSpeedPercent));
+                    if (slot == Slot.Bag)
+                        Assert.True(item.Affixes.All(a => a.Stat is StatId.InventorySlots or StatId.MoveSpeedPercent or
+                            StatId.MaxLife or StatId.CooldownRecoveryPercent));
+                }
+                var mythic = loot.Generate(1, Rarity.Mythic, slot);
+                Assert.AreEqual(6, mythic.Affixes.Count);
+                CollectionAssert.AllItemsAreUnique(mythic.Affixes.Select(a => a.Stat));
+            }
+        }
+
+        [Test]
+        public void WandTradesWeaponDamageForCasterStats()
+        {
+            var axe = hero.Equipment[(int)Slot.MainHand].TotalStats();
+            var wand = Enumerable.Range(0, 500).Select(_ => loot.Generate(1, Rarity.Rare, Slot.MainHand))
+                .First(i => i.Weapon == WeaponType.Wand && i.Affixes.Any(a => a.Stat == StatId.SpellDamagePercent));
+            Assert.Less(wand.BaseStats.Damage, axe.Damage);
+            Assert.Greater(wand.BaseStats.SpellDamagePercent, axe.SpellDamagePercent);
+            Assert.Greater(wand.BaseStats.CooldownRecoveryPercent, axe.CooldownRecoveryPercent);
+            Assert.Greater(wand.BaseStats.ManaRegen, axe.ManaRegen);
+            Assert.That(wand.Affixes.Single(a => a.Stat == StatId.SpellDamagePercent).Value, Is.InRange(12f, 18f));
         }
 
         [Test]
@@ -287,10 +354,22 @@ namespace Ashenfall.Tests.EditMode
             Assert.AreEqual(5, after.LifeLeech);
         }
 
+        [TestCase(1, 100)]
+        [TestCase(6, 200)]
+        [TestCase(11, 400)]
+        [TestCase(31, 6400)]
+        [TestCase(46, 51200)]
+        [TestCase(50, 89144)]
+        public void XpDoublesEveryFiveLevels(int level, int expected)
+        {
+            Assert.AreEqual(expected, ProgressionService.RequiredXP(level));
+            if (level <= 45) Assert.AreEqual(expected * 2, ProgressionService.RequiredXP(level + 5));
+        }
+
         [Test]
         public void XpCarryAndRepeatQuest()
         {
-            long xp = Enumerable.Range(1, 49).Sum(i => 60 + 40 * i) + 2060 * 3 + 7;
+            long xp = Enumerable.Range(1, 49).Sum(ProgressionService.RequiredXP) + ProgressionService.RequiredXP(50) * 3L + 7;
             Assert.AreEqual(49, ProgressionService.GainXP(hero, xp));
             Assert.AreEqual(50, hero.Level);
             Assert.AreEqual(49, hero.PassivePoints);

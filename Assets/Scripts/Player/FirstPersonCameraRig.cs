@@ -50,7 +50,7 @@ namespace Ashenfall.Player
 
         static readonly (KeyCode key, SkillSlot slot)[] Abilities =
         {
-            (KeyCode.Q, SkillSlot.Q), (KeyCode.E, SkillSlot.E), (KeyCode.F, SkillSlot.F)
+            (KeyCode.Mouse1, SkillSlot.RMB), (KeyCode.Q, SkillSlot.Q), (KeyCode.E, SkillSlot.E), (KeyCode.F, SkillSlot.F)
         };
         IGameEventBus bus;
         float yaw, roll, stopUntil, resumeScale, bob;
@@ -80,11 +80,7 @@ namespace Ashenfall.Player
         public void SetInputEnabled(bool enabled)
         {
             InputEnabled = enabled;
-            if (!enabled)
-            {
-                Combat?.SetBlocking(false);
-                Resume();
-            }
+            if (!enabled) Resume();
             if (!Application.isPlaying || Application.isBatchMode) return;
             Cursor.lockState = enabled ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !enabled;
@@ -123,7 +119,6 @@ namespace Ashenfall.Player
                     Trauma = Mathf.Max(Trauma, kick);
                     roll = Mathf.Sign(Vector3.Dot(transform.right, e.Hit.Direction));
                 }
-                else if (e.Result.Parried) Shake(e.Hit.Direction, .22f);
             }
             if (e.Hit.Source != gameObject || e.Result.DamageDealt <= 0 ||
                 (e.Hit.Flags & (HitFlags.Melee | HitFlags.Critical | HitFlags.LegendaryProc)) !=
@@ -158,7 +153,6 @@ namespace Ashenfall.Player
                 axes.y = (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0);
                 if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha1))
                     Combat.UseFlask(FlaskId.Crimson);
-                Combat.SetBlocking(Input.GetKey(KeyCode.Mouse1) || Input.GetKey(KeyCode.C));
                 if (Input.GetKeyDown(KeyCode.H))
                 {
                     if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) CycleHunterFilter();

@@ -7,14 +7,9 @@ namespace Ashenfall.Progression
 {
     public static class ProgressionService
     {
-        public static CharacterState Create(string name, bool hardcore = false) =>
-            CreateInternal(CharacterState.Create(name, hardcore));
-
-        public static CharacterState Create(Class heroClass, string name, bool hardcore = false) =>
-            CreateInternal(CharacterState.Create(heroClass, name, hardcore));
-
-        static CharacterState CreateInternal(CharacterState hero)
+        public static CharacterState Create(string name, bool hardcore = false)
         {
+            var hero = CharacterState.Create(name, hardcore);
             ItemGenerator.EquipStarter(hero);
             hero.Waypoints.Add(ActId.Sanctuary);
             hero.Gold = 100;
@@ -67,7 +62,10 @@ namespace Ashenfall.Progression
         }
 
         // Experience is progress within the current level. Mastery has a fixed XP cost per rank.
-        public static int RequiredXP(CharacterState hero) => 60 + 40 * hero.Level;
+        public static int RequiredXP(int level) =>
+            Mathf.RoundToInt(100f * Mathf.Pow(2f, (Mathf.Clamp(level, 1, GameLimits.MaxLevel) - 1) / 5f));
+
+        public static int RequiredXP(CharacterState hero) => RequiredXP(hero.Level);
 
         public static int GainXP(CharacterState hero, long amount)
         {

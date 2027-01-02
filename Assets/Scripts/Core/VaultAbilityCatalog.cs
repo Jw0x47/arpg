@@ -58,13 +58,9 @@ namespace Ashenfall.Core
         }
 
         public static bool IsAbility(SkillId skill) => Get(skill) != null;
-        public static bool IsAbilitySlot(SkillSlot slot) => slot is SkillSlot.Q or SkillSlot.E or SkillSlot.F;
+        public static bool IsAbilitySlot(SkillSlot slot) => slot is SkillSlot.RMB or SkillSlot.Q or SkillSlot.E or SkillSlot.F;
 
-        public static SkillId WeaponAttack(WeaponType weapon) => weapon switch
-        {
-            WeaponType.Staff or WeaponType.Wand => SkillId.GlacialSpike,
-            _ => SkillId.CleavingStrike
-        };
+        public static SkillId WeaponAttack(WeaponType _) => SkillId.CleavingStrike;
 
         public static bool TryEquip(CharacterState hero, SkillSlot slot, SkillId skill, SupportGemId augment)
         {
@@ -75,7 +71,7 @@ namespace Ashenfall.Core
             return true;
         }
 
-        // Explicit reset for new heroes or migration. Keep learned legacy skills and supports.
+        // Unlock the starting ability and augment roster.
         public static void ApplyDefaults(CharacterState hero)
         {
             foreach (var ability in All)
@@ -84,11 +80,8 @@ namespace Ashenfall.Core
                 if (!hero.Supports.Contains(ability.AugmentA)) hero.Supports.Add(ability.AugmentA);
                 if (!hero.Supports.Contains(ability.AugmentB)) hero.Supports.Add(ability.AugmentB);
             }
-            // Starter gear is equipped by Progression after character creation.
-            var main = hero.Equipment[(int)Slot.MainHand];
-            var attack = WeaponAttack(ItemData.IsEmpty(main) ? WeaponType.Axe : main.Weapon);
-            hero.SkillBar[(int)SkillSlot.LMB] = new GemLinkState { HasSkill = true, Skill = attack };
-            hero.SkillBar[(int)SkillSlot.RMB] = new GemLinkState();
+            hero.SkillBar[(int)SkillSlot.LMB] = new GemLinkState { HasSkill = true, Skill = SkillId.CleavingStrike };
+            TryEquip(hero, SkillSlot.RMB, SkillId.ArcaneBlink, Get(SkillId.ArcaneBlink).AugmentA);
             hero.SkillBar[(int)SkillSlot.R] = new GemLinkState();
             TryEquip(hero, SkillSlot.Q, SkillId.LeapSlam, Get(SkillId.LeapSlam).AugmentA);
             TryEquip(hero, SkillSlot.E, SkillId.SpectralThrow, Get(SkillId.SpectralThrow).AugmentA);

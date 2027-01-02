@@ -130,7 +130,7 @@ namespace Ashenfall.Items
         public bool Gamble(CharacterState hero, Slot slot)
         {
             int price = GamblePrice(hero);
-            if ((uint)slot >= GameLimits.EquipmentSlots || hero.Gold < price || hero.Inventory.Count >= GameLimits.BagSize) return false;
+            if ((uint)slot >= GameLimits.EquipmentSlots || hero.Gold < price || hero.Inventory.Count >= InventoryService.Capacity(hero)) return false;
             float roll = rng.NextFloat();
             var rarity = roll < .08f ? Rarity.Legendary : roll < .15f && slot >= Slot.Helm && slot <= Slot.Boots ?
                 Rarity.Set : roll < .5f ? Rarity.Rare : Rarity.Magic;

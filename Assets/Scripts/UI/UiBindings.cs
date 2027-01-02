@@ -43,6 +43,7 @@ namespace Ashenfall.UI
         public StatBlock Stats = StatBlock.Baseline;
         public OptionsData Options = new();
         public SaveData[] Saves = new SaveData[GameLimits.SaveSlots];
+        public string[] SaveErrors = new string[GameLimits.SaveSlots];
         public SharedStashData Stash = new();
         public Camera Camera;
         public DungeonLayoutData Layout;

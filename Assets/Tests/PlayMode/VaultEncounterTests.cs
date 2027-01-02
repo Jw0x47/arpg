@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Ashenfall.AI;
 using Ashenfall.Core;
+using Ashenfall.Progression;
 using Ashenfall.World;
 using NUnit.Framework;
 using UnityEngine;
@@ -17,7 +18,7 @@ namespace Ashenfall.Tests.PlayMode
 
         protected void Enter(VaultObjectiveKind objective = VaultObjectiveKind.Monoliths, int seed = 0)
         {
-            StartHero(Class.Vanguard, seed: seed);
+            StartHero(seed: seed);
             Assert.True(Game.OpenVault(seed, objective));
             Assert.True(Map.IsVault);
             Assert.AreEqual(objective, Map.Objective);
@@ -260,7 +261,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.AreEqual(xp, Run.Summary.Experience);
             Assert.AreEqual(xp / 2, Run.Summary.ExtractionBonusXp);
             Assert.Zero(Run.Summary.Kills);
-            Assert.AreEqual(xp + xp / 2, Hero.Experience + Enumerable.Range(1, Hero.Level - 1).Sum(l => 60 + l * 40));
+            Assert.AreEqual(xp + xp / 2, Hero.Experience + Enumerable.Range(1, Hero.Level - 1).Sum(ProgressionService.RequiredXP));
         }
     }
 }

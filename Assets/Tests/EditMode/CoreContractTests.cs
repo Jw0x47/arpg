@@ -39,6 +39,7 @@ namespace Ashenfall.Tests.EditMode
         [TestCase(typeof(LegendaryPower), 24)]
         [TestCase(typeof(MonsterArchetype), 13)]
         [TestCase(typeof(EliteAffix), 9)]
+        [TestCase(typeof(StatId), 36)]
         [TestCase(typeof(Slot), GameLimits.EquipmentSlots)]
         [TestCase(typeof(SkillSlot), GameLimits.SkillSlots)]
         [TestCase(typeof(FlaskId), GameLimits.Flasks)]
@@ -69,9 +70,8 @@ namespace Ashenfall.Tests.EditMode
             Assert.IsTrue(hero.SkillBar[0].HasSkill);
             Assert.AreEqual(SkillId.CleavingStrike, hero.SkillBar[0].Skill);
             Assert.IsEmpty(hero.SkillBar[0].Supports);
-            Assert.IsFalse(hero.SkillBar[1].HasSkill);
             Assert.IsFalse(hero.SkillBar[4].HasSkill);
-            foreach (var (index, skill) in new[] { (2, SkillId.LeapSlam), (3, SkillId.SpectralThrow), (5, SkillId.FrostNova) })
+            foreach (var (index, skill) in new[] { (1, SkillId.ArcaneBlink), (2, SkillId.LeapSlam), (3, SkillId.SpectralThrow), (5, SkillId.FrostNova) })
             {
                 Assert.IsTrue(hero.SkillBar[index].HasSkill);
                 Assert.AreEqual(skill, hero.SkillBar[index].Skill);
@@ -81,29 +81,28 @@ namespace Ashenfall.Tests.EditMode
 
         [TestCase(0)]
         [TestCase(1)]
-        [TestCase(2)]
-        [TestCase(99)]
-        public void LegacyClassOrdinalsLoadAndResolveIdenticalStats(int legacyClassOrdinal)
+        public void IncompatibleSaveIsRejectedUntilDeleted(int version)
         {
             var dir = Path.Combine(Environment.GetEnvironmentVariable("ASHENFALL_SAVE_DIR") ?? Path.GetTempPath(),
                 "ashenfall-legacy-" + Guid.NewGuid().ToString("N"));
             var storage = new SaveManager(dir);
             try
             {
-                var baselineHero = ProgressionService.Create("Legacy");
-                var baselineStats = ProgressionService.ResolveStats(baselineHero);
-                var save = new SaveData { Character = baselineHero, Seed = 42, SavedUtcTicks = DateTime.UtcNow.Ticks };
-                string json = JsonUtility.ToJson(save, true).Replace("\"Class\": 0,", $"\"Class\": {legacyClassOrdinal},");
+                var legacy = new SaveData { Version = version, SavedUtcTicks = DateTime.UtcNow.Ticks };
                 Directory.CreateDirectory(dir);
-                File.WriteAllText(Path.Combine(dir, "slot-0.json"), json);
-                var loaded = storage.Load(0);
-                Assert.NotNull(loaded, storage.LastError);
-                Assert.AreEqual("Legacy", loaded.Character.Name);
-                Assert.AreEqual(baselineStats, ProgressionService.ResolveStats(loaded.Character));
+                File.WriteAllText(Path.Combine(dir, "slot-0.json"), JsonUtility.ToJson(legacy));
+                Assert.True(storage.HasSlotFile(0));
+                Assert.Null(storage.Load(0));
+                Assert.AreEqual("Incompatible legacy save. Delete slot to reuse.", storage.LastError);
+                Assert.False(storage.Save(new SaveData()));
+                Assert.True(storage.Delete(0));
+                Assert.False(storage.HasSlotFile(0));
+                Assert.True(storage.Save(new SaveData()));
+                Assert.AreEqual(2, storage.Load(0).Version);
             }
             finally
             {
-                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                Directory.Delete(dir, true);
             }
         }
 
@@ -135,7 +134,7 @@ namespace Ashenfall.Tests.EditMode
         {
             var hero = CharacterState.Create("Test");
             var before = JsonUtility.ToJson(hero);
-            foreach (var slot in new[] { SkillSlot.LMB, SkillSlot.RMB, SkillSlot.R })
+            foreach (var slot in new[] { SkillSlot.LMB, SkillSlot.R })
                 Assert.False(VaultAbilityCatalog.TryEquip(hero, slot, SkillId.LeapSlam, SupportGemId.GreaterArea));
             Assert.False(VaultAbilityCatalog.TryEquip(hero, SkillSlot.Q, SkillId.ShieldBash, SupportGemId.GreaterArea));
             Assert.False(VaultAbilityCatalog.TryEquip(hero, SkillSlot.Q, SkillId.FrostNova, SupportGemId.Chain));
@@ -149,7 +148,7 @@ namespace Ashenfall.Tests.EditMode
             hero.Equipment[0] = new ItemData { Id = "wand", Weapon = WeaponType.Wand };
             VaultAbilityCatalog.ApplyDefaults(hero);
             VaultAbilityCatalog.ApplyDefaults(hero);
-            Assert.AreEqual(SkillId.GlacialSpike, hero.SkillBar[0].Skill);
+            Assert.AreEqual(SkillId.CleavingStrike, hero.SkillBar[0].Skill);
             Assert.AreEqual(7, hero.Skills.Count);
             CollectionAssert.Contains(hero.Skills, SkillId.WhirlwindCyclone);
             CollectionAssert.Contains(hero.Supports, SupportGemId.Pierce);

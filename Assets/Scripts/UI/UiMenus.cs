@@ -63,18 +63,27 @@ namespace Ashenfall.UI
                 float y=264+i*100;
                 var saved=d.Saves[i]?.Character;
                 bool active=save==i;
+                bool legacy=d.SaveErrors[i]!=null;
                 Frame(120,y,286,84,active ? Tint(Gold,.16f) : Ink,active?Gold:Over(120,y,286,84)?Teal:Border);
                 Label(128,y,48,84,"0"+(i+1),23,active?Gold:Grey);
-                Label(184,y+10,208,32,saved?.Name ?? "Empty slot",19,White,Left,true);
-                Label(184,y+41,208,29,saved==null ? "Create character" :
+                Label(184,y+10,208,32,legacy?"Legacy save":saved?.Name ?? "Empty slot",19,legacy?Ember:White,Left,true);
+                Label(184,y+41,208,29,legacy ? "Incompatible   •   Delete to reuse" : saved==null ? "Create character" :
                     saved.Hardcore && saved.IsDead ? "Fallen   /   Memorial" :
-                    $"Lv {saved.Level}" + (saved.Hardcore ? "   •   Hardcore" : "   •   Expedition"),15,saved?.Hardcore==true?Ember:Grey,Left);
+                    $"Lv {saved.Level}" + (saved.Hardcore ? "   •   Hardcore" : "   •   Expedition"),15,legacy || saved?.Hardcore==true?Ember:Grey,Left);
                 if (Click(120,y,286,84)) { save=i; confirm=null; }
             }
             var current=d.Saves[save];
             var hero=current?.Character;
             Card(449,201,732,376);
-            if (hero==null)
+            if (d.SaveErrors[save]!=null)
+            {
+                Section(473,218,684,"INCOMPATIBLE LEGACY SAVE");
+                Seal(815,337,53,UiArt.Flame,Ember);
+                Label(525,413,580,85,"This save uses an older format and cannot be loaded. Delete it to create a new Vault Hunter in this slot.",19,White,Center,false,true);
+                if (Button(449,602,732,58,"D E L E T E    L E G A C Y    S A V E",true))
+                    actions.Delete?.Invoke(save);
+            }
+            else if (hero==null)
             {
                 Section(473,218,684,"CREATE CHARACTER");
                 Frame(473,260,684,162,Tint(Gold,.08f),Border);
@@ -142,10 +151,9 @@ namespace Ashenfall.UI
                 }
                 else
                 {
-                    string[] keys={"WASD   /   Mouse","Shift   /   Space","Left Alt   /   V","LMB","RMB   /   C",
-                        "Q   E   F","R   /   1","G   /   Z","Tab   /   B","H   /   Shift + H","I   /   K","P   /   J","Esc   /   F1"};
-                    string[] help={"Move   /   Look","Sprint   /   Jump or air-jump","Dash where you aim","Attack or smash containers",
-                        "Guard or parry incoming hits","Use vault abilities","Drink healing potion","Interact   /   Cycle loot filter",
+                    string[] keys={"WASD   /   Mouse","Shift   /   Space","Left Alt   /   V","LMB","RMB   Q   E   F","R   /   1","G   /   Z","Tab   /   B","H   /   Shift + H","I   /   K","P   /   J","Esc   /   F1"};
+                    string[] help={"Move   /   Look","Sprint   /   Jump or air-jump","3D dash where you aim","Melee attack or smash containers",
+                        "Use four Vault Abilities","Drink healing potion","Interact   /   Cycle loot filter",
                         "Overlay map   /   Vault Bingo","Hunter Sense   /   Change filter","Inventory   /   Abilities and augments",
                         "Passives   /   Vault Altar or Bingo","Pause or close   /   Options"};
                     for (int i=0;i<keys.Length;i++)
@@ -153,6 +161,7 @@ namespace Ashenfall.UI
                         Label(355,132+34*i,230,34,keys[i],17,Gold,Left,true);
                         Label(588,132+34*i,337,34,help[i],17,White,Right);
                     }
+                    Label(355,540,570,27,"Shields block passively. Bags add space and Magnets extend pickup range.",15,Grey);
                 }
                 if (Button(355,580,570,48,"Back",true)) Request(d.State==GameState.Title?PanelId.None:PanelId.Pause);
                 return;

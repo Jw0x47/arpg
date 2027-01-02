@@ -16,6 +16,7 @@ namespace Ashenfall.World
         internal WorldRuntime World;
         internal WorldHooks Hooks;
         float retry;
+        bool pulled;
         float elapsed;
         const float Duration = .62f;
 
@@ -31,14 +32,20 @@ namespace Ashenfall.World
         {
             if (World.Paused || Collected || Time.deltaTime <= 0) return;
             elapsed += Time.deltaTime;
-            if (elapsed < Duration + Time.deltaTime)
+            if (!pulled && elapsed < Duration + Time.deltaTime)
             {
                 float t = Mathf.Clamp01(elapsed / Duration);
                 transform.position = Vector3.Lerp(Origin, Landing, t) + Vector3.up * (5 * t * (1 - t));
             }
             if (elapsed < .32f || elapsed < retry || !Hooks.Player ||
-                (Hooks.Player.position-transform.position).sqrMagnitude > 4.8f*4.8f ||
-                !Matches(Item.Rarity,World.Filter) || Hooks.CanAutoPickup?.Invoke() == false) return;
+                !Matches(Item.Rarity, World.Filter)) return;
+
+            float radius = Hooks.PickupRadius?.Invoke() ?? GameLimits.BasePickupRadius;
+            Vector3 goal = Hooks.Player.position;
+            if ((goal - transform.position).sqrMagnitude > radius * radius || Hooks.CanAutoPickup?.Invoke() == false) return;
+            pulled = true;
+            transform.position = Vector3.MoveTowards(transform.position, goal, (12f + radius * 3.5f) * Time.deltaTime);
+            if ((goal - transform.position).sqrMagnitude > GameLimits.BasePickupRadius * GameLimits.BasePickupRadius) return;
             retry = elapsed + .5f;
             Interaction.Interact(Hooks.Player.gameObject);
         }

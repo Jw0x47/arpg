@@ -14,7 +14,7 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(EssenceType.Storm, StatId.LightningDamage)]
         public void ForgeSpendsEachOrbOnceThenSalvages(EssenceType essence, StatId guaranteed)
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             Game.ShowPanel(PanelId.Inventory);
             Game.Actions.Unequip(Slot.Chest);
             var item = Hero.Inventory.Single();
@@ -45,7 +45,7 @@ namespace Ashenfall.Tests.PlayMode
             var exalted = item.Affixes[0];
             Spend(CurrencyOrbId.Chaos);
             CollectionAssert.DoesNotContain(item.Affixes, exalted);
-            Assert.That(item.Affixes.Count, Is.InRange(3, 6));
+            Assert.That(item.Affixes.Count, Is.InRange(2, 3));
             Spend(CurrencyOrbId.SocketChisel);
             Assert.AreEqual(1, item.Sockets);
             Assert.AreEqual(5, item.BaseStats.MaxWard);
@@ -68,7 +68,7 @@ namespace Ashenfall.Tests.PlayMode
         [Test]
         public void EquippingAndBreakingEmberguardUpdatesCleaveAndDefenses()
         {
-            StartHero(Class.Vanguard);
+            StartHero();
             var items = new ItemGenerator(47);
             var pieces = ItemCatalog.Pieces.Select(slot => items.SetPiece(1, 0, slot)).ToArray();
             // Isolate the set's contribution from randomized affixes.
@@ -97,8 +97,8 @@ namespace Ashenfall.Tests.PlayMode
         [TestCase(46, KeystoneId.TempestStep)]
         public void LinkedPathUnlocksAndPersistsKeystone(int id, KeystoneId key)
         {
-            StartHero(Class.Spellweaver);
-            ProgressionService.GainXP(Hero, 640);
+            StartHero();
+            ProgressionService.GainXP(Hero, Enumerable.Range(1, 4).Sum(ProgressionService.RequiredXP));
             Game.ShowPanel(PanelId.Passives);
             Game.Actions.Allocate(id);
             Assert.IsEmpty(Hero.PassiveNodes);
@@ -146,30 +146,26 @@ namespace Ashenfall.Tests.PlayMode
                     Assert.AreEqual(before.MoveSpeedPercent + 20, after.MoveSpeedPercent);
                     break;
                 case KeystoneId.ElementalEquilibrium:
-                    Equip(new ItemData
-                    {
-                        Id = "ee-staff", Name = "Test Staff", Slot = Slot.MainHand,
-                        Weapon = WeaponType.Staff, Rarity = Rarity.Common
-                    });
                     Assert.True(VaultAbilityCatalog.TryEquip(Hero, SkillSlot.Q, SkillId.Fireball, SupportGemId.GreaterArea));
-                    Hero.SkillBar[(int)SkillSlot.LMB] = new GemLinkState { HasSkill = true, Skill = SkillId.GlacialSpike };
+                    Assert.True(VaultAbilityCatalog.TryEquip(Hero, SkillSlot.E, SkillId.FrostNova, SupportGemId.GreaterArea));
+                    Game.Rig.Motor.Teleport(target + Vector3.back * 3 - Vector3.up);
                     after = Game.Combat.Stats;
                     float ratio = 0;
                     Game.Events.Subscribe<HitEvent>(e =>
                     {
                         if ((e.Hit.Flags & HitFlags.LegendaryProc) != 0) return;
-                        var slot = e.Hit.Skill == SkillId.Fireball ? SkillSlot.Q : SkillSlot.LMB;
+                        var slot = e.Hit.Skill == SkillId.Fireball ? SkillSlot.Q : SkillSlot.E;
                         ratio = e.Hit.Damage / Game.Combat.Preview(slot).Damage;
                         if ((e.Hit.Flags & HitFlags.Critical) != 0) ratio /= after.CritMultiplier;
                     });
-                    Cast(target);
-                    Game.Combat.Tick(.6f);
-                    Assert.AreEqual(1, ratio, .001);
-                    Cast(target);
-                    Game.Combat.Tick(.6f);
-                    Assert.AreEqual(.8f, ratio, .001);
                     Cast(target, SkillSlot.Q);
-                    Game.Combat.Tick(.6f);
+                    Game.Combat.Tick(.8f);
+                    Assert.AreEqual(1, ratio, .001);
+                    Cast(target, SkillSlot.Q);
+                    Game.Combat.Tick(.8f);
+                    Assert.AreEqual(.8f, ratio, .001);
+                    Cast(target, SkillSlot.E);
+                    Game.Combat.Tick(.8f);
                     Assert.AreEqual(1.4f, ratio, .001);
                     break;
             }

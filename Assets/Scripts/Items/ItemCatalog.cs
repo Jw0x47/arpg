@@ -30,24 +30,24 @@ namespace Ashenfall.Items
             new(LegendaryPower.FireTrailOnDash, "Kilnwalkers", "The potter escaped. Her footprints kept the kiln alive.", Slot.Boots),
             new(LegendaryPower.CorpseExplosionOnKill, "Pallbearer's Due", "Bury me where my enemies stand.", Slot.MainHand, WeaponType.Axe),
             new(LegendaryPower.ManaShield, "Azure Debt", "A thread of thought mends each rent in the silk.", Slot.Chest),
-            new(LegendaryPower.ExtraBoneSentinel, "Twins of Marrow", "Two names share the same headstone.", Slot.MainHand, WeaponType.Staff),
+            new(LegendaryPower.ExtraBoneSentinel, "Twins of Marrow", "Two names share the same headstone.", Slot.MainHand, WeaponType.Wand),
             new(LegendaryPower.SplitArrowsOnCrit, "Swallowtail", "One shadow leaves the hand. Two find the mark.", Slot.MainHand, WeaponType.Dagger),
-            new(LegendaryPower.IgniteOnHit, "Cinder Vow", "A coal from the first hearth rests beneath the seal.", Slot.RingLeft),
-            new(LegendaryPower.PoisonOnCrit, "Widow's Kiss", "A single green drop adorned the wedding cake.", Slot.OffHand, WeaponType.Dagger),
+            new(LegendaryPower.IgniteOnHit, "Cinder Vow", "A coal from the first hearth rests beneath the seal.", Slot.Ring),
+            new(LegendaryPower.PoisonOnCrit, "Widow's Kiss", "A single green drop adorned the wedding cake.", Slot.MainHand, WeaponType.Dagger),
             new(LegendaryPower.BleedOnMelee, "Red Thread", "The tailor stitched a road from the gate to the throne.", Slot.MainHand, WeaponType.Greatsword),
             new(LegendaryPower.ShockOnBlock, "Copper Reprisal", "Hammered from a cathedral lightning rod.", Slot.OffHand, WeaponType.HeaterShield),
             new(LegendaryPower.FreezeOnCrit, "Still Hour", "At midnight the watchmaker held her breath forever.", Slot.Amulet),
             new(LegendaryPower.LeechOnKill, "Grave Harvest", "The roots drink deep in the catacombs.", Slot.Gloves),
             new(LegendaryPower.WardOnHit, "Vault of Stars", "Each blow lights another star above the visor.", Slot.Helm),
-            new(LegendaryPower.ManaOnKill, "Blue Tithe", "The drowned priests collected a thought from each soul.", Slot.RingRight),
+            new(LegendaryPower.ManaOnKill, "Blue Tithe", "The drowned priests collected a thought from each soul.", Slot.Magnet),
             new(LegendaryPower.ExtraProjectile, "Horizon Stitch", "The seamstress threaded two needles with one glance.", Slot.Gloves),
-            new(LegendaryPower.ExtraChain, "Pilgrim's Circuit", "Each silver link remembers a wayward shrine.", Slot.Belt),
+            new(LegendaryPower.ExtraChain, "Pilgrim's Circuit", "Each silver link remembers a wayward shrine.", Slot.Magnet),
             new(LegendaryPower.AreaOnSlam, "Fault Crown", "The king wore the weight of the continent.", Slot.Helm),
             new(LegendaryPower.EchoOnCast, "Second Voice", "Listen close for the choir under the well.", Slot.Amulet),
             new(LegendaryPower.PhasingOnDash, "Veil Slippers", "The jailer found only a pair of empty shackles.", Slot.Boots),
-            new(LegendaryPower.FlaskOnCrit, "Distiller's Secret", "A keen edge draws out the rarest vintage.", Slot.Belt),
+            new(LegendaryPower.FlaskOnCrit, "Distiller's Secret", "A keen edge draws out the rarest vintage.", Slot.Bag),
             new(LegendaryPower.Thorns, "Briar Citadel", "A rose grew through every arrow slit.", Slot.Chest),
-            new(LegendaryPower.MaxResistances, "Last Light", "Four flames bend away from the lantern keeper.", Slot.RingRight)
+            new(LegendaryPower.MaxResistances, "Last Light", "Four flames bend away from the lantern keeper.", Slot.Ring)
         };
 
         public static readonly IReadOnlyList<string> Sets = new[] { "Emberguard", "Starweave", "Night Hunt" };

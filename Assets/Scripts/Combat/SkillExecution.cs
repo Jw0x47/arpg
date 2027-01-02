@@ -68,7 +68,6 @@ namespace Ashenfall.Combat
                 s.Radius *= 1.25f;
                 s.Knockback = 10;
             }
-            if (s.Skill == SkillId.GlacialSpike) s.Cooldown *= .55f;
             return s;
         }
 
@@ -89,7 +88,7 @@ namespace Ashenfall.Combat
             int i = (int)slot;
             if (slot != SkillSlot.LMB && (!VaultAbilityCatalog.IsAbilitySlot(slot) || !Hero.SkillBar[i].HasSkill))
                 return false;
-            if (!IsAlive || Paused || Frozen || Blocking || Traveling || cooldown[i] > 0 ||
+            if (!IsAlive || Paused || Frozen || Traveling || cooldown[i] > 0 ||
                 direction.sqrMagnitude < .001f) return false;
             var s = Preview(slot);
             bool blood = Hero.Keystones.Contains(KeystoneId.BloodPact);
@@ -212,7 +211,6 @@ namespace Ashenfall.Combat
         public bool TryDash(Vector3 direction)
         {
             if (!IsAlive || Paused || Frozen || Traveling || DashCooldown > 0) return false;
-            SetBlocking(false);
             DashCooldown = (Hero.Keystones.Contains(KeystoneId.TempestStep) ? .55f : 1.1f) /
                 Mathf.Max(.25f, 1 + Stats.CooldownRecoveryPercent * .01f);
             Vector3 aim = direction.sqrMagnitude < .001f ? transform.forward : direction.normalized;
