@@ -30,6 +30,9 @@ namespace Ashenfall.AI
         internal IGameEventBus Bus { get; private set; }
         internal DeterministicRng Random { get; private set; }
         internal Vector3 Target => Player.Transform.position;
+        public Func<Vector3,bool> Sanctuary { get; set; }
+        internal bool District => layout.IsHarvest;
+        internal bool Safe => Sanctuary?.Invoke(Target) == true;
         internal bool IsVault => layout.IsVault;
         internal bool Has(WaystoneModifier mod) => layout.Waystone?.Modifiers?.Contains(mod) == true ||
             (layout.IsVault && layout.Modifiers?.Contains(mod) == true);
@@ -268,6 +271,7 @@ namespace Ashenfall.AI
 
         public void Clear()
         {
+            Sanctuary = null;
             generation++;
             if (layout?.IsVault == true) Bus?.Unsubscribe<VaultInteractionEvent>(Interaction);
             rushRemaining = 0;

@@ -26,7 +26,8 @@ namespace Ashenfall.Combat
             (StatusTime(Ailment.Chill) > 0 ? .55f : 1) *
             Mathf.Max(.1f, 1 + Stats.MoveSpeedPercent * .01f);
         public float DashCooldown { get; private set; }
-        public bool Invulnerable => immunity > 0 || ShrineTime(ShrineType.Invulnerability) > 0;
+        public Func<bool> InSafety { get; set; }
+        public bool Invulnerable => InSafety?.Invoke() == true || immunity > 0 || ShrineTime(ShrineType.Invulnerability) > 0;
         public Action<Vector3> MoveBy;
         public event Action<Vector3> Dashed;
 

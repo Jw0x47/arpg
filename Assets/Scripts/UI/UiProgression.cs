@@ -29,7 +29,7 @@ namespace Ashenfall.UI
 
         void Abilities()
         {
-            Header("Vault Abilities");
+            Header(d.Layout?.IsHarvest==true?"Abilities":"Vault Abilities");
             Frame(59,108,180,104,Ink,Border);
             Icon(UiArt.Gear(Slot.MainHand,Weapon),71,125,39,Grey);
             Label(122,117,109,22,"LMB",15,Gold,Left,true);
@@ -163,6 +163,7 @@ namespace Ashenfall.UI
 
         void Passives()
         {
+            if (d.Layout?.IsHarvest==true) { CharacterSheet(); return; }
             Header("Passive constellation");
             const int w=798,h=554;
             var e=Event.current;

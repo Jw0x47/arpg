@@ -9,11 +9,16 @@ namespace Ashenfall.World
 {
     public sealed class WorldHooks
     {
+        public Action<string,string,Vector3> SourceOpened;
         public Transform Player;
         public Action<Transform, string> Npc;
         public Action<MonsterSpawnData> Spawn;
         public Action<Vector3, MonsterRank> Reward;
         public Func<ItemData, bool> Pickup;
+        public Func<Vector3, bool> LivingGuard;
+        public Func<int> ToolTier;
+        public Func<string, int, bool> CollectResource;
+        public Func<string, ItemData> RollEquipment;
         public Func<bool> CanAutoPickup;
         public Func<float> PickupRadius;
         public Action<string> Notify;
@@ -32,7 +37,7 @@ namespace Ashenfall.World
         public float RiftProgress => required == 0 ? 0 : Mathf.Clamp01(kills / (float)required);
         public LootFilterLevel Filter { get; private set; }
         public bool Paused;
-        public Color Background => Palette.Fog;
+        public Color Background => harvestMaterials.Count > 0 ? HarvestSky : Palette.Fog;
         public Pose Showcase { get; private set; }
         public Pose BossShowcase { get; private set; }
 
@@ -101,6 +106,7 @@ namespace Ashenfall.World
         {
             bus?.Unsubscribe<MonsterKilledEvent>(OnKill);
             Palette?.Dispose();
+            foreach (var material in harvestMaterials.Values) WorldPalette.Release(material);
         }
 
         public void Clear()
@@ -139,6 +145,10 @@ namespace Ashenfall.World
                 if (dot < (range < 2 ? .05f : .66f)) continue;
                 // For clustered boss drops, precise aim wins over proximity.
                 float weight = dot >= .995f ? dot : dot - range * .08f;
+                // Use the same centre as the loot prompt. At indistinguishable
+                // angles the gear beam takes precedence over cosmetic-sized debris.
+                if (Layout.IsHarvest && dot > .99999f && obj.Kind == WorldObjectKind.Loot &&
+                    obj.TryGetComponent<WorldLoot>(out _)) weight += .00002f;
                 if (weight <= score) continue;
                 if (Physics.Raycast(eye.position, delta, out var hit, range, ~0, QueryTriggerInteraction.Ignore)
                     && hit.transform != obj.transform && hit.transform != hooks.Player) continue;
@@ -410,12 +420,13 @@ namespace Ashenfall.World
             return Filter;
         }
 
-        public WorldLoot Drop(ItemData item, Vector3 position)
+        Vector3 LandingPoint(Vector3 position, float aimHeight = .825f)
         {
-            if (ItemData.IsEmpty(item)) throw new ArgumentException("A drop requires an item ID",nameof(item));
             var origin = position + up * .52f;
             var direction = Quaternion.Euler(0,rng.NextFloat() * 360,0) * forward;
             float distance = .7f + rng.NextFloat() * 1.4f;
+            if (Layout.IsHarvest)
+                return StreetLanding(position, direction, distance, aimHeight);
             // Only use architecture as ground. A dying monster or another pickup
             // must never catch a drop above the floor or carry it into the void.
             foreach (var block in Physics.RaycastAll(origin,direction,distance,~0,QueryTriggerInteraction.Ignore))
@@ -424,7 +435,8 @@ namespace Ashenfall.World
                     distance = Mathf.Min(distance,Mathf.Max(0,block.distance - .35f));
             var landing = position;
             float closest = float.MaxValue;
-            foreach (var hit in Physics.RaycastAll(origin + direction * distance + up * 2,down,6,~0,QueryTriggerInteraction.Ignore))
+            const float probeHeight = 2;
+            foreach (var hit in Physics.RaycastAll(origin + direction * distance + up * probeHeight,down,6,~0,QueryTriggerInteraction.Ignore))
                 if (hit.distance < closest && hit.normal.y > .7f && Ground(hit.collider))
                 {
                     closest = hit.distance;
@@ -433,6 +445,14 @@ namespace Ashenfall.World
 
             bool Ground(Collider c) => c.transform.IsChildOf(transform) && !c.GetComponent<WorldObject>() && !c.GetComponent<WorldTarget>();
 
+            return landing;
+        }
+
+        public WorldLoot Drop(ItemData item, Vector3 position)
+        {
+            if (ItemData.IsEmpty(item)) throw new ArgumentException("A drop requires an item ID",nameof(item));
+            var origin = position + up * .52f;
+            var landing = LandingPoint(position);
             var s = new Stonework(Palette,transform,item.Name,origin);
             int index = (int)item.Rarity;
             if (!beams[index])

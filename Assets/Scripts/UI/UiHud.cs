@@ -112,6 +112,17 @@ namespace Ashenfall.UI
         {
             Impact();
             bool vault=d.Layout?.IsVault==true;
+            bool district=d.Layout?.IsHarvest==true && d.Camera && d.Layout.Rooms.Count>0;
+            if(district)
+            {
+                LocatePlayer();
+                if(OverlayMap)
+                {
+                    DistrictMap();
+                    ImpactDirection();
+                    return;
+                }
+            }
             if (!OverlayMap && d.Camera)
             {
                 CombatText();
@@ -119,7 +130,8 @@ namespace Ashenfall.UI
                 Map(false);
             }
             if (!OverlayMap) Reticle();
-            if(vault) VaultHud();
+            if(district) DistrictHud();
+            else if(vault) VaultHud();
             else
             {
                 Fill(21,23,292,76,A(Ink,.77f));
@@ -155,7 +167,7 @@ namespace Ashenfall.UI
             if (!OverlayMap && !string.IsNullOrEmpty(d.Prompt))
             {
                 Frame(447,477,386,38,Ink,Gold);
-                Label(456,477,368,38,"[ G ]    "+d.Prompt,17,White);
+                Label(456,477,368,38,"[ G ]    "+(d.Prompt.StartsWith("G • ")?d.Prompt.Substring(4):d.Prompt),17,White);
             }
             PlunderFeed();
             Belt();
@@ -166,7 +178,7 @@ namespace Ashenfall.UI
         void Belt()
         {
             var h=d.Hero;
-            Fill(336,599,608,104,A(Ink,.87f));
+            Fill(336,599,608,105,A(Ink,.94f));
             Fill(336,599,608,1,Gold);
             void Tile(int index,SkillSlot slot,string name,string icon,Color c)
             {
@@ -206,15 +218,36 @@ namespace Ashenfall.UI
             float jolt=7*HurtFlashAlpha*Mathf.Sin((Time.time-hurtStart)*64);
             Orb(352+jolt,h.Life,d.Stats.MaxLife,Red,"LIFE",true);
             Orb(928,h.Mana,d.Stats.MaxMana,Blue,"MANA");
-            if (d.Stats.MaxWard>0) Label(282,542,140,27,$"Ward  {h.Ward:0}",16,Teal);
-            Fill(426,682,428,6,Tint(Gold));
-            Fill(426,682,428*Mathf.Clamp01(d.ExperienceFraction),6,Gold);
-            Label(425,690,430,26,h.Level>=GameLimits.MaxLevel?$"Lv {h.Level}    •    MAX":$"Lv {h.Level}    •    {d.ExperienceFraction:P0} XP",14,White);
+            if (d.Stats.MaxWard>0)
+            {
+                Fill(295,531,114,29,A(Ink,.91f));
+                Fill(295,559,114*Mathf.Clamp01(h.Ward/d.Stats.MaxWard),2,Teal);
+                Label(295,531,114,29,$"Ward  {h.Ward:0}",15,Teal,Center,true);
+            }
+            Fill(426,680,428,4,Tint(Gold));
+            Fill(426,680,428*Mathf.Clamp01(d.ExperienceFraction),4,Gold);
+            Label(425,684,430,20,h.Level>=GameLimits.MaxLevel?$"Lv {h.Level}    •    MAX":$"Lv {h.Level}    •    {d.ExperienceFraction*100:0}% XP",14,White);
+            if(d.Layout?.IsHarvest==true)
+            {
+                int cap=h.BagCapacity();
+                Fill(21,619,245,85,A(Ink,.92f));
+                Fill(1014,619,245,85,A(Ink,.92f));
+                Label(31,624,221,25,$"I    Gear   {h.Inventory.Count}/{cap}      Junk   {h.JunkCount}/{cap}",15,
+                    h.Inventory.Count>=cap || h.JunkCount>=cap?Ember:White,Left,true);
+                Label(31,649,221,25,"Z    Loot filter   /   "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);
+                Label(31,674,221,25,$"C    Tonic   {h.Tonics}      X    Elixir   {h.Elixirs}",15,Grey,Left);
+                Label(1027,624,222,25,"P   Character      K   Abilities",15,White,Right);
+                Label(1027,649,222,25,"J   Workshop      B   Journal",15,Gold,Right);
+                Label(1027,674,222,25,"Esc   Pause      F1   Options",15,Grey,Right);
+                return;
+            }
             Fill(12,650,255,58,A(Ink,.76f));
             Fill(1013,650,255,58,A(Ink,.76f));
             Label(22,653,236,25,"Z    Loot    /    "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);
             Label(22,679,239,25,"I    Gear       K    Abilities",15,White,Left);
-            Label(1021,653,236,25,"P    Passives       J    "+(d.Layout?.IsVault==true?"Bingo":"Altar"),15,White,Right);
+            string shortcuts = d.Layout?.IsHarvest == true ? "P    Passives"
+                : "P    Passives       J    " + (d.Layout?.IsVault == true ? "Bingo" : "Altar");
+            Label(1021,653,236,25,shortcuts,15,White,Right);
             Label(1021,679,236,25,"Esc    Menu       F1    Options",15,Grey,Right);
         }
 
@@ -294,8 +327,8 @@ namespace Ashenfall.UI
         void CombatText()
         {
             plates.Clear();
-            plates.Add(new Rect(0,0,338,d.Layout?.IsVault==true?260:166));
-            plates.Add(new Rect(1048,0,232,230));
+            plates.Add(new Rect(0,0,338,d.Layout?.IsVault==true?260:194));
+            plates.Add(new Rect(1000,0,280,d.Layout?.IsHarvest==true?301:230));
             plates.Add(new Rect(330,0,620,182));
             plates.Add(new Rect(610,330,60,60));
             plates.Add(new Rect(440,470,400,52));
@@ -304,6 +337,9 @@ namespace Ashenfall.UI
             int limit=plates.Count+12;
             foreach(var m in d.Markers)
             {
+                // Avoid spoilers through walls. The active prompt uses a real
+                // line-of-sight test while overhead markers identify actual drops.
+                if (d.Layout?.IsHarvest==true && m.Symbol is not (MapSymbol.Loot or MapSymbol.Exit)) continue;
                 if (string.IsNullOrEmpty(m.Label) || (m.Position-d.Camera.transform.position).sqrMagnitude>225 ||
                     !Project(m.Position,out var p)) continue;
                 Rect rect=new(p.x-101,p.y-12,202,24);

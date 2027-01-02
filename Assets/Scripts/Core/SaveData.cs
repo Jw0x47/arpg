@@ -84,6 +84,15 @@ namespace Ashenfall.Core
         public StatBlock BaseStats = StatBlock.Baseline;
         public float Life = 100, Mana = 50, Ward;
         public int Gold, Scrap, ArcaneDust, VeiledCrystals;
+        public int DistrictRoll, ExpeditionsWon;
+        public int[] Attributes = new int[6];
+        public int[] Practice = new int[4];
+        public int Manuals, Tonics, Elixirs;
+        public int AttributeBudget => 3 + Level - 1 + Manuals;
+
+        // A separate pocket grows with the gear bag. Older saves start empty.
+        public int BentNails, TornCloth, BrokenGlass, SalvageTier;
+        public int JunkCount => BentNails + TornCloth + BrokenGlass;
         public int[] Currency = new int[GameLimits.CurrencyTypes];
         public ItemData[] Equipment = new ItemData[GameLimits.EquipmentSlots];
         public List<ItemData> Inventory = new();

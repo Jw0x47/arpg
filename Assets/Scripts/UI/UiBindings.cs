@@ -38,6 +38,7 @@ namespace Ashenfall.UI
     public sealed class UiData
     {
         public VaultUiData Vault = new();
+        public ExpeditionJournal Journal;
         public GameState State;
         public CharacterState Hero;
         public StatBlock Stats = StatBlock.Baseline;
@@ -54,7 +55,13 @@ namespace Ashenfall.UI
         public Func<ItemData, int> BuyPrice, SellPrice;
         public Func<Slot, int> GamblePrice;
         public Func<LegendaryPower, string> PowerDescription;
-        public string Objective, AreaName, Prompt, Status;
+        public string Objective, AreaName, Prompt, Status, ExpeditionName;
+        public string[] DistrictNames, DistrictFactions;
+        public bool Away;
+        public float DistrictSeconds;
+        public int RunFinds, RunKills;
+        public string Contract, RunFailure;
+        public Vector3 ReturnPoint;
         public float ExperienceFraction, RiftProgress; // [0,1]
         public float[] Cooldowns = new float[6], CooldownDurations = new float[6]; // Seconds
         public int[] FlaskCapacity = new int[5];
@@ -70,6 +77,9 @@ namespace Ashenfall.UI
         public Action<int> Load, Delete;
         public Action<OptionsData> ApplyOptions;
         public Action OpenVault, Respawn, ReturnToTitle, ContinueVictory, Quit, Save;
+        public Action SalvageJunk, UpgradeSalvageTool;
+        public Action<int> ImproveAttribute, MakeRecipe;
+        public Action<bool> DrinkRemedy;
         public Action<int> Equip, Salvage, Buy, Sell, OpenRift, RerollWaystone, CraftWaystone, ToggleLock;
         public Action<Rarity> SellBulk, SalvageBulk;
         public Action<Slot> Unequip, Gamble;

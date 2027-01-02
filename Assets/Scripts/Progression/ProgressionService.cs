@@ -27,7 +27,7 @@ namespace Ashenfall.Progression
             var raw = hero.BaseStats;
             // Pre-v3 saves serialize the old zero baseline. Preserve all additive bonuses.
             if (raw.LifeRegen == 0) raw.LifeRegen = StatBlock.Baseline.LifeRegen;
-            raw += ItemCatalog.EquipmentStats(hero) + temporary;
+            raw += ItemCatalog.EquipmentStats(hero) + temporary + DistrictProgress.Bonuses(hero);
             raw += new StatBlock { Strength = 6, Dexterity = 6, Intelligence = 6, Armor = 20, Evasion = 20, ManaRegen = 1.5f };
             raw.MaxLife += (hero.Level - 1) * 7;
             raw.MaxMana += (hero.Level - 1) * 2;

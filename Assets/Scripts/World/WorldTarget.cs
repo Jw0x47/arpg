@@ -25,6 +25,7 @@ namespace Ashenfall.World
         TextMesh label;
         float jolt;
         Action sparks;
+        internal Func<int> ToolTier;
 
         internal void Plunder(int hits, Action crack)
         {
@@ -42,7 +43,7 @@ namespace Ashenfall.World
             label = new GameObject("Training meter").AddComponent<TextMesh>();
             label.transform.SetParent(transform, false);
             label.transform.localPosition = Vector3.up * 2.7f;
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.font = Ashenfall.Core.RuntimeTypeface.Get();
             label.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
             label.fontSize = 48;
             label.characterSize = .058f;
@@ -83,7 +84,7 @@ namespace Ashenfall.World
             {
                 if (hit.Faction == Faction.Enemy ||
                     (hit.Flags & (HitFlags.DamageOverTime | HitFlags.LegendaryProc)) != 0) return default;
-                bool heavy = (hit.Flags & HitFlags.Slam) != 0 ||
+                bool heavy = ToolTier?.Invoke() >= 1 || (hit.Flags & HitFlags.Slam) != 0 ||
                     hit.Skill is SkillId.LeapSlam or SkillId.SeismicSlam or SkillId.Fireball;
                 Life = heavy ? 0 : Life-1;
                 jolt = .2f;

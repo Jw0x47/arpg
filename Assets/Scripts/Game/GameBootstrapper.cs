@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Ashenfall.Persistence;
 using UnityEngine;
+using Ashenfall.World;
 
 namespace Ashenfall.Game
 {
@@ -9,6 +10,13 @@ namespace Ashenfall.Game
     public sealed class GameBootstrapper : MonoBehaviour
     {
         public AshenfallGameDirector Director { get; private set; }
+
+        string loadError;
+
+        void OnGUI()
+        {
+            if (loadError != null) GUI.Box(new Rect(20, 20, Screen.width - 40, 90), loadError);
+        }
 
         void Awake()
         {
@@ -21,8 +29,26 @@ namespace Ashenfall.Game
                 var storage = demo
                     ? new SaveManager(Path.Combine(Path.GetTempPath(), "ashenfall-" + Guid.NewGuid().ToString("N")))
                     : new SaveManager();
+                HarvestDesign harvest = null;
+                bool verification = demo;
+#if UNITY_EDITOR
+                verification |= Environment.GetEnvironmentVariable("ASHENFALL_TEST_VAULTS") == "1";
+#endif
+                if (!verification)
+                {
+                    var asset = Resources.Load<TextAsset>(HarvestDesign.Resource);
+                    if (!asset) loadError = "World data is missing.";
+                    else if (!HarvestDesign.TryParse(asset.text, out harvest, out var error))
+                        loadError = "World load failed. " + error;
+                    if (loadError != null)
+                    {
+                        Debug.LogError(loadError);
+                        return;
+                    }
+                    storage = new SaveManager(Path.Combine(storage.DirectoryPath, "Harvest"));
+                }
                 Director = gameObject.AddComponent<AshenfallGameDirector>();
-                Director.Initialize(storage, demo);
+                Director.Initialize(storage, demo, harvest);
                 if (demo)
                     Director.RunVerification(smoke ? null : Path.GetFullPath(args[capture + 1]));
             }

@@ -66,6 +66,7 @@ namespace Ashenfall.UI
         {
             Disconnect();
             art?.Dispose();
+            if (vista) Destroy(vista);
             passiveLinks?.Dispose();
             MiniFloors?.Dispose();
             LargeMapBuffer?.Dispose();
@@ -109,7 +110,7 @@ namespace Ashenfall.UI
             if (d == null || Event.current.type == EventType.Layout) return;
             art ??= new UiArt();
             type ??= new GUIStyle {
-                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                font = Ashenfall.Core.RuntimeTypeface.Get(),
                 clipping = TextClipping.Clip, richText = false };
             if (Screen.width<=0 || Screen.height<=0) return;
             var previous = GUI.matrix;
@@ -132,9 +133,9 @@ namespace Ashenfall.UI
                         case PanelId.Stash:
                         case PanelId.Vendor:
                         case PanelId.Gambling: Trade(); break;
-                        case PanelId.Bingo: Bingo(); break;
+                        case PanelId.Bingo: if (d.Layout?.IsHarvest == true) DistrictJournal(); else Bingo(); break;
                         case PanelId.BountyTable: Bounties(); break;
-                        case PanelId.VaultSummary: VaultSummary(); break;
+                        case PanelId.VaultSummary: if (d.Layout?.IsHarvest == true) DistrictSummary(); else VaultSummary(); break;
                         default: Menu(); break;
                     }
                 }
@@ -235,6 +236,17 @@ namespace Ashenfall.UI
             type.alignment = alignment;
             type.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
             type.wordWrap = wrap;
+            // Rasterize at monitor resolution. A scaled 14-point atlas looks
+            // especially soft at 1440p and 4K. Leave local clipped groups alone.
+            var matrix = GUI.matrix;
+            float zoom = groupDepth == 0 ? matrix.m00 : 1;
+            bool native = zoom > 1.01f && Mathf.Abs(matrix.m01)<.001f && Mathf.Abs(matrix.m11-zoom)<.001f;
+            if (native)
+            {
+                x=Mathf.Round(matrix.m03+x*zoom); y=Mathf.Round(matrix.m13+y*zoom);
+                w*=zoom; h*=zoom;
+                size=Mathf.RoundToInt(size*zoom);
+            }
             type.fontSize = size;
             var content = new GUIContent(text);
             if (!wrap)
@@ -242,12 +254,17 @@ namespace Ashenfall.UI
                 float width = type.CalcSize(content).x;
                 if (width > w) type.fontSize = Mathf.Max(11,Mathf.FloorToInt(size*w/width));
             }
+            if (native) GUI.matrix = Matrix4x4.identity;
             var rect = new Rect(x+1,y+1,w,h);
-            type.normal.textColor = A(Color.black,c.a*.85f);
-            GUI.Label(rect,content,type);
+            if (c!=Ink)
+            {
+                type.normal.textColor = A(Color.black,c.a*.76f);
+                GUI.Label(rect,content,type);
+            }
             rect.x--; rect.y--;
             type.normal.textColor = c;
             GUI.Label(rect,content,type);
+            if (native) GUI.matrix=matrix;
         }
 
         bool Button(float x,float y,float w,float h,string text,bool selected=false,bool enabled=true)
@@ -268,11 +285,27 @@ namespace Ashenfall.UI
             Fill(x,y+29,width,1,Border);
         }
 
+        void DistrictTab(int x,int width,string text,PanelId panel)
+        {
+            if (Button(x,43,width,34,text,Panel==panel)) Request(panel);
+        }
+
         void Header(string title)
         {
             Card(34,28,1212,664);
             Icon(UiArt.Star,52,41,38,Gold);
             Label(105,37,380,44,title,26,White,Left,true);
+            if (d.Layout?.IsHarvest == true)
+            {
+                DistrictTab(470, 112, "I   Gear",PanelId.Inventory);
+                DistrictTab(588, 120, "K   Abilities",PanelId.Gems);
+                DistrictTab(714, 126, "P   Character",PanelId.Passives);
+                DistrictTab(846, 126, "J   Workshop",PanelId.Crafting);
+                DistrictTab(978, 118, "B   Journal",PanelId.Bingo);
+                DistrictTab(1102,122, "Esc   Close",PanelId.None);
+                Fill(54,90,1170,1,Border);
+                return;
+            }
             bool vault=d.Layout?.IsVault==true;
             PanelId[] ids = { PanelId.Inventory, PanelId.Gems, PanelId.Passives, vault?PanelId.Bingo:PanelId.Quests };
             string[] tabs = { "I   Gear", "K   Abilities", "P   Passives", vault?"J   Bingo":"J   Altar" };

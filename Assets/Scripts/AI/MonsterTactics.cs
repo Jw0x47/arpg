@@ -62,12 +62,17 @@ namespace Ashenfall.AI
 
         bool Leash(float dt, bool visible)
         {
-            if (!director.IsVault || IsBoss || Data.Archetype == MonsterArchetype.TreasureGoblin) return false;
+            if (!director.District && (!director.IsVault || IsBoss || Data.Archetype == MonsterArchetype.TreasureGoblin)) return false;
             var home = HomePosition - Position;
             if (!ReturningHome)
             {
                 unseen = !visible && home.sqrMagnitude > 36 * 36 ? unseen + dt : 0;
-                if (unseen < 3.5f || leapTime > 0) return false;
+                if (director.District)
+                {
+                    if (!director.Safe && home.sqrMagnitude < 30*30 && (Target-HomePosition).sqrMagnitude < 34*34) return false;
+                    leapTime = 0;
+                }
+                else if (unseen < 3.5f || leapTime > 0) return false;
                 ReturningHome = true;
                 Engaged = false;
                 unseen = rushTime = recovery = 0;

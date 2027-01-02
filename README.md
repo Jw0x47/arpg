@@ -1,19 +1,16 @@
 # Ashenfall
 
-A single-player, first-person 3D Vault Hunter action RPG built in Unity 6. Enter themed multi-tier vaults from Emberhold Sanctuary, smash guarded treasure clusters before the clock runs out, slip past or parry fast-tracking guards, and extract with your haul for bonus plunder XP and completion crates.
+A single-player, first-person action RPG built in Unity 6. Begin in Market Square and explore [six connected faction districts](#faction-districts-and-salvage).
 
-[![A Brute lands a direct strike with crimson damage vignette, directional wedge, and scrolling plunder feed](docs/screenshots/06-vault-damage-taken-crimson-vignette.png)](docs/screenshots/06-vault-damage-taken-crimson-vignette.png)
-
-[Start playing](#start-playing) · [Controls](#controls) · [Vaults](#vaults) · [Plunder and loot](#plunder-and-loot) · [Abilities and builds](#abilities-and-builds) · [Saves](#saves-and-limits) · [Build and verify](#build-and-verify)
+[Playtest guide](docs/PLAYTEST.txt) · [Build and verify](#build-and-verify)
 
 ## Start playing
 
-- **Standalone** — Build the players [below](#build-and-verify), or use an existing build. Run `./Builds/Linux64/Ashenfall.x86_64` on Linux or `Builds\Win64\Ashenfall.exe` on Windows. Keep the executable with its data folder and companion libraries. On the standardized Windows Desktop install, Ashenfall always lives in-place at `C:\Users\jorb\Games\Ashenfall\Ashenfall.exe` (updated via [deploy-desktop.ps1](tools/deploy-desktop.ps1) with Desktop and Start Menu shortcuts plus `version.json`; saves remain under `AppData\LocalLow`). The repository excludes build outputs.
-- **Editor** — Use Unity **6000.3.30f1** via `./tools/unity-lock.sh -projectPath "$PWD"`, open [Main.unity](Assets/Scenes/Main.unity), then press Play. Close the editor before running other Unity commands.
+Run `Builds/Linux64/Ashenfall.x86_64` or `Builds/Win64/Ashenfall.exe`. Open the game normally. The packaged player loads Harvest from Resources. It requires no connection to Studio.
 
-1. Pick an empty save slot, enter a character name (defaults to **Wayfarer**), leave the seed blank for a fresh world or enter a signed 32-bit integer, leave Hardcore off for a first run, and select **Begin Journey**.
-2. In **Emberhold Sanctuary**, interact (**G**) with the cyan **Vault Portal** for an instant Vault expedition, or press **J** (or use the **Vault Altar**) to pick a biome theme and objective. You can also visit the **Bounty Table** beside Brom to review contracts and enter straight into a Vault. Entry is free from level one and scales to your level.
-3. Check your objective on the left. Press **H** to scan for treasure through walls and floors, **Tab** to view the north-up compass map, and return to the teal Entry portal with **G** to extract. Turn on **Relaxed Vault Timer** in **F1** for an untimed run.
+Pick a character slot and leave Hardcore off for the first trip. Use **P** to invest in attributes, **B** to choose a contract and **Tab** to find your route home. Leave Market Square to start the 20-minute expedition. Return to the gold arch and press **G** to bank your progress. The next expedition uses a fresh seed. Press Esc and choose **Copy playtest details** to reproduce a route in Studio via `/?seed=NUMBER`.
+
+The following vault sections document legacy development and regression fixtures. The current controls, save locations and progression are in the [playtest guide](docs/PLAYTEST.txt).
 
 Ashenfall has **no fixed classes**. Every Vault Hunter starts with the same balanced baseline (`Axe` + `Heater Shield` + `Chest`, `20` bag slots, `1.35m` pickup radius, all 6 Vault Abilities & Augments unlocked in **K**, and `RMB` = *Phase Blink*, `Q` = *Vault Leap*, `E` = *Piercing Javelin*, `F` = *Frost Nova*) — shape your build freely through spells, augments, the 48-node Passive Constellation (**P**), and plundered gear (**I**).
 
@@ -139,3 +136,23 @@ Current verified test gates: **EditMode 268/268** (`failed="0"`, including `ZFig
 ## Architecture
 
 14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3, §7 for v4, §8 for v5, §9 for v6, §10 for v7) and [INTEGRATION.md](docs/INTEGRATION.md).
+
+### Harvest expedition
+
+Launch Ashenfall normally and create or continue a character. Studio supplies the default world in both the standalone game and Unity Play Mode.
+
+You start in the market with the standard first-person controls. Follow the aqueduct crossings, fight the wildlife, and press **G** while looking at provision caches or alchemy beacons. Attune every beacon and pick up the final gear reward. **Tab** opens the map. Death or re-entering the expedition resets the encounters and objectives. Harvest characters and stash use a separate `Harvest` subfolder under the normal save directory or `ASHENFALL_SAVE_DIR`.
+
+The expedition reads the designer-owned `Assets/Resources/WorldDesign/harvest.json` resource at launch. A missing or invalid file stops startup and displays a loading error. The default expedition keeps the existing Harvest save directory.
+
+The version 1 importer accepts up to 512 objects per room, requires one floor-level spawn per room, and expects reciprocal opposite-side exits of equal width. Room placement uses a compass grid with an 8 m minimum spacing. Each row and column fits its largest room, and connectors bridge the authored offsets. Keep spawn points, exit approaches, and routes to objectives clear of solid props. Water is scenic and walkable. A `box` with an ID starting with `roof_` renders as a hipped roof.
+
+### Faction districts and salvage
+
+Go south from Market Square to Merchant’s Silk Exchange. West leads through Vanguard to Forge. East leads through Arcana to Divine. The second row of streets loops back through Customs Quay. The northern Harvest route still leads to the four alchemy beacons. Each southern block has a treasury behind a colored arch. Defeat all defenders originally posted to that block to open it. Check behind interior partitions and along rear alleys for additional finds.
+
+Use **G** to gather, open or strike. Melee and slam attacks also break smashable containers. Ambient sources scatter 3–5 drops, specialist sources 4–6, discoveries 6–8 and guarded prizes 7–9. Every profiled source rolls junk twice and guarantees its family. Guarded rewards also drop equipment. Gold, Arcane Dust, Veiled Crystals, Essence, study XP and crafting orbs feed existing character progression. Supplies also refill a potion charge when possible. Approach loose drops or target one with **G**. A Magnet extends automatic pickup range.
+
+Open **I → Salvage** to recycle bent nails, torn cloth and broken glass for one Scrap each. The separate pocket matches equipped bag capacity (20–60). Overflow stays on the ground until the expedition resets. Spend 20 Scrap to break containers in one hit and a further 60 for automatic recycling. Locked equipment cannot be salvaged. Gear filters apply independently of resources. The pocket and upgrades persist with the character.
+
+Studio bakes building choices and active sources for the saved design seed. Unity rolls contents during play. Rebuild standalone players to include a changed resource. The optional encounter wave and patrol simulations remain Studio previews. Enemy markers drive the live defenders.

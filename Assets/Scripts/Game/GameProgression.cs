@@ -34,13 +34,21 @@ namespace Ashenfall.Game
         {
             if (!Playing) return false;
             bool added = InventoryService.TryAdd(Hero, item);
+            if (added && InHarvest) { TrainScavenging(); RecordFind("gear"); }
             if (added) Feed(item.Name, 1, item.Rarity >= Rarity.Legendary ? new Color(1,.55f,.2f) : Color.white);
-            else UI.Notify("Bag full. Visit the stash or a merchant.");
+            else UI.Notify(InHarvest ? "Bag full • I to salvage gear" : "Bag full. Visit the stash or a merchant.");
             return added;
         }
 
         void Killed(MonsterKilledEvent e)
         {
+            TrainDistrictKill(e);
+            if (InHarvest && Data.Away && Playing && e.Monster != null)
+            {
+                Data.RunKills++;
+                World.DistrictSpoils(e.Position,e.Monster.Rank);
+                if (e.Monster.Rank == MonsterRank.Boss) Data.Journal.Boss = true;
+            }
             if (!Running || e.Monster == null) return;
             run.Kills++;
             if (e.Monster.Rank is MonsterRank.Champion or MonsterRank.Rare) run.Champions++;
@@ -65,11 +73,32 @@ namespace Ashenfall.Game
             else
             {
                 if (Layout.IsVault) TickVault(Time.deltaTime);
+                if (InHarvest)
+                {
+                    TickDistrict(Time.deltaTime);
+                    TickFeed(Time.deltaTime);
+                    Data.AreaName = harvest.District(Rig.transform.position);
+                }
                 if (Playing) RefreshHud();
             }
         }
 
-        string Objective() => Layout.IsVault ? VaultHint() : "Use the Vault Portal or choose a crystal at the Vault Altar.";
+        string Objective()
+        {
+            if (!InHarvest) return Layout.IsVault ? VaultHint() : "Use the Vault Portal or choose a crystal at the Vault Altar.";
+            if (Data.Journal != null)
+            {
+                if (!Data.Away) return "B   Choose a contract • Leave to start";
+                if (InMarket(Rig.transform.position)) return "G at the gold arch to bank your haul";
+                if (Data.Journal.Ready) return "Return to the market arch";
+                return Data.Journal.Status;
+            }
+            if (Data.AreaName != harvest.Name) return World.TreasuryHint(Rig.transform.position);
+            if (harvest.ObjectiveCount == 0) return "Explore Harvest and recover provisions.";
+            int completed = World.HarvestObjectivesCompleted;
+            return completed == harvest.ObjectiveCount ? "Harvest complete • Collect the alchemy reward."
+                : $"Attune alchemy beacons • {completed}/{harvest.ObjectiveCount}";
+        }
 
         readonly UiEnemy target = new();
 
@@ -84,7 +113,9 @@ namespace Ashenfall.Game
             Data.Prompt = World.Focus(eye)?.Prompt;
             Data.Status = Combat.Frozen ? "Frozen" : World.FortuneActive ? "Fortune" :
                 Hero.PendingItems.Count > 0 ? $"{Hero.PendingItems.Count} reserved • Free bag space" :
-                Hero.PassivePoints > 0 ? "P   •   Passive points available" :
+                InHarvest && DistrictProgress.Available(Hero) > 0 ? "P   •   Attribute points available" :
+                !InHarvest && Hero.PassivePoints > 0 ? "P   •   Passive points available" :
+                InHarvest ? "G   Interact    /    Tab   Map" :
                 Hero.Act == ActId.Sanctuary ? "J   Vault Altar    /    G   Interact" : null;
             for (int i = 0; i < GameLimits.SkillSlots; i++)
             {

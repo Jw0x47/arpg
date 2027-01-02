@@ -54,7 +54,7 @@ namespace Ashenfall.Items
             if (slot == Slot.Bag)
             {
                 int afterCount = ItemData.IsEmpty(previous) ? hero.Inventory.Count - 1 : hero.Inventory.Count;
-                if (afterCount > CharacterState.BagCapacity(item)) return false;
+                if (Math.Max(afterCount, hero.JunkCount) > CharacterState.BagCapacity(item)) return false;
             }
             hero.Equipment[(int)slot] = item;
             if (ItemData.IsEmpty(previous)) hero.Inventory.RemoveAt(index);
@@ -68,7 +68,7 @@ namespace Ashenfall.Items
         {
             if ((uint)slot >= GameLimits.EquipmentSlots) return false;
             int capacity = slot == Slot.Bag ? GameLimits.BaseBagSize : Capacity(hero);
-            if (hero.Inventory.Count >= capacity) return false;
+            if (hero.Inventory.Count >= capacity || hero.JunkCount > capacity) return false;
             var item = hero.Equipment[(int)slot];
             if (ItemData.IsEmpty(item)) return false;
             hero.Inventory.Add(item);

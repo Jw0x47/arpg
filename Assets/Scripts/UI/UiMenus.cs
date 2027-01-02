@@ -38,6 +38,7 @@ namespace Ashenfall.UI
 
         void Title()
         {
+            if (d.ExpeditionName != null) { ExpeditionTitle(); return; }
             Fill(-2000,-2000,5280,4720,A(Ink,.55f));
             Image(art.Edge,0,0,1280,720,A(Ink,.91f));
             Image(art.Haze,205,-360,870,870,A(Ember,.28f));
@@ -115,7 +116,7 @@ namespace Ashenfall.UI
                 string crest = !ItemData.IsEmpty(main) ? UiArt.Gear(Slot.MainHand, main.Weapon) : UiArt.Flame;
                 Seal(815,340,61,crest,hero.Hardcore ? Ember : Gold);
                 Label(475,419,680,38,hero.Name,28,White);
-                Label(475,462,680,32,$"Level {hero.Level}     •     Emberhold Sanctuary     •     Seed {current.Seed}",18,Gold);
+                Label(475,462,680,32,$"Level {hero.Level}     •     {d.ExpeditionName ?? "Emberhold Sanctuary"}     •     Seed {current.Seed}",18,Gold);
                 if (Button(675,514,280,38,confirm=="delete"?"Confirm permanent deletion":"Delete character"))
                 {
                     if (confirm=="delete") { confirm=null; actions.Delete?.Invoke(save); }
@@ -145,7 +146,7 @@ namespace Ashenfall.UI
                     o.MusicVolume=Slider(386,"Music volume",o.MusicVolume,0,1);
                     if (Button(355,466,274,47,"Head bob   "+(o.HeadBob?"On":"Off"),o.HeadBob)) o.HeadBob=!o.HeadBob;
                     if (Button(650,466,275,47,"Invert Y   "+(o.InvertY?"On":"Off"),o.InvertY)) o.InvertY=!o.InvertY;
-                    if (Button(355,523,570,43,"Relaxed Vault Timer   "+(o.RelaxedVaultTimer?"On":"Off"),o.RelaxedVaultTimer))
+                    if (d.ExpeditionName == null && Button(355,523,570,43,"Relaxed Vault Timer   "+(o.RelaxedVaultTimer?"On":"Off"),o.RelaxedVaultTimer))
                         o.RelaxedVaultTimer=!o.RelaxedVaultTimer;
                     if (GUI.changed || Event.current.type==EventType.Used) actions.ApplyOptions?.Invoke(o);
                 }
@@ -156,16 +157,28 @@ namespace Ashenfall.UI
                         "Use four Vault Abilities","Drink healing potion","Interact   /   Cycle loot filter",
                         "Overlay map   /   Vault Bingo","Hunter Sense   /   Change filter","Inventory   /   Abilities and augments",
                         "Passives   /   Vault Altar or Bingo","Pause or close   /   Options"};
+                    if (d.ExpeditionName != null)
+                    {
+                        help[4]="Cast equipped abilities";
+                        help[6]="Interact, bank   /   Cycle loot filter";
+                        help[7]="District map   /   Journal";
+                        keys[8]="I"; help[8]="Inventory and salvage";
+                        keys[9]="K"; help[9]="Abilities and augments";
+                        help[10]="Character   /   Workshop";
+                        keys[5]="R or 1   /   C   /   X";
+                        help[5]="Potion   /   Tonic   /   Elixir";
+                    }
                     for (int i=0;i<keys.Length;i++)
                     {
                         Label(355,132+34*i,230,34,keys[i],17,Gold,Left,true);
                         Label(588,132+34*i,337,34,help[i],17,White,Right);
                     }
-                    Label(355,540,570,27,"Shields block passively. Bags add space and Magnets extend pickup range.",15,Grey);
+                    Label(355,540,570,27,d.ExpeditionName!=null?"G at the market arch banks your haul and starts a fresh expedition.":"Shields block passively. Bags add space and Magnets extend pickup range.",15,Grey);
                 }
                 if (Button(355,580,570,48,"Back",true)) Request(d.State==GameState.Title?PanelId.None:PanelId.Pause);
                 return;
             }
+            if (d.Layout?.IsHarvest==true && d.State!=GameState.Victory) { ExpeditionMenu(); return; }
             Card(416,98,448,524);
             bool dead=d.State==GameState.Dead, won=d.State==GameState.Victory;
             Seal(640,193,54,dead?UiArt.Skills[14]:won?UiArt.Star:UiArt.Flame,dead?Red:Gold);
