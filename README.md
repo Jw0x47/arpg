@@ -15,7 +15,7 @@ A single-player, first-person 3D Vault Hunter action RPG built in Unity 6. Enter
 2. In **Emberhold Sanctuary**, interact (**G**) with the cyan **Vault Portal** for an instant Vault expedition, or press **J** (or use the **Vault Altar**) to pick a biome theme and objective. You can also visit the **Bounty Table** beside Brom to review contracts and enter straight into a Vault. Entry is free from level one and scales to your level.
 3. Check your objective on the left. Press **H** to scan for treasure through walls and floors, **Tab** to view the north-up compass map, and return to the teal Entry portal with **G** to extract. Turn on **Relaxed Vault Timer** in **F1** for an untimed run.
 
-Ashenfall has **no fixed classes**. Every Vault Hunter starts with the same balanced baseline (`Axe` + `Heater Shield` + `Chest`, all 6 Vault Abilities & Augments unlocked in **K**, and `Q` = *Vault Leap*, `E` = *Piercing Javelin*, `F` = *Frost Nova*) — shape your build freely through spells, augments, the 48-node Passive Constellation (**P**), and plundered gear (**I**).
+Ashenfall has **no fixed classes**. Every Vault Hunter starts with the same balanced baseline (`Axe` + `Heater Shield` + `Chest`, `20` bag slots, `1.35m` pickup radius, all 6 Vault Abilities & Augments unlocked in **K**, and `RMB` = *Phase Blink*, `Q` = *Vault Leap*, `E` = *Piercing Javelin*, `F` = *Frost Nova*) — shape your build freely through spells, augments, the 48-node Passive Constellation (**P**), and plundered gear (**I**).
 
 | Create character (classless) | Emberhold Vault Hub |
 | --- | --- |
@@ -28,9 +28,8 @@ Ashenfall has **no fixed classes**. Every Vault Hunter starts with the same bala
 | Mouse / WASD | Look / move |
 | Left Shift / Space | Sprint / jump. Press Space again in midair for an air jump. Tempest Step gives a second air jump. |
 | Left Alt or V | Dash where you aim in 3D, including up or down |
-| Left mouse (`LMB`) | Equipped weapon attack (0 mana). Smashes chests, coin piles, ores, and Runic Cages. |
-| Right mouse (`RMB`) or C | Hold to guard and reduce frontal damage (0.22s opening **Perfect Parry** window) with any equipped weapon. |
-| Q / E / F | Cast your three slotted Vault Abilities |
+| Left mouse (`LMB`) | Melee weapon attack (0 mana). Smashes chests, coin piles, ores, and Runic Cages. (`Wand` trades physical damage for big caster bonuses.) |
+| RMB / Q / E / F | Cast your four slotted Vault Abilities |
 | R or 1 | Drink your refillable **Vault Healing Potion** (3 charges; cleanses Bleed & Poison) |
 | G | Interact with portals, NPCs, chests, altars, and ground items |
 | Z | Cycle loot filter through All, Magic+, Rare+, and Legendary+ |
@@ -52,7 +51,7 @@ Vaults use a branching, looping N/S/E/W grid of **10 distinct open-sky ruined va
 
 **Traversal and Hunter Sense.** Step onto a glowing low-profile cyan **Arcane Updraft** floor pad (under clear open sky and glowing `+13m` landing gateposts overhead) to launch 13 metres straight up onto the adjacent upper Sky-Terrace balcony. Ground-supported staircases sit over continuous solid floor slabs and stepped stone plinths with no void holes beneath. Move into a reachable lip while descending to mantle automatically — there is no fall damage. Press **H** to reveal chests, ores, coin piles, spawners, updrafts, and objectives through walls (**▲** above, **▼** below, **●** level).
 
-**Combat lethality and defenses.** Guarded non-wooden chest clusters are watched by mixed packs of 2–3 standing guards (3 in Challenge rooms) that share `9.5m` unobstructed pack aggro, close aggressively with tracking melee swings, resist chain-freezing (`1.6s` post-thaw Chill conversion), and scale quadratically across Levels 1–50 so packs stay dangerous and survive ability openers. Block only works while actively holding **RMB** or **C** facing the hit; Ward waits `5s` before recharging at `12%/s`. Taking damage triggers a vivid crimson edge vignette, directional hit wedge, camera roll kick, non-spatial impact crunch, and trailing LIFE orb drain bar. Below 38% life, a pulsing crimson warning prompts **[ R ] DRINK POTION**.
+**Combat lethality and defenses.** Guarded non-wooden chest clusters are watched by mixed packs of 2–3 standing guards (3 in Challenge rooms) that share `9.5m` unobstructed pack aggro, close aggressively with tracking melee swings, resist chain-freezing (`1.6s` post-thaw Chill conversion), and scale quadratically across Levels 1–50 so packs stay dangerous and survive ability openers. Shields block **passively** (entropy-based `Block Chance %`, mitigating direct hits by `60%` and preventing knockback/ailments without holding a key); Ward waits `5s` before recharging at `12%/s`. Taking damage triggers a vivid crimson edge vignette, directional hit wedge, camera roll kick, non-spatial impact crunch, and trailing LIFE orb drain bar. Below 38% life, a pulsing crimson warning prompts **[ R ] DRINK POTION**.
 
 [![Pixel-aligned 1600x900 Tab compass map showing open districts, building footprints and vertical targets](docs/screenshots/09-vault-tab-compass-map-1600x900.png)](docs/screenshots/09-vault-tab-compass-map-1600x900.png)
 
@@ -61,7 +60,7 @@ Vaults use a branching, looping N/S/E/W grid of **10 distinct open-sky ruined va
 Ashenfall separates **killing monsters from earning loot**, inspired by classic OD&D/AD&D treasure-as-XP play and Vault Hunters 3rd Edition tactile looting:
 
 - **Guards drop zero loot, gold, or XP.** Monsters exist to guard treasure clusters and pressure you. Slipping past, freezing, blinking, or knocking guards away to steal treasure and extract is a completely viable way to play. *(Only rare fleeing Treasure Goblins carry extra coins/crystals, and defeating the Guardian Hunt boss unseals its 3 Guardian Hoard Altar Chests.)*
-- **Smashable multi-chest POI clusters & Vault Magnet.** Attack chests, coin piles, and vault ores directly with **LMB** (or **G** to quick-open). Coin piles and Wooden chests shatter in 1 hit; Ornate, Gilded, Living, and Vault Ores crack in 2 hits (or 1 heavy Slam/Fireball). Rewards burst out as spinning 3D tokens with an ascending pitch cascade and automatically home in via **Vault Magnet**, while ground equipment auto-vacuums within `4.8m` (when matching your `Z` filter and bag space). A scrolling **Plunder Feed** tracks recent pickups on the lower left.
+- **Smashable multi-chest POI clusters & Magnet gear.** Attack chests, coin piles, and vault ores directly with **LMB** (or **G** to quick-open). Coin piles and Wooden chests shatter in 1 hit; Ornate, Gilded, Living, and Vault Ores crack in 2 hits (or 1 heavy Slam/Fireball). Rewards burst out as spinning 3D tokens with an ascending pitch cascade and home in within your **Magnet** pickup range (base `1.35m`, expandable via equipped `Magnet` items that also exclusively carry `Item Rarity %` and `Plunder Bonus %` for gold, materials, and Plunder XP). A scrolling **Plunder Feed** tracks recent pickups on the lower left.
 
 [![Mid-swing hammer smashing a chest cluster with airborne plunder tokens, loot beams, and stable off-hand shield](docs/screenshots/05-vault-chest-smash-magnet-looting.png)](docs/screenshots/05-vault-chest-smash-magnet-looting.png)
 
@@ -91,7 +90,7 @@ The **Bounty Table** in Emberhold holds three persistent plunder/exploration/obj
 
 ## Abilities and builds
 
-Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** weapon attack and **RMB/C** Guard/Parry follow your equipped weapon (player bows are retired and legacy saved bows migrate automatically to daggers). All **6 curated Vault Abilities** are unlocked from level one for your three active slots (**Q**, **E**, **F**), each with two freely toggleable Augments:
+Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** attack is always melee (`Wand` keeps fast close-range hits at ~30% damage in exchange for huge `Spell Damage %`, `Cooldown Recovery %`, and `Mana Regen` caster bonuses; player bows and ranged staves are retired). Shields are purely passive **Block Chance %** off-hands, freeing **RMB** as a **4th Vault Ability slot**. All **6 curated Vault Abilities** are unlocked from level one for your four active slots (**RMB**, **Q**, **E**, **F**), each with two freely toggleable Augments:
 
 - **Vault Leap** (*Tremor* / *Magma Crater*) — 3D plunge slam that scales harder from higher ledges.
 - **Frost Nova** (*Deep Freeze* / *Snap Chill*) — Freeze guards solid around treasure or gain temporary Cold Ward.
@@ -102,17 +101,18 @@ Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** weapon atta
 
 | Streamlined Vault Abilities (`K`) | Passive Constellation (`P`) |
 | --- | --- |
-| [![Vault Abilities panel with LMB/RMB summary, Q/E/F slots and 6 two-augment cards](docs/screenshots/08-vault-abilities-streamlined-ui.png)](docs/screenshots/08-vault-abilities-streamlined-ui.png) | [![Pixel-aligned 1600x900 Passive Constellation web with Elemental Equilibrium selected](docs/screenshots/10-passive-constellation-1600x900.png)](docs/screenshots/10-passive-constellation-1600x900.png) |
+| [![Vault Abilities panel with LMB summary, RMB/Q/E/F slots and 6 two-augment cards](docs/screenshots/08-vault-abilities-streamlined-ui.png)](docs/screenshots/08-vault-abilities-streamlined-ui.png) | [![Pixel-aligned 1600x900 Passive Constellation web with Elemental Equilibrium selected](docs/screenshots/10-passive-constellation-1600x900.png)](docs/screenshots/10-passive-constellation-1600x900.png) |
 
-**Equipment, Item Lock & Bulk Store/Salvage.** Equip 10 gear slots from your 60-slot bag or 3-tab Shared Stash, featuring 24 legendary powers, dual-power Mythics, and three 4-piece Sets. Two-handed weapons occupy both hands and keep shields/off-hands safely hidden and unequipped (a shield stays low at rest during main-hand swings). Right-click any bag slot (or use the **Lock / Unlock** button) to mark keepers with a gold **Item Lock** that persists across saves and blocks single or bulk selling/salvaging. At the **Quartermaster**, use **`Sell ≤ Magic`**, **`Sell ≤ Rare`**, or **`Sell All`** (with two-click confirmation when unlocked `Legendary+` gear is present); at **Forge-Master Brom**, use **`Salvage ≤ Magic`**, **`Salvage ≤ Rare`**, or **`Salvage All`** alongside orb crafting (*Transmutation*, *Alteration*, *Regal*, *Chaos*, *Exalted*, *Socket Chisel*, and *Essence*). Both bulk actions skip locked items and auto-deliver any queued `PendingItems` into freed bag slots.
+**Equipment (`Ring / Bag / Magnet`), Onboarding Tiers, Item Lock & Bulk Store/Salvage.** Equip **10 clean gear slots** (`MainHand`, `OffHand`, `Helm`, `Chest`, `Gloves`, `Boots`, `Amulet`, `Ring`, `Bag`, `Magnet`) featuring 24 legendary powers, dual-power Mythics, and three 4-piece Sets. Base inventory starts at **20 slots** and expands up to **60** via equipped **Bag** items (unequipping/shrinking below carried count is blocked); **Magnet** items expand pickup radius above **`1.35m`** and exclusively roll `Item Rarity %` and `Plunder Bonus %`. Affix pools are **slot-scoped and level-gated** so early gear focuses on readable core stats before unlocking Mana/Ward/Crit/Resistances (`Lv 10+`) and Chaos/Leech/Crit Multiplier/Attributes (`Lv 22+`). Right-click any bag slot (or use the **Lock / Unlock** button) to mark keepers with a gold **Item Lock** blocking single or bulk sell/salvage at the **Quartermaster** (**`Sell ≤ Magic`**, **`Sell ≤ Rare`**, **`Sell All`**) and **Forge-Master Brom** (**`Salvage ≤ Magic`**, **`Salvage ≤ Rare`**, **`Salvage All`**).
 
-[![Quartermaster Trade panel with gold-locked bag items and live Sell <= Magic, Sell <= Rare and Sell All buttons](docs/screenshots/07-quartermaster-sell-all-locked-gear.png)](docs/screenshots/07-quartermaster-sell-all-locked-gear.png)
+[![Quartermaster Trade panel with 20-slot active bag, gold-locked items, Ring/Bag/Magnet icons and live Sell buttons](docs/screenshots/07-quartermaster-sell-all-locked-gear.png)](docs/screenshots/07-quartermaster-sell-all-locked-gear.png)
 
-**Passives.** Allocate points on the 48-node radial constellation (**P**), drag to pan and scroll to zoom, and unlock 6 build-defining Keystones. Paragon levels continue past level 50.
+**Passives & OSRS-style XP curve.** Allocate points on the 48-node radial constellation (**P**), drag to pan and scroll to zoom, and unlock 6 build-defining Keystones. Leveling up to Level 50 **doubles required XP every 5 levels** (`100 XP` at Lv 1 → `200` at Lv 6 → `400` at Lv 11 → `6,400` at Lv 31 → `51,200` at Lv 46 → `89,144` per Paragon at Lv 50).
 
 ## Saves and limits
 
-- Saves live under `Application.persistentDataPath/Saves` (override via `ASHENFALL_SAVE_DIR`). `slot-0.json`, `slot-1.json`, `slot-2.json`, and `stash.json` are written atomically.
+- Saves live under `Application.persistentDataPath/Saves` (override via `ASHENFALL_SAVE_DIR`). `slot-0.json`, `slot-1.json`, `slot-2.json`, and `stash.json` (Save format **v2**) are written atomically.
+- Pre-v7 legacy slot saves are marked **Incompatible legacy save** on the Title Screen with a 1-click **Delete Legacy Save** button (no legacy migration code); older v1 `stash.json` files reset cleanly to empty v2 stashes.
 - Returning to title or reloading brings living characters back to **Emberhold Sanctuary** with full life, mana, and potion charges. Hardcore deaths remain read-only memorials until deleted.
 - Unclaimed completion crates survive cold restarts, and full-bag crate rewards or displaced off-hand items from older saves wait safely in `PendingItems` until bag space opens.
 
@@ -134,8 +134,8 @@ CAP_DIR="$(mktemp -d)"
 ASHENFALL_SAVE_DIR="$(mktemp -d)" ./tools/xvfb-capture.sh Builds/Linux64/Ashenfall.x86_64 "$CAP_DIR"
 ```
 
-Current verified test gates: **EditMode 256/256** (`failed="0"`), **PlayMode 112/112** (`failed="0"`, covering zero overlapping decks/wall corners, z-fighting cleanup, solid under-stair floors, low-profile open-sky updraft `+13m` sky-terraces, `24m` causeways, enclosed buildings, roofed `-6m` crypts, `SpatialNavigator3D`, classless freeform builds + legacy save compatibility, bow removal/migration, Level 1–50 combat scaling, `Item Lock`, `Sell All`, and `Salvage All`). The release pipeline above builds `Linux64` & `Win64` standalone players, runs `ASHENFALL_BATCH_SMOKE_PASS`, and captures the `10` `1600×900` showcase PNGs (`ASHENFALL_VISUAL_SHOWCASE_PASS`).
+Current verified test gates: **EditMode 268/268** (`failed="0"`, including `ZFightingAuditTests` **3/3** with **0 coplanar overlaps**), **PlayMode 114/114** (`failed="0"`, covering Save v2 legacy rejection, `Ring / Bag / Magnet` 10-slot gear, `20`-slot base bag & shrink protection, `1.35m` base pickup + Magnet pull/`PlunderBonusPercent`, onboarding stat tiers, melee-only `LMB` + stat-stick `Wand` + purely passive shields, `RMB / Q / E / F` four Vault Abilities, OSRS 5-level doubling XP curve, solid under-stair floors, low-profile updraft `+13m` sky-terraces, `24m` causeways, enclosed buildings, roofed `-6m` crypts, `SpatialNavigator3D`, `Item Lock`, `Sell All`, and `Salvage All`). The release pipeline above builds `Linux64` & `Win64` standalone players, runs `ASHENFALL_BATCH_SMOKE_PASS`, and captures the `10` `1600×900` showcase PNGs (`ASHENFALL_VISUAL_SHOWCASE_PASS`).
 
 ## Architecture
 
-14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3, §7 for v4, §8 for v5, §9 for v6) and [INTEGRATION.md](docs/INTEGRATION.md).
+14 `.asmdef` assemblies under `Assets/Scripts` and `Assets/Tests` keep dependencies clean: `Core`, `Persistence`, `Items`, `Progression`, `Combat`, `Presentation`, `Player`, `World`, `AI`, `UI`, `Game`, `Editor`, `Tests.EditMode`, and `Tests.PlayMode`. See [MASTER_SPEC.md](docs/MASTER_SPEC.md) (§6 for v3, §7 for v4, §8 for v5, §9 for v6, §10 for v7) and [INTEGRATION.md](docs/INTEGRATION.md).

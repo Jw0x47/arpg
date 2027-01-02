@@ -143,30 +143,35 @@ namespace Ashenfall.UI
             Fill(x+1,y+1,width-2,55,Tint(c,.13f));
             Icon(UiArt.Gear(item.Slot,item.Weapon),x+9,y+9,38,c);
             Label(x+54,y+3,width-65,27,item.Name,18,c,Left,true);
-            Label(x+54,y+29,width-65,24,$"{source} / {item.Rarity} • {Words(item.Slot)} • Lv {item.Level}" +
+            bool compact=width<300;
+            Label(x+54,y+29,compact?width-58:width-65,24,$"{(compact?"Eq.":source)} / {item.Rarity} • {Words(item.Slot)} • Lv {item.Level}" +
                 (item.Sockets == 0 ? "" : $" • {item.Sockets} sockets") +
-                (item.Locked ? " • LOCKED" : ""),14,item.Locked ? Gold : Grey,Left);
-            float columnWidth=(width-24)*.5f;
+                (item.Locked ? " • LOCKED" : ""),compact?12:14,item.Locked ? Gold : Grey,Left);
+            int cols=compact?1:2;
+            float columnWidth=(width-24f)/cols;
+            int rowH=compact?16:18;
+            int affixH=compact?17:19;
+            int fontSz=compact?13:14;
             int baseCount=0;
             foreach(var id in Stats)
             {
                 float value=Read(item.BaseStats,id);
                 if (value==0) continue;
                 string label=Words(id).Replace(" Percent","");
-                Label(x+12+baseCount%2*columnWidth,y+57+baseCount/2*18,columnWidth-5,18,
-                    $"{label}  {StatValue(value,id)}",14,White,Left,true);
+                Label(x+12+baseCount%cols*columnWidth,y+57+baseCount/cols*rowH,columnWidth-5,rowH,
+                    $"{label}  {StatValue(value,id)}",fontSz,White,Left,true);
                 baseCount++;
             }
-            int affixY=y+63+(baseCount+1)/2*18;
+            int affixY=y+63+(baseCount+cols-1)/cols*rowH;
             for (int i=0;i<item.Affixes.Count;i++)
             {
                 var a=item.Affixes[i];
                 string sign=a.Value>0?"+":"";
                 string label=Words(a.Stat).Replace(" Percent","");
-                Label(x+12+i%2*columnWidth,affixY+i/2*19,columnWidth-5,19,
-                    $"{sign}{StatValue(a.Value,a.Stat)}  {label}",14,Teal,Left);
+                Label(x+12+i%cols*columnWidth,affixY+i/cols*affixH,columnWidth-5,affixH,
+                    $"{sign}{StatValue(a.Value,a.Stat)}  {label}",fontSz,Teal,Left);
             }
-            int top=affixY+(item.Affixes.Count+1)/2*19;
+            int top=affixY+(item.Affixes.Count+cols-1)/cols*affixH;
             foreach(var power in item.Powers)
             {
                 string description=power==LegendaryPower.FrostNovaOnParry

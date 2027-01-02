@@ -406,3 +406,31 @@
 - Removed static `Vanguard / Spellweaver / Shadowblade` selection, per-class hidden stat bonuses, and class UI labels across Title Screen, Save Slots, Continue/Memorial card, Inventory header, and Death/Victory screens. Players name their Vault Hunter directly in `"CREATE CHARACTER"` (default `"Wayfarer"`) and build freely through Vault Abilities (`K`), Passive Constellation (`P`), and gear (`I`).
 - Unified `ProgressionService.ResolveStats` baseline (`+6 STR/DEX/INT`, `+20 Armor/Evasion`, `+1.5 ManaRegen`, `MaxWard = 0`, `LifeRegen = 0.35`), unified `ItemGenerator.EquipStarter` (`Axe` + `HeaterShield` + `Chest`, `Inventory.Count == 0`), and unified `VaultAbilityCatalog.ApplyDefaults` (all 6 abilities & augments unlocked; `Q = LeapSlam`, `E = SpectralThrow`, `F = FrostNova`).
 - Preserved `enum Class` and `CharacterState.Class` as an ignored legacy JSON field and relaxed `SaveManager.Valid` so existing v1–v5 character saves load seamlessly. Updated Controls menu text to `"Guard or parry incoming hits"`.
+
+---
+
+## 10. v7 Overhaul — Zero-Overlap 3D Coplanarity Audit, 10-Slot `Ring/Bag/Magnet`, Onboarding Stat Tiers, Melee/`Wand` + Passive Shields, `RMB` 4th Ability & OSRS XP Curve
+
+### 10.1 Automated Zero-Overlap 3D Z-Fighting Elimination (`Armory`, `World`, `ZFightingAuditTests`)
+- Added `Assets/Tests/EditMode/ZFightingAuditTests.cs` (`CoplanarOverlapScanner`) using plane-bucketed Sutherland-Hodgman 2D clipping to enforce **0 coplanar overlapping triangles** across:
+  1. `Armory.Hand` (`-1`, `+1`) and every `WeaponType` (`Greatsword`, `Axe`, `Warhammer`, `Dagger`, `Bow`, `Staff`, `Wand`, `HeaterShield`, `TowerShield`).
+  2. All sculpted props (`Reliquary`, `Chest`, `Cage`, `Pad`, `SkullDoor`, `Table`, `Portal`, `Vendor`, `Shrine`, `Target`, `Relic`).
+  3. `ActId.Sanctuary`, `Entry`, `Boss`, all 10 `VaultRoomTemplate`s, `-6m` and `+13m` `DungeonDoorData` side chambers, and connected `OpenCauseway` links.
+- Resolved `DungeonDoor` side-chamber floor/wall overlap against `Boundary` (`z = 20..21`), stacked `VaultArchitecture.Deck` soffit/stringcourse/tile layers cleanly, offset `FacadeVisual` bay reliefs and inset corner bands, and separated overlapping trims across `Armory`, `Architecture`, `VaultSculpture`, and `WorldSculpture`.
+
+### 10.2 Save Version 2 & Unloadable Legacy Saves (`Core`, `Persistence`, `UI`, `Game`)
+- Removed `enum Class` and `CharacterState.Class` entirely (no legacy migration code).
+- Bumped `SaveData.CurrentVersion = 2` and `SharedStashData.CurrentVersion = 2`. Incompatible slot files display **Incompatible legacy save** on the Title Screen with a 1-click **Delete Legacy Save** button; incompatible v1 `stash.json` resets cleanly to empty v2.
+
+### 10.3 10-Slot `Ring / Bag / Magnet` Gear, Tight Base Pickup & Slot-Scoped Onboarding Tiers
+- `Slot` layout: `MainHand, OffHand, Helm, Chest, Gloves, Boots, Amulet, Ring, Bag, Magnet`.
+- Base inventory starts at **`20` slots** (`GameLimits.BaseBagSize = 20`, max `60` via equipped `Bag` items; unequip/shrink below carried count is rejected; locked rows display dimmed in the grid).
+- Base pickup radius starts at **`1.35m`** (`GameLimits.BasePickupRadius = 1.35f`). `Magnet` items grant `+PickupRadius` (driving both `WorldLoot` pull and `PlunderToken` magnet range) and exclusively carry `ItemRarityPercent` and `PlunderBonusPercent` (scaling gold, crafting mats, and Plunder XP).
+- Added slot-scoped, 3-tier level-gated affix pools (`Lv 1–9` core basics, `Lv 10–21` build shapers, `Lv 22+` deep scaling) and capped early Rare affix counts. Quartermaster stocks all 10 slots from Level 1.
+
+### 10.4 Melee-Only `LMB`, Stat-Stick `Wand`, Purely Passive Shields, `RMB` 4th Ability & OSRS XP Curve
+- Retired player ranged weapons (`Bow` / `Staff` remain only for 3rd-person monster visuals). Player `MainHandWeapons` are `{ Greatsword, Axe, Warhammer, Dagger, Wand }` (`IsTwoHanded` = `{ Greatsword, Warhammer }`).
+- `Wand` deals low melee damage (`1.5 + 0.35*Lv`) while granting large implicit caster stats (`SpellDamagePercent`, `CooldownRecoveryPercent`, `ManaRegen`) and `2.5×` rolled caster affixes.
+- Shields (`HeaterShield`, `TowerShield`) provide purely passive entropy-based `BlockChance` (`StatMath.Block`, capped at `75%`, mitigating direct hits by `60%` and preventing knockback/ailments; `Winter's Answer` triggers Frost Nova on block with `2.5s` cooldown). Removed active `SetBlocking`, `Blocking`, and `Parrying`.
+- **`SkillSlot.RMB`** becomes the **4th Vault Ability slot** (`RMB / Q / E / F`, defaulting to `RMB = ArcaneBlink`, `Q = LeapSlam`, `E = SpectralThrow`, `F = FrostNova`), reusing the crisp 6-tile HUD belt (`LMB, RMB, Q, E, F, R`) and showing 4 clickable slots in `Vault Abilities (K)`.
+- **OSRS-Style XP Scaling**: `RequiredXP(level) = RoundToInt(100 * 2^((Clamp(level, 1, 50) - 1) / 5))`, doubling every 5 levels (`100` at Lv 1 → `89,144` per Paragon at Lv 50).

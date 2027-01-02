@@ -47,9 +47,9 @@ namespace Ashenfall.UI
                 if(ability!=null)
                 {
                     var c=AbilityColor(ability.Skill);
-                    Icon(AbilityIcon(ability.Skill),x+12,145,47,c);
-                    Label(x+69,131,162,32,ability.Name,18,White,Left,true);
-                    Label(x+69,164,162,26,link.Supports.Contains(ability.AugmentB)?ability.NameB:ability.NameA,16,c,Left);
+                    Icon(AbilityIcon(ability.Skill),x+10,146,44,c);
+                    Label(x+61,131,167,32,ability.Name,17,White,Left,true);
+                    Label(x+61,164,167,26,link.Supports.Contains(ability.AugmentB)?ability.NameB:ability.NameA,15,c,Left);
                 }
                 else Label(x,139,233,40,"Choose an ability",16,Grey);
                 if(Click(x,108,233,104)) SelectSkill(slot);
