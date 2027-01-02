@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Ashenfall.Core;
+using Ashenfall.Items;
 using UnityEngine;
 
 namespace Ashenfall.UI
@@ -78,6 +79,12 @@ namespace Ashenfall.UI
         public Action<OptionsData> ApplyOptions;
         public Action OpenVault, Respawn, ReturnToTitle, ContinueVictory, Quit, Save;
         public Action SalvageJunk, UpgradeSalvageTool;
+        // Optional Harvest salvage hooks. The inventory degrades gracefully while any of these are null.
+        public Func<BulkSalvageRule, SalvagePreview> PreviewHarvestBulk;
+        public Action<BulkSalvageRule> HarvestBulkSalvage;
+        public Action UndoHarvestSalvage;
+        public Action<int> SetSalvageSpec, HarvestSalvageGear; // spec 1..3 / bag index
+        public Func<string> HarvestUndoLabel; // Null or empty when nothing can be undone.
         public Action<int> ImproveAttribute, MakeRecipe;
         public Action<bool> DrinkRemedy;
         public Action<int> Equip, Salvage, Buy, Sell, OpenRift, RerollWaystone, CraftWaystone, ToggleLock;

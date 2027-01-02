@@ -98,38 +98,87 @@ namespace Ashenfall.UI
             }
         }
 
+        int bulkRule;
+        static readonly BulkSalvageRule[] BulkRules =
+            { BulkSalvageRule.CommonOnly, BulkSalvageRule.CommonAndMagic, BulkSalvageRule.BelowLevelMinus3 };
+        static readonly string[] JunkShort = { "Nails", "Cloth", "Glass" };
+
+        // Everything stays inside the 349px right column, y 102-590.
         void SalvagePocket(CharacterState h,ItemData item)
         {
             int used=h.JunkCount, capacity=h.BagCapacity();
             Section(871,102,349,$"JUNK POCKET     {used} / {capacity}");
-            Fill(871,143,349,5,Tint(Grey));
-            Fill(871,143,349f*used/capacity,5,used==capacity?Gold:Teal);
+            Fill(871,136,349,5,Tint(Grey));
+            Fill(871,136,349f*used/capacity,5,used==capacity?Gold:Teal);
             for (int i=0;i<3;i++)
             {
-                int y=157+i*26;
+                int x=871+i*118;
                 int count=i==0?h.BentNails:i==1?h.TornCloth:h.BrokenGlass;
-                Label(878,y,230,25,FieldSalvage.Label(i),16,Grey,Left);
-                Label(1120,y,88,25,count.ToString(),16,White,Right);
+                Label(x+4,145,62,22,JunkShort[i],14,Grey,Left);
+                Label(x+58,145,50,22,count.ToString(),15,White,Right,true);
             }
-            Label(871,235,349,25,"Larger bags hold more junk and gear.",15,Grey);
-            if (Button(871,266,349,36,$"Recycle junk  •  +{used} Scrap",false,used>0))
+            FieldSalvage.RecyclePreview(h,out int scrap,out int dust,out int essence);
+            string recycle=$"Recycle junk  •  +{scrap} Scrap"+(dust>0?$"  +{dust} Dust":"")+(essence>0?$"  +{essence} Essence":"");
+            if (Button(871,170,349,30,recycle,false,used>0))
                 actions?.SalvageJunk?.Invoke();
 
-            Section(871,320,349,$"SALVAGE TOOL     {h.SalvageTier} / 2");
-            Label(871,359,349,24,"I    Break containers in one hit",16,h.SalvageTier>0?Teal:Grey,Left);
-            Label(871,384,349,24,"II   Auto-recycle collected junk",16,h.SalvageTier>1?Teal:Grey,Left);
-            int price=FieldSalvage.UpgradeCost(h.SalvageTier);
-            if (Button(871,417,349,36,price>0?$"Upgrade tool  •  {price} Scrap":"Fully upgraded",
+            int tier=h.SalvageTier;
+            bool special=tier==2;
+            Section(871,206,349,$"SALVAGE TOOL     {tier} / 2");
+            Label(871,240,170,22,"I    One-hit smash",14,tier>0?Teal:Grey,Left);
+            Label(1046,240,174,22,"II   Auto-recycle junk",14,tier>1?Teal:Grey,Left);
+            int price=FieldSalvage.UpgradeCost(tier);
+            if (Button(871,264,349,30,price>0?$"Upgrade tool  •  {price} Scrap":"Fully upgraded",
                        false,price>0 && h.Scrap>=price))
                 actions?.UpgradeSalvageTool?.Invoke();
+            for (int i=0;i<3;i++)
+            {
+                int spec=i+1;
+                if (Button(871+i*118,298,113,28,FieldSalvage.SpecShort(spec),special&&h.SalvageSpec==spec,special))
+                    actions?.SetSalvageSpec?.Invoke(spec);
+            }
+            string effect;
+            if (!special) effect="Tier II unlocks a specialization: Compactor, Aludel or Lens.";
+            else if (h.SalvageSpec==0) effect="Choose a specialization for the tool.";
+            else
+            {
+                effect=FieldSalvage.SpecEffect(h.SalvageSpec);
+                if (h.SalvageSpec==FieldSalvage.Compactor) effect+=$" ({FieldSalvage.CompactorProgress(h)}/4)";
+                else if (h.SalvageSpec==FieldSalvage.Aludel)
+                {
+                    FieldSalvage.AludelProgress(h,out int glass,out int cloth);
+                    effect+=$" (glass {glass}/3, cloth {cloth}/5)";
+                }
+            }
+            Label(871,329,349,34,effect,13,special?Teal:Grey,Left,false,true);
 
-            Section(871,470,349,"EQUIPMENT");
+            Section(871,366,349,"BULK GEAR SALVAGE");
+            for (int i=0;i<3;i++)
+                if (Button(871+i*118,399,113,26,FieldSalvage.RuleLabel(BulkRules[i]),bulkRule==i)) bulkRule=i;
+            var rule=BulkRules[Mathf.Clamp(bulkRule,0,2)];
+            var preview=actions?.PreviewHarvestBulk?.Invoke(rule)??FieldSalvage.PreviewBulk(h,rule);
+            Label(871,428,349,22,$"{preview.Count} items  •  +{preview.Scrap} Scrap, +{preview.Dust} Dust, +{preview.Crystals} Crystals",
+                15,preview.Count>0?White:Grey,Left);
+            string undo=actions?.HarvestUndoLabel?.Invoke();
+            bool canUndo=!string.IsNullOrEmpty(undo) && actions?.UndoHarvestSalvage!=null;
+            if (Button(871,452,172,30,$"Bulk salvage ({preview.Count})",false,preview.Count>0 && actions?.HarvestBulkSalvage!=null))
+                actions.HarvestBulkSalvage(rule);
+            if (Button(1048,452,172,30,"Undo last salvage",canUndo,canUndo))
+                actions.UndoHarvestSalvage();
+            Label(871,485,349,18,canUndo?undo:"Locked gear is never salvaged. Bulk salvage can be undone.",13,canUndo?Gold:Grey,Left);
+
+            Section(871,506,349,"SELECTED GEAR");
             bool valid=equipped<0 && !ItemData.IsEmpty(item) && !item.Locked;
             bool confirming=valid && confirm==item.Id;
-            Label(871,505,349,25,confirming?"This destroys the selected item.":"Select unlocked gear in your bag.",15,confirming?Gold:Grey);
-            if (Button(871,539,349,38,confirming?"Confirm destruction":"Salvage selected gear",confirming,valid))
+            Label(871,538,349,20,confirming?"This destroys the selected item.":"Select unlocked gear in your bag.",15,confirming?Gold:Grey,Left);
+            if (Button(871,560,349,30,confirming?"Confirm destruction":"Salvage selected gear",confirming,valid))
             {
-                if (confirming) { actions?.Salvage?.Invoke(bagIndex); SelectItem(-1); }
+                if (confirming)
+                {
+                    if (actions?.HarvestSalvageGear!=null) actions.HarvestSalvageGear(bagIndex);
+                    else actions?.Salvage?.Invoke(bagIndex);
+                    SelectItem(-1);
+                }
                 else { pinned=true; confirm=item.Id; }
             }
         }

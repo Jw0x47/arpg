@@ -104,6 +104,7 @@ namespace Ashenfall.Presentation
                 }
                 return Clip(cue.ToString(),hum);
             }
+            if (cue >= Cue.BeaconAttune) return Clip(cue.ToString(),HarvestSamples(cue));
             var (start,end,duration,noise,partial) = Voice(cue);
             var data = new float[(int)(duration * Rate)];
             var rng = new System.Random(302 + (int)cue);
@@ -145,6 +146,114 @@ namespace Ashenfall.Presentation
                 data[i] = Mathf.Clamp(signal*attack*tail*tail,-.94f,.94f);
             }
             return Clip(cue.ToString(),data);
+        }
+
+        // Harvest cues are composed from tonal voices rather than the shared noise model, and are
+        // normalised to one gentle peak so the director's per-cue gains fully control loudness.
+        // Raw mono samples at 22.05 kHz. Exposed so tests can inspect the waveform without an audio device.
+        public static float[] HarvestSamples(Cue cue)
+        {
+            if (cue < Cue.BeaconAttune) throw new ArgumentOutOfRangeException(nameof(cue));
+            float length = cue switch
+            {
+                Cue.BeaconAttune => 1.25f, Cue.ArchBank => 1.6f, Cue.SalvageCrunch => .5f,
+                Cue.WorkshopCraft => 1.05f, _ => 1.1f
+            };
+            var data = new float[(int)(length * Rate)];
+            var rng = new System.Random(5100 + (int)cue);
+            switch (cue)
+            {
+                case Cue.BeaconAttune:
+                    // A rising crystal triad with a bright octave on top.
+                    float[] triad = { 523.25f, 659.25f, 783.99f, 1046.5f };
+                    for (int n = 0; n < triad.Length; n++)
+                        Bell(data, n * .11f, triad[n], 1f - n * .06f, 3.2f, .24f, 1, 2.0f, 3.01f);
+                    break;
+                case Cue.ArchBank:
+                    // A warm brass chord swelling in two pushes, with a shimmer of coin.
+                    float[] chord = { 196f, 293.66f, 392f, 493.88f, 587.33f };
+                    for (int n = 0; n < chord.Length; n++)
+                    {
+                        Brass(data, 0f, chord[n], 1.25f, .12f);
+                        Brass(data, .32f, chord[n] * 2, .95f, .045f);
+                    }
+                    Bell(data, .55f, 1567.98f, 1, 4.5f, .08f, 1, 2.76f, 5.4f);
+                    break;
+                case Cue.SalvageCrunch:
+                    // Crushed metal: gated, low-passed noise bursts over a few dying inharmonic partials.
+                    float low = 0;
+                    for (int i = 0; i < data.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float gate = Mathf.Max(Mathf.Exp(-34 * t), Mathf.Exp(-40 * Mathf.Abs(t - .075f)) * .8f +
+                            Mathf.Exp(-44 * Mathf.Abs(t - .15f)) * .55f);
+                        float raw = (float)rng.NextDouble() * 2 - 1;
+                        low += (raw - low) * .42f;
+                        data[i] += (low * .8f + raw * .18f) * gate * .5f;
+                    }
+                    Bell(data, 0f, 1840f, 1, 17f, .13f, 1, 1.52f, 2.31f);
+                    Bell(data, .05f, 2750f, 1, 19f, .09f, 1, 1.41f, 2.14f);
+                    Bell(data, .11f, 3320f, 1, 22f, .07f, 1, 1.33f, 1.91f);
+                    break;
+                case Cue.WorkshopCraft:
+                    // Anvil strike (thud + clang), then a resonant two-note chime.
+                    Bell(data, 0f, 172f, 1, 16f, .34f, 1, 1.5f, 2.6f);
+                    Bell(data, 0f, 880f, 1, 8.5f, .2f, 1, 2.76f, 5.4f);
+                    Bell(data, 0f, 1397f, 1, 11f, .12f, 1, 2.13f, 3.4f);
+                    for (int i = 0; i < data.Length / 20; i++)
+                        data[i] += ((float)rng.NextDouble() * 2 - 1) * Mathf.Exp(-i / 90f) * .12f;
+                    Bell(data, .13f, 1318.51f, 1, 3.1f, .16f, 1, 2.0f, 3.0f);
+                    Bell(data, .2f, 1760f, 1, 3.6f, .12f, 1, 2.0f, 3.0f);
+                    break;
+                default:
+                    // Two urgent strikes of a low warning bell.
+                    for (int n = 0; n < 2; n++)
+                    {
+                        Bell(data, n * .34f, 659.25f, 1, 4.3f, .26f, 1, 2.0f, 2.76f);
+                        Bell(data, n * .34f, 329.63f, 1, 3.4f, .16f, 1, 2.4f, 4.07f);
+                    }
+                    break;
+            }
+            float peak = 0;
+            foreach (float sample in data) peak = Mathf.Max(peak, Mathf.Abs(sample));
+            float gain = peak > 0 ? .8f / peak : 1;
+            int fade = (int)(.012f * Rate);
+            for (int i = 0; i < data.Length; i++)
+            {
+                float edge = Mathf.Min(1, (data.Length - i) / (float)fade);
+                data[i] = Mathf.Clamp(data[i] * gain * edge, -.94f, .94f);
+            }
+            return data;
+        }
+
+        // Struck partials: a fundamental with two inharmonic overtones and an exponential tail.
+        static void Bell(float[] data, float at, float hz, float level, float decay, float volume,
+            float p1, float p2, float p3)
+        {
+            int start = (int)(at * Rate);
+            for (int i = 0; start + i < data.Length; i++)
+            {
+                float t = i / (float)Rate;
+                float env = Mathf.Min(1, t * 900) * Mathf.Exp(-decay * t);
+                if (t > .01f && env < .0004f) break;
+                float voice = Wave(hz * t * p1) + .38f * Wave(hz * t * p2) * Mathf.Exp(-decay * t) +
+                    .18f * Wave(hz * t * p3) * Mathf.Exp(-decay * 1.6f * t);
+                data[start + i] += voice * env * volume * level;
+            }
+        }
+
+        // A soft brass note: a few harmonics, slow attack, gentle vibrato, and a release.
+        static void Brass(float[] data, float at, float hz, float seconds, float volume)
+        {
+            int start = (int)(at * Rate), length = (int)(seconds * Rate);
+            for (int i = 0; i < length && start + i < data.Length; i++)
+            {
+                float t = i / (float)Rate, u = i / (float)length;
+                float p = hz * t + .004f * Wave(5.2f * t) * u;
+                float env = Mathf.Min(1, t * 22) * (1 - u) * (1 - u * .4f);
+                float voice = Wave(p) + .5f * Wave(p * 2) + .33f * Wave(p * 3) + .2f * Wave(p * 4) + .1f * Wave(p * 5);
+                data[start + i] += voice * env * volume;
+            }
         }
 
         // Three phase-aligned eight-bar loops. A shared harmonic rhythm permits

@@ -1,4 +1,5 @@
 using Ashenfall.Core;
+using Ashenfall.Items;
 using Ashenfall.Progression;
 using UnityEngine;
 
@@ -33,6 +34,24 @@ namespace Ashenfall.Game
         bool CollectDistrictResource(string kind, int count)
         {
             if (!InHarvest || !Playing || !Combat.IsAlive) return false;
+            // Seals are exact tokens. They are unscaled and ride the normal extraction rollback.
+            if (FactionSealCatalog.TryParseKind(kind, out int seal))
+            {
+                if (count <= 0 || !DistrictProgress.AddSeals(Hero, seal, count)) return false;
+                Feed(FactionSealCatalog.Name(seal), count, FactionSealCatalog.Tint(seal));
+                TrainScavenging();
+                RecordFind("seal");
+                return true;
+            }
+            // Assayer's Lens: one extra Scrap per smashed container. Returns false when unequipped.
+            if (kind == "smashbonus")
+            {
+                int bonus = FieldSalvage.SmashBonusScrap(Hero);
+                if (bonus <= 0 || Hero.Scrap > int.MaxValue - bonus) return false;
+                Hero.Scrap += bonus;
+                Feed("Scrap", bonus, Color.yellow);
+                return true;
+            }
             int amount = ScalePlunder(count);
             switch (kind)
             {

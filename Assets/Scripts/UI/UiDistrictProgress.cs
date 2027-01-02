@@ -1,4 +1,6 @@
+using System;
 using Ashenfall.Core;
+using Ashenfall.Items;
 using Ashenfall.Progression;
 using UnityEngine;
 
@@ -71,11 +73,15 @@ namespace Ashenfall.UI
         }
 
         int recipeTier=1, recipeRow;
-        static string RecipeIcon(Product product) => product switch
+        static readonly string[] SealIcons = { UiArt.Flask, UiArt.Hammer, UiArt.Shield, UiArt.Magnet, UiArt.Staff, UiArt.Crystal };
+        static string RecipeIcon(DistrictRecipe r) => r.IsSignature ? SealIcons[r.SealFaction] : r.Product switch
         {
             Product.Bag => UiArt.Bag, Product.Magnet => UiArt.Magnet, Product.Weapon => UiArt.Axe,
             Product.Armor => UiArt.Shield, Product.Manual => UiArt.Star, _ => UiArt.Flask
         };
+
+        static int RecipesInTier(int tier) => tier>DistrictWorkshop.FieldTiers?6:7;
+        static int FirstRecipe(int tier) => Math.Min(tier-1,DistrictWorkshop.FieldTiers)*7;
 
         void Workshop()
         {
@@ -86,45 +92,62 @@ namespace Ashenfall.UI
             Section(59,103,462,"RECIPES    /    TIER");
             Section(551,103,669,"WORKBENCH");
             Label(845,103,375,26,$"Artifice {Grades[rank]}    •    {hero.Practice[3]} crafts",15,Teal,Right);
-            const int rows=7;
-            for (int i=1;i<=3;i++)
-            {
-                string name=i==1?"I   Field":i==2?"II   Guild":"III   Master";
-                if (Button(59+156*(i-1),146,150,36,i>unlocked?name+"  ·  Locked":name,i==recipeTier))
+            string[] tabs={"I   Field","II   Guild","III   Master","IV   Faction"};
+            for (int i=1;i<=DistrictWorkshop.Tiers;i++)
+                if (Button(59+118*(i-1),146,108,34,tabs[i-1],i==recipeTier))
                     recipeTier=i;
-            }
-            int start=(recipeTier-1)*rows;
+            bool lockedTier=recipeTier>DistrictWorkshop.FieldTiers?unlocked<DistrictWorkshop.FieldTiers:recipeTier>unlocked;
+            int rows=RecipesInTier(recipeTier);
+            recipeRow=Mathf.Clamp(recipeRow,0,rows-1);
+            int start=FirstRecipe(recipeTier);
+            var selected=DistrictWorkshop.Recipes[start+recipeRow];
             for (int i=0;i<rows;i++)
             {
                 var row=DistrictWorkshop.Recipes[start+i];
                 bool active=i==recipeRow;
                 bool ready=DistrictWorkshop.Blocked(hero,row)==null;
-                int y=193+i*69;
-                Frame(59,y,462,61,active?Tint(Gold,.14f):Ink,active?Gold:Over(59,y,462,61)?Teal:Border);
-                Icon(RecipeIcon(row.Product),74,y+13,35,active?Gold:Grey);
-                Label(124,y+4,302,29,row.Name,18,active?Gold:White,Left,true);
-                Label(124,y+31,275,23,Words(row.Product),14,Grey,Left);
-                string status=ready?"Ready":recipeTier>unlocked?"Locked":
-                    row.Product==Product.Manual&&hero.Manuals>=recipeTier?"Learned":"";
-                Label(420,y+12,87,36,status,14,ready?Teal:Grey,Right,true);
-                if (Click(59,y,462,61)) recipeRow=i;
+                int y=187+i*62;
+                Frame(59,y,462,56,active?Tint(Gold,.14f):Ink,active?Gold:Over(59,y,462,56)?Teal:Border);
+                Icon(RecipeIcon(row),74,y+10,35,active?Gold:Grey);
+                Label(124,y+2,302,29,row.Name,18,active?Gold:White,Left,true);
+                string sub=row.IsSignature?FactionSealCatalog.Provenance(row.SealFaction):
+                    Words(row.Product)+(row.Seals>0?$"    •    {row.Seals} {FactionSealCatalog.Factions[row.SealFaction]}":"");
+                Label(124,y+29,290,22,sub,14,Grey,Left);
+                bool seals=row.Seals>0&&DistrictProgress.Seals(hero,row.SealFaction)<row.Seals;
+                string status=ready?"Ready":lockedTier?"Locked":
+                    row.Product==Product.Manual&&hero.Manuals>=recipeTier?"Learned":seals?"Need seals":"";
+                Label(420,y+10,92,36,status,14,ready?Teal:seals?Gold:Grey,Right,true);
+                if (Click(59,y,462,56)) recipeRow=i;
             }
 
-            var recipe=DistrictWorkshop.Recipes[start+recipeRow];
+            // Held seals, one badge per city-state. The selected recipe's seal is outlined.
+            for (int i=0;i<FactionSealCatalog.Count;i++)
+            {
+                float x=59+i*77;
+                var tint=FactionSealCatalog.Tint(i);
+                bool need=selected.Seals>0&&selected.SealFaction==i;
+                int held=DistrictProgress.Seals(hero,i);
+                Frame(x,626,73,46,Tint(tint,held>0?.16f:.05f),need?Gold:Tint(tint,held>0?.55f:.22f));
+                Diamond(x+13,626+14,6,held>0?tint:Tint(Grey,.6f));
+                Label(x+22,626+2,47,24,held.ToString("N0"),18,held>0?White:Grey,Right,true);
+                Label(x+3,626+26,67,18,FactionSealCatalog.Factions[i],12,need?Gold:Grey);
+            }
+
+            var recipe=selected;
             string reason=DistrictWorkshop.Blocked(hero,recipe);
-            Icon(RecipeIcon(recipe.Product),553,153,58,Gold);
+            Icon(RecipeIcon(recipe),553,153,58,Gold);
             Label(630,142,577,36,recipe.Name,22,White,Left,true);
             Label(630,179,577,48,recipe.Detail,16,Grey,Left,false,true);
             Section(551,235,669,"INGREDIENTS");
             Label(926,235,280,24,"HELD   /   COST",14,Gold,Right,true);
             void Ingredient(int i,string name,string source,int held,int cost)
             {
-                int y=272+i*30;
+                int y=270+i*28;
                 Color tint=cost==0?Grey:held>=cost?Teal:Red;
-                if (i%2==0) Fill(551,y,669,30,A(Ink,.52f));
-                Label(562,y,160,30,name,16,cost>0?White:Grey,Left);
-                Label(730,y,317,30,source,14,Grey,Left);
-                Label(1050,y,155,30,$"{held:N0}   /   {cost}",16,tint,Right,cost>0);
+                if (i%2==0) Fill(551,y,669,28,A(Ink,.52f));
+                Label(562,y,160,28,name,16,cost>0?White:Grey,Left);
+                Label(730,y,317,28,source,14,Grey,Left);
+                Label(1050,y,155,28,$"{held:N0}   /   {cost}",16,tint,Right,cost>0);
             }
             Ingredient(0,"Scrap",$"Recycle junk or salvage gear in {Key(BindAction.Inventory)}",hero.Scrap,recipe.Scrap);
             Ingredient(1,"Arcane dust","Material caches and salvaged gear",hero.ArcaneDust,recipe.Dust);
@@ -132,17 +155,22 @@ namespace Ashenfall.UI
             Ingredient(3,"Essence","Supplies and apothecaries",hero.Currency[(int)CurrencyOrbId.Essence],recipe.Essence);
             Ingredient(4,"Gold","Coin piles and treasuries",hero.Gold,recipe.Gold);
             Ingredient(5,"Relic orbs","Regal, then Chaos, then Exalted",DistrictWorkshop.OrbCount(hero),recipe.OrbCost);
-            string verb=recipe.Product switch { Product.Manual=>"Study manual", Product.Tonic or Product.Elixir=>"Brew batch", _=>"Craft gear" };
-            if (Button(551,466,669,44,reason??verb,reason==null,reason==null))
+            if (recipe.Seals>0)
+                Ingredient(6,FactionSealCatalog.Name(recipe.SealFaction),FactionSealCatalog.Provenance(recipe.SealFaction),
+                    DistrictProgress.Seals(hero,recipe.SealFaction),recipe.Seals);
+            else Ingredient(6,"Faction seal","Tiers II - IV use seals from extracted runs",0,0);
+            string verb=recipe.Product switch { Product.Manual=>"Study manual", Product.Tonic or Product.Elixir=>"Brew batch",
+                Product.Signature=>"Craft signature", _=>"Craft gear" };
+            if (Button(551,474,669,40,reason??verb,reason==null,reason==null))
                 actions?.MakeRecipe?.Invoke(start+recipeRow);
 
-            Section(551,530,669,"REMEDIES    /    USE HERE OR IN THE FIELD");
-            if (Button(551,575,328,42,$"{Key(BindAction.Tonic)}    Tonic     {hero.Tonics} / 9",false,hero.Tonics>0&&hero.Life<d.Stats.MaxLife))
+            Section(551,526,669,"REMEDIES    /    USE HERE OR IN THE FIELD");
+            if (Button(551,564,328,38,$"{Key(BindAction.Tonic)}    Tonic     {hero.Tonics} / 9",false,hero.Tonics>0&&hero.Life<d.Stats.MaxLife))
                 actions?.DrinkRemedy?.Invoke(true);
-            if (Button(892,575,328,42,$"{Key(BindAction.Elixir)}    Elixir     {hero.Elixirs} / 9",false,hero.Elixirs>0&&(hero.Mana<d.Stats.MaxMana||hero.Ward<d.Stats.MaxWard)))
+            if (Button(892,564,328,38,$"{Key(BindAction.Elixir)}    Elixir     {hero.Elixirs} / 9",false,hero.Elixirs>0&&(hero.Mana<d.Stats.MaxMana||hero.Ward<d.Stats.MaxWard)))
                 actions?.DrinkRemedy?.Invoke(false);
-            Label(551,623,328,35,"Restore 40% of maximum life",15,Grey);
-            Label(892,623,328,35,"Refill mana and ward",15,Grey);
+            Label(551,606,328,24,"Restore 40% of maximum life",15,Grey);
+            Label(892,606,328,24,"Refill mana and ward",15,Grey);
         }
     }
 }
