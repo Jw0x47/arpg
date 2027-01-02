@@ -5,6 +5,41 @@ using UnityEngine;
 
 namespace Ashenfall.Items
 {
+    // City-state seals. Index order is persisted in CharacterState.FactionSeals.
+    public static class FactionSealCatalog
+    {
+        public const int Count = 6;
+        public static readonly string[] Factions = { "Harvest", "Forge", "Vanguard", "Merchant", "Arcana", "Divine" };
+        public static readonly string[] Names =
+            { "Harvest Seal", "Forge Stamp", "Vanguard Crest", "Merchant Writ", "Arcana Sigil", "Divine Votive" };
+        public const string Prefix = "seal_";
+
+        public static string Name(int faction) => (uint)faction < Count ? Names[faction] : "Seal";
+        public static string Provenance(int faction) =>
+            (uint)faction < Count ? $"Source: {Factions[faction]} treasuries & landmarks" : "";
+        public static string Kind(int faction) => Prefix + faction;
+
+        // Harvest design factions are lowercase, and a missing faction means the market district itself.
+        public static int Index(string faction)
+        {
+            if (string.IsNullOrEmpty(faction)) return 0;
+            return Array.FindIndex(Factions, f => string.Equals(f, faction, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public static bool TryParseKind(string kind, out int faction)
+        {
+            faction = -1;
+            return kind != null && kind.StartsWith(Prefix, StringComparison.Ordinal) &&
+                int.TryParse(kind.Substring(Prefix.Length), out faction) && (uint)faction < Count;
+        }
+
+        public static Color Tint(int faction) => faction switch
+        {
+            0 => new Color(.55f, .9f, .4f), 1 => new Color(1f, .5f, .2f), 2 => new Color(.45f, .6f, 1f),
+            3 => new Color(1f, .82f, .25f), 4 => new Color(.75f, .45f, 1f), _ => new Color(.95f, .95f, .8f)
+        };
+    }
+
     public sealed partial class ItemGenerator
     {
         readonly DeterministicRng rng;
@@ -302,6 +337,68 @@ namespace Ashenfall.Items
                 AddAffix(item, pool[index]);
                 pool.RemoveAt(index);
             }
+        }
+
+        // Build-shaping legendary crafted from a city-state's seals. Each keeps its power, guarantees
+        // a themed set of strong affixes, and fills the rest from the normal pool.
+        public ItemData FactionSignature(int faction, int level)
+        {
+            if ((uint)faction >= FactionSealCatalog.Count) throw new ArgumentOutOfRangeException(nameof(faction));
+            ItemData item;
+            (StatId stat, float boost)[] guaranteed;
+            switch (faction)
+            {
+                case 0: // Harvest: flask recovery on critical hits.
+                    item = Legendary(level, LegendaryPower.FlaskOnCrit);
+                    item.Name = "Harvestwarden's Bandolier";
+                    item.Lore = "Every vintage the city ever pressed, within a strap's reach.";
+                    guaranteed = new[] { (StatId.CooldownRecoveryPercent, 1.6f), (StatId.MaxLife, 1.5f), (StatId.LifeRegen, 1.5f) };
+                    break;
+                case 1: // Forge: reflect damage behind a heavy plate.
+                    item = Legendary(level, LegendaryPower.Thorns);
+                    item.Name = "Forgeheart Cuirass";
+                    item.Lore = "Struck on the city anvil and quenched in a borrowed oath.";
+                    guaranteed = new[] { (StatId.Armor, 1.7f), (StatId.MaxLife, 1.6f), (StatId.FireResistance, 1.6f) };
+                    break;
+                case 2: // Vanguard: a shield that answers every block with lightning.
+                    item = Legendary(level, LegendaryPower.ShockOnBlock);
+                    item.Name = "Vanguard Aegis";
+                    item.Lore = "The rampart stood. Then it was carried home.";
+                    guaranteed = new[] { (StatId.BlockChance, 1.9f), (StatId.Armor, 1.6f), (StatId.MaxLife, 1.5f) };
+                    break;
+                case 3: // Merchant: plunder magnet.
+                    item = Legendary(level, LegendaryPower.ManaOnKill);
+                    item.Name = "Broker's Lodestone";
+                    item.Lore = "It pulls coin the way tides pull the moon.";
+                    guaranteed = new[] { (StatId.PlunderBonusPercent, 2.6f), (StatId.ItemRarityPercent, 2.2f), (StatId.PickupRadius, 1.8f) };
+                    break;
+                case 4: // Arcana: echoing caster wand.
+                    item = Legendary(level, LegendaryPower.ChainLightningOnCrit);
+                    item.Name = "Arcanist's Sigil-Wand";
+                    item.Lore = "Each sigil answers the one before it.";
+                    item.Powers.Add(LegendaryPower.EchoOnCast);
+                    guaranteed = new[] { (StatId.SpellDamagePercent, 1.4f), (StatId.CooldownRecoveryPercent, 1.4f), (StatId.CastSpeedPercent, 1.4f) };
+                    break;
+                default: // Divine: ward and resistance relic.
+                    item = Legendary(level, LegendaryPower.FreezeOnCrit);
+                    item.Powers.Clear();
+                    item.Powers.Add(LegendaryPower.WardOnHit);
+                    item.Name = "Votive of the Unbroken";
+                    item.Lore = "A candle that no hand lit and no wind has ever taken.";
+                    guaranteed = new[] { (StatId.MaxWard, 1.8f), (StatId.FireResistance, 1.4f), (StatId.ColdResistance, 1.4f), (StatId.LightningResistance, 1.4f) };
+                    break;
+            }
+            item.Affixes.Clear();
+            foreach (var (stat, boost) in guaranteed)
+            {
+                int index = Array.FindIndex(Rolls, a => a.stat == stat);
+                if (index < 0) continue;
+                AddAffix(item, index);
+                var added = item.Affixes[item.Affixes.Count - 1];
+                added.Value = Mathf.Round(added.Value * boost * 100) / 100;
+            }
+            Fill(item, Mathf.Max(5, item.Affixes.Count + 1));
+            return item;
         }
 
         void AddAffix(ItemData item, int index)

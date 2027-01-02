@@ -12,6 +12,25 @@ namespace Ashenfall.World
         static readonly string[] Debris = { "nails", "cloth", "glass" };
 
         readonly List<(Vector3 center, HarvestDesign.Room room, WorldObject prize)> treasuries = new();
+        // Every district block seen while binding props, so kills can resolve a city-state from a point.
+        readonly Dictionary<string, (Vector3 center, HarvestDesign.Room room)> districtBlocks = new();
+
+        // Seals belong to the city-state whose block the source sits in. Unknown points fall back to the nearest block.
+        int FactionAt(Vector3 point)
+        {
+            HarvestDesign.Room best = null;
+            float nearest = float.MaxValue;
+            foreach (var (center, room) in districtBlocks.Values)
+            {
+                var delta = point - center;
+                if (Mathf.Abs(delta.x) <= room.width/2 && Mathf.Abs(delta.z) <= room.depth/2)
+                    return Mathf.Max(0,FactionSealCatalog.Index(room.faction));
+                float distance = new Vector3(delta.x,0,delta.z).sqrMagnitude;
+                if (distance < nearest) { nearest = distance; best = room; }
+            }
+            int index = best == null ? 0 : FactionSealCatalog.Index(best.faction);
+            return index < 0 ? 0 : index;
+        }
 
         bool Defended(Vector3 center, HarvestDesign.Room room)
         {
@@ -53,6 +72,8 @@ namespace Ashenfall.World
                 Block(shape, up*size.y*.91f, Scale(size,new Vector3(1,.18f,1)), false);
             }
 
+            if (root.parent && !districtBlocks.ContainsKey(room.id))
+                districtBlocks[room.id] = (root.parent.position, room);
             bool claimed = false;
             void Claim()
             {
@@ -65,7 +86,7 @@ namespace Ashenfall.World
                 claimed = true;
                 root.gameObject.SetActive(false);
                 hooks.SourceOpened?.Invoke(prop.id, profile.role, root.position);
-                Spill(root.position, profile);
+                Spill(root.position, profile, room);
             }
             string verb = smash ? "Smash" : gather ? "Gather" : profile.role == "guarded" ? "Unseal" : "Open";
             var obj = Add(shape, WorldObjectKind.Chest, verb + " " + profile.label, _ => Claim(), Mathf.Clamp(size.y,.4f,1.6f));
@@ -91,13 +112,18 @@ namespace Ashenfall.World
             {
                 if (i==1 && (elite || rng.Chance(.16f))) Drop(hooks.RollEquipment(boss?"guarded":"field"),point);
                 else if (boss && i==2) LooseResource(point,"relic",i,count);
+                // Keeper trophies replace two material slots: one seal, and a second half the time.
+                else if (boss && (i==3 || (i==4 && rng.Chance(.5f)))) LooseResource(point,FactionSealCatalog.Kind(FactionAt(point)),i,count);
                 else LooseResource(point,rng.Chance(.5f) ? "materials" : Debris[rng.Range(0,3)],i,count);
             }
         }
 
-        void Spill(Vector3 origin, HarvestDesign.Reward reward)
+        void Spill(Vector3 origin, HarvestDesign.Reward reward, HarvestDesign.Room room)
         {
             int count = (reward.Cost switch { 1 => 3, 2 => 4, 3 => 6, _ => 7 }) + rng.Range(0,3);
+            // Guarded treasuries always hold their city's seal. Discovery caches sometimes do. The seal
+            // takes the place of a random find, so the total number of drops never changes.
+            string seal = FactionSealCatalog.Kind(Mathf.Max(0,FactionSealCatalog.Index(room?.faction)));
             for (int i = 0; i < count; i++)
             {
                 string kind = i switch
@@ -107,6 +133,8 @@ namespace Ashenfall.World
                     3 when reward.role == "guarded" => "gear",
                     3 when rng.Chance(.12f) => "gear",
                     4 when reward.family != "gear" => reward.family,
+                    5 when reward.role == "guarded" => seal,
+                    5 when reward.role == "discovery" && rng.Chance(.5f) => seal,
                     _ => rng.Range(0,6) switch
                     {
                         0 => "materials", 1 => "crystal", 2 => Debris[rng.Range(0,3)], _ => "gold"
@@ -115,6 +143,8 @@ namespace Ashenfall.World
                 if (kind == "gear") Drop(hooks.RollEquipment(reward.role),origin);
                 else LooseResource(origin,kind,i,count);
             }
+            // Assayer's Lens: a little extra scrap from every container smashed open.
+            if (reward.action == "smash") hooks.CollectResource?.Invoke("smashbonus",1);
         }
 
         // Unlike the cosmetic vault fountain, every token here owns its payout.
@@ -122,12 +152,13 @@ namespace Ashenfall.World
         {
             int junk = System.Array.IndexOf(Debris,kind);
             int amount = kind switch { "gold" => rng.Range(3,14), "knowledge" => rng.Range(14,34), "materials" => rng.Range(1,4), _ => 1 };
-            string label = junk >= 0 ? FieldSalvage.Label(junk) : kind switch
+            bool seal = FactionSealCatalog.TryParseKind(kind, out int sealFaction);
+            string label = seal ? FactionSealCatalog.Name(sealFaction) : junk >= 0 ? FieldSalvage.Label(junk) : kind switch
             {
                 "materials" => "Arcane dust", "knowledge" => "Study XP", "supplies" => "Essence + potion",
                 "relic" => "Relic orb", "crystal" => "Veiled crystal", _ => "Gold"
             };
-            Color tint = kind switch
+            Color tint = seal ? FactionSealCatalog.Tint(sealFaction) : kind switch
             {
                 "gold" => new Color(1,.74f,.1f), "knowledge" => new Color(.8f,.44f,1),
                 "supplies" => new Color(.42f,1,.46f), "relic" => new Color(1,.33f,.55f),

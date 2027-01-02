@@ -17,6 +17,28 @@ namespace Ashenfall.Items
             return true;
         }
 
+        // Returns previously removed items to the bag, all or nothing.
+        public static bool CanRestore(CharacterState hero, IReadOnlyList<ItemData> items)
+        {
+            if (hero == null || items == null || items.Count == 0 || hero.Inventory.Count + items.Count > Capacity(hero))
+                return false;
+            var seen = new HashSet<string>();
+            foreach (var item in items)
+            {
+                if (ItemData.IsEmpty(item) || !seen.Add(item.Id) || hero.Inventory.Exists(i => i.Id == item.Id) ||
+                    hero.PendingItems.Exists(i => i.Id == item.Id) ||
+                    Array.Exists(hero.Equipment, i => !ItemData.IsEmpty(i) && i.Id == item.Id)) return false;
+            }
+            return true;
+        }
+
+        public static bool TryRestore(CharacterState hero, IReadOnlyList<ItemData> items)
+        {
+            if (!CanRestore(hero, items)) return false;
+            foreach (var item in items) hero.Inventory.Add(item);
+            return true;
+        }
+
         static bool BothHands(CharacterState hero)
         {
             var main = hero.Equipment[(int)Slot.MainHand];

@@ -48,6 +48,26 @@ namespace Ashenfall.Progression
             return true;
         }
 
+        // Faction seals are banked on the hero, so an unextracted run rolls them back with everything else.
+        public static int Seals(CharacterState h, int faction) =>
+            h?.FactionSeals != null && (uint)faction < h.FactionSeals.Length ? h.FactionSeals[faction] : 0;
+
+        public static long TotalSeals(CharacterState h)
+        {
+            long total = 0;
+            if (h?.FactionSeals != null) foreach (int seals in h.FactionSeals) total += seals;
+            return total;
+        }
+
+        public static bool AddSeals(CharacterState h, int faction, int count)
+        {
+            if (h == null || (uint)faction >= 6 || count <= 0) return false;
+            h.EnsureArrays();
+            if (h.FactionSeals[faction] > int.MaxValue - count) return false;
+            h.FactionSeals[faction] += count;
+            return true;
+        }
+
         public static StatBlock Bonuses(CharacterState h)
         {
             var a = h.Attributes;
