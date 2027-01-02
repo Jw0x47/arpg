@@ -36,7 +36,7 @@ since departure. Returning to the square alone does not bank your haul.
 Hardcore death or timeout retires that character permanently.
 Save in the market from Esc before exiting. Use one game window at a time.
 
-CONTROLS
+CONTROLS (DEFAULTS — REBINDABLE IN CONTROLS)
 WASD + mouse      Move and look         Left mouse    Attack / smash
 Shift / Space     Sprint / jump twice   Right, Q E F  Abilities
 Left Alt or V     Dash where you aim    R or 1        Healing potion
@@ -44,6 +44,13 @@ C / X             Tonic / elixir        G             Interact
 I / Z             Bag / loot filter     Tab / B       Map / journal
 P / K / J         Character / abilities / workshop
 Esc / F1          Pause or close / options
+
+OPTIONS, DISPLAY & REBINDING
+Open Options (Esc -> Options or F1) to adjust Text scale (90%-125%),
+Resolution presets (1280x720 to 2560x1440), Windowed/Fullscreen, and
+Relaxed Expedition Timer (pauses the 20-minute countdown timer).
+Open Controls to click any action and press a new key or mouse button
+to rebind (Esc cancels, Reset defaults restores the list above).
 
 HELP US IMPROVE
 In the pause or defeat screen choose Copy playtest details. Paste it

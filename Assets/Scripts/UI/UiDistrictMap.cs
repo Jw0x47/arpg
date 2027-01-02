@@ -130,7 +130,7 @@ namespace Ashenfall.UI
         string BankDirection()
         {
             int i=chart.Here;
-            if(i==chart.Home)return "G   /   Bank at the gold arch";
+            if(i==chart.Home)return $"{Key(BindAction.Interact)}   /   Bank at the gold arch";
             int to=chart.Next[i];
             if(to<0)return "Return to Market Square";
             Vector3 v=d.Layout.Rooms[to].Center-d.Layout.Rooms[i].Center;
@@ -144,7 +144,7 @@ namespace Ashenfall.UI
             Card(31,28,1218,664);
             Label(62,45,235,40,"The Six Cities",28,White,Left,true);
             Label(326,49,235,34,$"Life   {d.Hero.Life:0} / {d.Stats.MaxLife:0}",16,LowLife?Red:Grey,Left,true);
-            Label(572,49,279,34,"North up     /     Tab to close",16,Grey,Right);
+            Label(572,49,279,34,$"North up     /     {Key(BindAction.Map)} to close",16,Grey,Right);
             chart.Landmarks(d.Markers);
             Fill(60,90,795,1,Border);
             Fill(884,49,1,621,Border);
@@ -181,11 +181,12 @@ namespace Ashenfall.UI
             Label(455,635,81,34,"Keeper",16,Red,Left);
             Label(541,635,315,34,$"Seed  {d.Layout.Seed}    /    {BuildId}",15,Grey,Right);
             int at=chart.Here;
-            Color timer=d.Away&&d.DistrictSeconds<=120?Red:Gold;
-            Label(911,51,304,29,d.Away?"RETURN  BEFORE  ZERO":"AT  MARKET",14,timer,Left,true);
-            Label(909,78,303,54,d.Away?Clock(d.DistrictSeconds):"20:00",39,White,Left,true);
+            bool relaxed=d.Options.RelaxedVaultTimer;
+            Color timer=!relaxed&&d.Away&&d.DistrictSeconds<=120?Red:Gold;
+            Label(911,51,304,29,d.Away?(relaxed?"RELAXED  TIMER":"RETURN  BEFORE  ZERO"):"AT  MARKET",14,timer,Left,true);
+            Label(909,78,303,54,relaxed?"RELAXED":d.Away?Clock(d.DistrictSeconds):"20:00",39,White,Left,true);
             Label(912,132,306,50,d.Away?BankDirection():"Leave Market Square to start the clock.",17,Teal,TextAnchor.UpperLeft,false,true);
-            Section(911,194,304,"CONTRACT     /     B   JOURNAL");
+            Section(911,194,304,$"CONTRACT     /     {Key(BindAction.Journal)}   JOURNAL");
             Label(911,233,302,30,d.Contract,20,White,Left,true);
             Label(911,274,305,57,d.Objective,16,Grey,TextAnchor.UpperLeft,false,true);
             Section(911,335,304,"CITY  SPECIALTIES");
@@ -198,24 +199,25 @@ namespace Ashenfall.UI
                 Label(937,y,129,30,id.ToUpperInvariant(),14,Banner(id),Left,true);
                 Label(1066,y,145,30,Specialty(id),16,White,Right);
             }
-            Label(911,596,307,72,"The map stays live. Press Esc to pause or G at the gold arch to bank your finds.",16,Grey,TextAnchor.UpperLeft,false,true);
+            Label(911,596,307,72,$"The map stays live. Press Esc to pause or {Key(BindAction.Interact)} at the gold arch to bank your finds.",16,Grey,TextAnchor.UpperLeft,false,true);
         }
         static readonly string[] DistrictKey={"harvest","forge","vanguard","merchant","arcana","divine"};
 
         void DistrictHud()
         {
             int i=chart.Here;
-            bool hurry=d.Away&&d.DistrictSeconds<=120;
+            bool relaxed=d.Options.RelaxedVaultTimer;
+            bool hurry=!relaxed&&d.Away&&d.DistrictSeconds<=120;
             Color timer=hurry?Red:d.Away?Gold:Teal;
             Fill(21,22,302,133,A(Ink,.89f));
             Fill(21,22,3,133,timer);
             Label(37,27,192,22,City(i).ToUpperInvariant(),13,Banner(City(i)),Left,true);
             Label(37,50,195,27,Place(i),19,White,Left,true);
-            Label(232,32,78,34,d.Away?Clock(d.DistrictSeconds):"SAFE",22,timer,Right,true);
+            Label(232,32,78,34,d.Away?(relaxed?"RELAXED":Clock(d.DistrictSeconds)):"SAFE",22,timer,Right,true);
             Fill(37,83,271,1,Tint(Grey,.45f));
-            if(d.Away)Fill(37,82,271*Mathf.Clamp01(d.DistrictSeconds/1200),3,timer);
-            Label(37,90,272,24,"B    /    "+(d.Away?d.Contract:"Contract   •   "+d.Contract),15,Gold,Left,true);
-            Label(37,114,272,40,d.Away?d.Objective:"Leave Market Square to begin. Return within 20 minutes.",15,White,TextAnchor.UpperLeft,false,true);
+            if(d.Away)Fill(37,82,271*(relaxed?1f:Mathf.Clamp01(d.DistrictSeconds/1200)),3,timer);
+            Label(37,90,272,24,$"{Key(BindAction.Journal)}    /    "+(d.Away?d.Contract:"Contract   •   "+d.Contract),15,Gold,Left,true);
+            Label(37,114,272,40,d.Away?d.Objective:relaxed?"Leave Market Square to begin. Relaxed timer enabled.":"Leave Market Square to begin. Return within 20 minutes.",15,White,TextAnchor.UpperLeft,false,true);
             if(!string.IsNullOrEmpty(d.Status)&&!d.Status.StartsWith("G   "))
             {
                 Fill(21,160,302,29,A(Ink,.79f));
@@ -233,7 +235,7 @@ namespace Ashenfall.UI
                 Fill(1057,233,201,59,A(Ink,.90f));
                 bool first=d.Hero.DistrictRoll==0;
                 Label(1067,236,181,24,first?"FIRST STEPS":"IN THE MARKET",14,Gold,Left,true);
-                Label(1067,259,181,27,first?"WASD  Move     G  Gather":"G   Use arch or storage",15,White,Left);
+                Label(1067,259,181,27,first?$"WASD  Move     {Key(BindAction.Interact)}  Gather":$"{Key(BindAction.Interact)}   Use arch or storage",15,White,Left);
             }
         }
     }

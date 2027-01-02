@@ -25,7 +25,7 @@ namespace Ashenfall.Game
 
         void PrepareDistrict()
         {
-            int seed = unchecked(Current.Seed + Hero.DistrictRoll * 7919);
+            int seed = SaveData.ActiveDistrictSeed(Current.Seed, Hero.DistrictRoll);
             harvest = catalogue.ForSeed(seed);
             Data.Layout = harvest.CreateLayout(harvest.Seed);
             Data.DistrictNames = harvest.RoomNames;
@@ -161,11 +161,14 @@ namespace Ashenfall.Game
             {
                 int area = DistrictIndex(p);
                 if (area >= 0 && area != harvest.Start) visited.Add(area);
-                float before = Data.DistrictSeconds;
-                Data.DistrictSeconds = Mathf.Max(0,before-seconds);
-                if (Data.DistrictSeconds <= 0) { FailDistrict(true); return; }
-                if ((before>180 && Data.DistrictSeconds<=180) || (before>60 && Data.DistrictSeconds<=60))
-                    UI.Notify("Time is short • Follow the map back to Market Square");
+                if (!Data.Options.RelaxedVaultTimer)
+                {
+                    float before = Data.DistrictSeconds;
+                    Data.DistrictSeconds = Mathf.Max(0,before-seconds);
+                    if (Data.DistrictSeconds <= 0) { FailDistrict(true); return; }
+                    if ((before>180 && Data.DistrictSeconds<=180) || (before>60 && Data.DistrictSeconds<=60))
+                        UI.Notify("Time is short • Follow the map back to Market Square");
+                }
             }
             UpdateJournal();
         }

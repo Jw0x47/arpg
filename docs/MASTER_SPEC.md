@@ -33,7 +33,7 @@
   }
   ```
 - **Render Pipeline**: Built-in Render Pipeline (fast compilation, deterministic under `-batchmode -nographics` and Xvfb `LIBGL_ALWAYS_SOFTWARE=1 -force-glcore`).
-- **Font Rule (Unity 6)**: ALWAYS use `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`. NEVER use `"Arial.ttf"` (removed in Unity 6).
+- **Font Rule (Unity 6)**: Always obtain UI/3D runtime fonts via `RuntimeTypeface.Get()` (which loads bundled `Resources/LiberationSans-Regular` and falls back to `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`). Never use `"Arial.ttf"` (removed in Unity 6).
 - **Shader Stripping Prevention**: Place ALL custom `.shader` files under `Assets/Resources/Shaders/` and load via `Resources.Load<Shader>(...)` with null-safe fallback to `Shader.Find("Standard")` or `Shader.Find("Sprites/Default")`.
 - **Single-Scene Code-Driven Bootstrap**: `Assets/Scripts/Editor/ArpgProjectSetup.cs` creates `Assets/Scenes/Main.unity` via `EditorSceneManager.NewScene(NewSceneSetup.EmptyScene)` containing a single `GameBootstrapper` GameObject and registers it in `EditorBuildSettings.scenes`. All world geometry, lighting, player rig, UI canvases, audio sources, and VFX pools are constructed in C# so parallel workers never contend over `.unity` or `.prefab` YAML files.
 - **Meta Files**: Always run Unity import/compile after adding scripts/assets/folders so every `.meta` file is generated and committed alongside its source file.
@@ -300,7 +300,7 @@
   10. `MotherlodeOmega` — Crystal Geode Caverns (12+ Vault Ores & Coin Hoards).
 
 ### 6.6 v3 Verification & 10-Screenshot `1600×900` Showcase Contract
-- **Hard Non-Regression Rules**: Zero `RotateAroundPivot` in `Assets/Scripts/UI/`, only `LegacyRuntime.ttf`, custom shaders in `Assets/Resources/Shaders/`, off-hand never pops mid-swing.
+- **Hard Non-Regression Rules**: Zero `RotateAroundPivot` in `Assets/Scripts/UI/`, always obtain UI/3D runtime fonts via `RuntimeTypeface.Get()` (which loads bundled `Resources/LiberationSans-Regular` and falls back to `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`), never use `"Arial.ttf"`, custom shaders in `Assets/Resources/Shaders/`, off-hand never pops mid-swing.
 - **EditMode Gate**: `failed="0"`, `total >= 190` (updated `VaultGenerationTests` for plunder-only `ElixirJackpot` & Vault-Ore `ScavengerNeeds[3]`, `CoreContractTests`, `VaultRulesTests`).
 - **PlayMode Gate**: `failed="0"`, `total >= 85` (zero-kill Vault plunder & extraction, `LMB` cluster smashing & `4.8m` Vault Magnet auto-vacuum, sightline obstruction raycasts across all 10 room templates, tracking melee lethality + `RMB` guard/parry + `HurtFlashAlpha > 0.35`, `Q/E/F` + `R` potion, `1600×900` UI alignment checks).
 - **Standalone Builds + Batch Smoke + 10 `1600×900` PNGs**:

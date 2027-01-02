@@ -9,7 +9,8 @@ namespace Ashenfall.Presentation
         Fire, Bolt, Spike, Nova, Beam, Sentinel, Leap, Blink, Whirl,
         Impact, Sear, Crack, Zap, Venom, Critical, Parry, Guard, Death, BossDeath,
         Common, Magic, Rare, Legendary, Set, Mythic, Shrine, Equip, Panel, Hurt,
-        Sonar, Coins, Ore, CageHum, Shatter, Updraft, Elixir, Lodestone, Crate, PlunderPop
+        Sonar, Coins, Ore, CageHum, Shatter, Updraft, Elixir, Lodestone, Crate, PlunderPop,
+        BeaconAttune, ArchBank, SalvageCrunch, WorkshopCraft, ClockWarning
     }
 
     public enum MusicLayer { Sanctuary, ExplorationCombat, Boss }

@@ -25,6 +25,7 @@ namespace Ashenfall.UI
 
         public PanelId Panel { get; private set; }
         public bool OverlayMap { get; set; }
+        public bool IsRebinding => rebindingAction.HasValue;
         public bool BlocksGameplay => Panel != PanelId.None || d == null ||
             d.State is not (GameState.Sanctuary or GameState.Dungeon or GameState.Rift);
 
@@ -76,6 +77,7 @@ namespace Ashenfall.UI
         {
             Panel = panel;
             confirm = null;
+            rebindingAction = null;
             if (panel != PanelId.None) OverlayMap = false;
             if (panel == PanelId.Passives) ResetView();
             if (panel == PanelId.Gems) skillIndex = (int)SkillSlot.Q;
@@ -239,13 +241,18 @@ namespace Ashenfall.UI
             // Rasterize at monitor resolution. A scaled 14-point atlas looks
             // especially soft at 1440p and 4K. Leave local clipped groups alone.
             var matrix = GUI.matrix;
+            float textScale = d?.Options?.EffectiveTextScale ?? 1f;
             float zoom = groupDepth == 0 ? matrix.m00 : 1;
             bool native = zoom > 1.01f && Mathf.Abs(matrix.m01)<.001f && Mathf.Abs(matrix.m11-zoom)<.001f;
             if (native)
             {
                 x=Mathf.Round(matrix.m03+x*zoom); y=Mathf.Round(matrix.m13+y*zoom);
                 w*=zoom; h*=zoom;
-                size=Mathf.RoundToInt(size*zoom);
+                size=Mathf.RoundToInt(size*zoom*textScale);
+            }
+            else
+            {
+                size=Mathf.RoundToInt(size*textScale);
             }
             type.fontSize = size;
             var content = new GUIContent(text);
@@ -290,6 +297,8 @@ namespace Ashenfall.UI
             if (Button(x,43,width,34,text,Panel==panel)) Request(panel);
         }
 
+        string Key(BindAction action) => (d?.Options ?? new OptionsData()).KeyLabel(action);
+
         void Header(string title)
         {
             Card(34,28,1212,664);
@@ -297,18 +306,19 @@ namespace Ashenfall.UI
             Label(105,37,380,44,title,26,White,Left,true);
             if (d.Layout?.IsHarvest == true)
             {
-                DistrictTab(470, 112, "I   Gear",PanelId.Inventory);
-                DistrictTab(588, 120, "K   Abilities",PanelId.Gems);
-                DistrictTab(714, 126, "P   Character",PanelId.Passives);
-                DistrictTab(846, 126, "J   Workshop",PanelId.Crafting);
-                DistrictTab(978, 118, "B   Journal",PanelId.Bingo);
+                DistrictTab(470, 112, $"{Key(BindAction.Inventory)}   Gear",PanelId.Inventory);
+                DistrictTab(588, 120, $"{Key(BindAction.Abilities)}   Abilities",PanelId.Gems);
+                DistrictTab(714, 126, $"{Key(BindAction.Character)}   Character",PanelId.Passives);
+                DistrictTab(846, 126, $"{Key(BindAction.Workshop)}   Workshop",PanelId.Crafting);
+                DistrictTab(978, 118, $"{Key(BindAction.Journal)}   Journal",PanelId.Bingo);
                 DistrictTab(1102,122, "Esc   Close",PanelId.None);
                 Fill(54,90,1170,1,Border);
                 return;
             }
             bool vault=d.Layout?.IsVault==true;
             PanelId[] ids = { PanelId.Inventory, PanelId.Gems, PanelId.Passives, vault?PanelId.Bingo:PanelId.Quests };
-            string[] tabs = { "I   Gear", "K   Abilities", "P   Passives", vault?"J   Bingo":"J   Altar" };
+            string[] tabs = { $"{Key(BindAction.Inventory)}   Gear", $"{Key(BindAction.Abilities)}   Abilities",
+                $"{Key(BindAction.Character)}   Passives", vault ? $"{Key(BindAction.Workshop)}   Bingo" : $"{Key(BindAction.Workshop)}   Altar" };
             for (int i=0;i<4;i++)
                 if (Button(590+i*130,43,122,34,tabs[i],Panel==ids[i] || (i==3 && Panel is PanelId.Waypoint or PanelId.MapDevice))) Request(ids[i]);
             if (Button(1110,43,114,34,"Esc   Close")) Request(PanelId.None);

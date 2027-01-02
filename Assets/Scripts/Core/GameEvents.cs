@@ -119,4 +119,11 @@ namespace Ashenfall.Core
         public CharacterState Character;
         public Slot Slot;
     }
+
+    public struct HarvestAudioEvent
+    {
+        public int CueId;
+        public Vector3 Position;
+        public bool Spatial;
+    }
 }

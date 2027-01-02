@@ -126,7 +126,7 @@ namespace Ashenfall.UI
                 Label(730,y,317,30,source,14,Grey,Left);
                 Label(1050,y,155,30,$"{held:N0}   /   {cost}",16,tint,Right,cost>0);
             }
-            Ingredient(0,"Scrap","Recycle junk or salvage gear in I",hero.Scrap,recipe.Scrap);
+            Ingredient(0,"Scrap",$"Recycle junk or salvage gear in {Key(BindAction.Inventory)}",hero.Scrap,recipe.Scrap);
             Ingredient(1,"Arcane dust","Material caches and salvaged gear",hero.ArcaneDust,recipe.Dust);
             Ingredient(2,"Veiled crystals","Material caches and rare gear",hero.VeiledCrystals,recipe.Crystal);
             Ingredient(3,"Essence","Supplies and apothecaries",hero.Currency[(int)CurrencyOrbId.Essence],recipe.Essence);
@@ -137,9 +137,9 @@ namespace Ashenfall.UI
                 actions?.MakeRecipe?.Invoke(start+recipeRow);
 
             Section(551,530,669,"REMEDIES    /    USE HERE OR IN THE FIELD");
-            if (Button(551,575,328,42,$"C    Tonic     {hero.Tonics} / 9",false,hero.Tonics>0&&hero.Life<d.Stats.MaxLife))
+            if (Button(551,575,328,42,$"{Key(BindAction.Tonic)}    Tonic     {hero.Tonics} / 9",false,hero.Tonics>0&&hero.Life<d.Stats.MaxLife))
                 actions?.DrinkRemedy?.Invoke(true);
-            if (Button(892,575,328,42,$"X    Elixir     {hero.Elixirs} / 9",false,hero.Elixirs>0&&(hero.Mana<d.Stats.MaxMana||hero.Ward<d.Stats.MaxWard)))
+            if (Button(892,575,328,42,$"{Key(BindAction.Elixir)}    Elixir     {hero.Elixirs} / 9",false,hero.Elixirs>0&&(hero.Mana<d.Stats.MaxMana||hero.Ward<d.Stats.MaxWard)))
                 actions?.DrinkRemedy?.Invoke(false);
             Label(551,623,328,35,"Restore 40% of maximum life",15,Grey);
             Label(892,623,328,35,"Refill mana and ward",15,Grey);

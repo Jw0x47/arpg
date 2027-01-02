@@ -124,10 +124,18 @@ namespace Ashenfall.Game
             SetState(GameState.Title);
             Time.timeScale = 1;
             titleCamera.gameObject.SetActive(true);
-            World = WorldRuntime.Build(DungeonGenerator3D.Generate(ActId.Sanctuary, 1, 1), Events,
-                new WorldHooks { Npc = BuildNpc });
             titleCamera.clearFlags = CameraClearFlags.SolidColor;
-            titleCamera.backgroundColor = World.Background;
+            if (catalogue == null)
+            {
+                World = WorldRuntime.Build(DungeonGenerator3D.Generate(ActId.Sanctuary, 1, 1), Events,
+                    new WorldHooks { Npc = BuildNpc });
+                titleCamera.backgroundColor = World.Background;
+            }
+            else
+            {
+                World = null;
+                titleCamera.backgroundColor = new Color(.035f, .055f, .086f);
+            }
             Data.Camera = titleCamera;
             for (int i = 0; i < Data.Saves.Length; i++)
             {
@@ -153,7 +161,7 @@ namespace Ashenfall.Game
             if (cleanName.Length > 18) cleanName = cleanName[..18];
             var data = new SaveData
             {
-                SlotIndex = slot, Seed = seed ?? Guid.NewGuid().GetHashCode(), Options = Data.Options,
+                SlotIndex = slot, Seed = SaveData.NormalizeSeed(seed ?? Guid.NewGuid().GetHashCode()), Options = Data.Options,
                 Character = ProgressionService.Create(cleanName, hardcore)
             };
             if (!storage.Save(data)) return StorageError();
@@ -207,6 +215,7 @@ namespace Ashenfall.Game
             NewSession();
             optionsChanged = memorialSaved = false;
             Current = Data.Saves[save.SlotIndex] = save;
+            save.Character?.EnsureArrays();
             Data.Hero = save.Character;
             Data.Options = save.Options;
             InventoryService.ResolveHands(Hero);

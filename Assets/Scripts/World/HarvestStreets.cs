@@ -23,16 +23,21 @@ namespace Ashenfall.World
         }
 
         // Bridge and facade plaques are physical signs, depth tested against geometry.
-        void StreetSign(Transform root, Vector3 at, float yaw, float width, string title, string subtitle = null)
+        void StreetSign(Transform root, Vector3 at, float yaw, float width, string title, string subtitle = null,
+            string backTitle = null, string backSubtitle = null)
         {
             var panel = new Stonework(Palette, root, title + " sign", at, yaw);
-            float height = subtitle == null ? .52f : .92f;
+            float height = subtitle == null && backSubtitle == null ? .52f : .92f;
             panel.Box(zero, new Vector3(width, height, .12f), Finish.Wood);
             panel.Box(back * .069f, new Vector3(width - .1f, height - .1f, .035f), Finish.Abyss);
+            if (backTitle != null)
+                panel.Box(forward * .078f, new Vector3(width - .1f, height - .1f, .032f), Finish.Abyss);
             for (int s = -1; s <= 1; s += 2)
             {
                 panel.Box(up * (s * height / 2), new Vector3(width + .16f, .062f, .18f), Finish.Bronze);
                 panel.Box(right * (s * (width / 2 - .06f)) + back * .097f, new Vector3(.16f, .16f, .045f), Finish.Gold, tilt:45);
+                if (backTitle != null)
+                    panel.Box(right * (s * (width / 2 - .06f)) + forward * .102f, new Vector3(.16f, .16f, .024f), Finish.Gold, tilt:45);
             }
             panel.FinishMesh();
             var shader = Resources.Load<Shader>("Shaders/StreetInk");
@@ -44,13 +49,19 @@ namespace Ashenfall.World
                 ink = new Material(shader) { mainTexture = font.material.mainTexture };
                 harvestMaterials.Add(key, ink);
             }
-            Write(title, subtitle == null ? 0 : .16f, new Color(1,.92f,.72f), .31f);
-            if (subtitle != null) Write(subtitle, -.18f, new Color(.52f,1,.93f), .235f);
-            void Write(string text, float y, Color color, float size)
+            Write(title, subtitle == null ? 0 : .16f, new Color(1,.92f,.72f), .31f, false);
+            if (subtitle != null) Write(subtitle, -.18f, new Color(.52f,1,.93f), .235f, false);
+            if (backTitle != null)
+            {
+                Write(backTitle, backSubtitle == null ? 0 : .16f, new Color(1,.92f,.72f), .31f, true);
+                if (backSubtitle != null) Write(backSubtitle, -.18f, new Color(.52f,1,.93f), .235f, true);
+            }
+            void Write(string text, float y, Color color, float size, bool backFace)
             {
                 var letters = new GameObject("Lettering").AddComponent<TextMesh>();
                 letters.transform.SetParent(panel.Root,false);
-                letters.transform.localPosition = back * .103f + up * y;
+                letters.transform.localPosition = (backFace ? forward : back) * .103f + up * y;
+                if (backFace) letters.transform.localRotation = Quaternion.Euler(0, 180f, 0);
                 letters.font = font;
                 letters.fontSize = 56;
                 letters.color = color;
@@ -78,7 +89,9 @@ namespace Ashenfall.World
                     target.objects.Any(o=>o.kind=="objective") ? "ALCHEMY BEACON" : district;
                 float yaw = Mathf.Atan2(exit.Direction.x,exit.Direction.z) * Mathf.Rad2Deg;
                 var at = exit.Mouth(room) - exit.Direction * .2f;
-                StreetSign(root, at + up * 3.48f, yaw, Mathf.Clamp(exit.width + .36f,3.25f,6), target.name, detail);
+                string backSubtitle = current == design.Start ? "SAFE HAVEN  •  BANK ARCH" : (room.faction ?? "harvest").ToUpperInvariant();
+                StreetSign(root, at + up * 3.48f, yaw, Mathf.Clamp(exit.width + .36f,3.25f,6),
+                    target.name, detail, room.name, backSubtitle);
                 var frame = new Stonework(Palette,root,"Bridge lights",at,yaw);
                 for(int s=-1;s<=1;s+=2)
                 {
