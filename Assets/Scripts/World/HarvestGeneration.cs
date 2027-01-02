@@ -41,8 +41,8 @@ namespace Ashenfall.World
             if (Data.buildings == null || !Data.buildings.Any(b => b?.shell != null)) return;
             Require(Data.buildings.Length <= 64, "Too many building templates.");
             foreach (var b in Data.buildings)
-                Require(b != null && Id(b.id) && NameValid(b.name) && b.shell != null && b.shell.Length <= 128 &&
-                    b.parts != null && b.parts.Length <= 96 && b.shell.Concat(b.parts).All(p => p != null && Id(p.id)) &&
+                Require(b != null && Id(b.id) && NameValid(b.name) && b.shell != null && b.shell.Length <= 220 &&
+                    b.parts != null && b.parts.Length <= 140 && b.shell.Concat(b.parts).All(p => p != null && Id(p.id)) &&
                     library.TryAdd(b.id, b), "Invalid building library.");
             foreach (var room in Data.rooms)
             {
@@ -258,6 +258,7 @@ namespace Ashenfall.World
                 var occupant = rooms[order[i]];
                 occupant.exits = Data.rooms[oldOrder[i]].exits.Select(e => new Exit
                     { side = e.side, width = e.width, offset = e.offset, to = names[e.to] }).ToArray();
+                occupant.elevation = Data.rooms[oldOrder[i]].elevation;
                 occupant.objects = Populate(occupant, seed);
             }
             Expedition(rooms, seed, Data.start);

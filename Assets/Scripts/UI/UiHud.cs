@@ -154,15 +154,15 @@ namespace Ashenfall.UI
                 if (enemy.Affixes!=null)
                     foreach (var affix in enemy.Affixes) tags+=(tags.Length>0?"   •   ":"")+Words(affix);
                 if (enemy.Phase>0) tags="Phase "+enemy.Phase+"   "+tags;
-                Fill(407,18,466,tags==""?53:78,A(Ink,.84f));
-                Label(420,20,400,32,enemy.Name,21,c,Left,true);
+                Fill(407,30,466,tags==""?53:78,A(Ink,.84f));
+                Label(420,32,400,32,enemy.Name,21,c,Left,true);
                 float f=Mathf.Clamp01(enemy.Life/Mathf.Max(1,enemy.MaxLife));
-                Label(805,20,54,32,$"{Mathf.CeilToInt(f*100)}%",16,White,Right);
-                Fill(421,54,438,9,Tint(Red));
-                Fill(421,54,438*f,9,Hex(0xc23634));
-                Fill(421,54,438*f,2,Red);
-                Diamond(416,58,6,c); Diamond(864,58,6,c);
-                Label(413,64,454,29,tags,15,Gold);
+                Label(805,32,54,32,$"{Mathf.CeilToInt(f*100)}%",16,White,Right);
+                Fill(421,66,438,9,Tint(Red));
+                Fill(421,66,438*f,9,Hex(0xc23634));
+                Fill(421,66,438*f,2,Red);
+                Diamond(416,70,6,c); Diamond(864,70,6,c);
+                Label(413,76,454,29,tags,15,Gold);
             }
             if (!OverlayMap && !string.IsNullOrEmpty(d.Prompt))
             {
@@ -329,7 +329,7 @@ namespace Ashenfall.UI
             plates.Clear();
             plates.Add(new Rect(0,0,338,d.Layout?.IsVault==true?260:194));
             plates.Add(new Rect(1000,0,280,d.Layout?.IsHarvest==true?301:230));
-            plates.Add(new Rect(330,0,620,182));
+            plates.Add(new Rect(330,0,664,194));
             plates.Add(new Rect(610,330,60,60));
             plates.Add(new Rect(440,470,400,52));
             if(d.Vault.PlunderFeed.Count>0) plates.Add(new Rect(21,410,248,150));

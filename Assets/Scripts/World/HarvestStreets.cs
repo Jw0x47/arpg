@@ -91,8 +91,18 @@ namespace Ashenfall.World
                 float yaw = Mathf.Atan2(exit.Direction.x,exit.Direction.z) * Mathf.Rad2Deg;
                 var at = exit.Mouth(room) - exit.Direction * .2f;
                 string backSubtitle = current == design.Start ? "SAFE HAVEN  •  BANK ARCH" : (room.faction ?? "harvest").ToUpperInvariant();
-                StreetSign(root, at + up * 3.48f, yaw, Mathf.Clamp(exit.width + .36f,3.25f,6),
+                float signOffset = Mathf.Max(0, exit.width * .5f - 1.85f);
+                var signAt = at + Quaternion.Euler(0, yaw, 0) * right * signOffset;
+                StreetSign(root, signAt + up * 2.85f, yaw, 3.5f,
                     target.name, detail, room.name, backSubtitle);
+                var standard = new Stonework(Palette, root, "Curb sign posts", signAt, yaw);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var postPos = right * (s * 1.35f) + up * .008f;
+                    standard.Pillar(postPos, .085f, .072f, 2.372f, Finish.Oak);
+                    standard.Pillar(postPos + up * 2.372f, .11f, .11f, .06f, Finish.Bronze);
+                }
+                standard.FinishMesh();
                 var frame = new Stonework(Palette,root,"Bridge lights",at,yaw);
                 for(int s=-1;s<=1;s+=2)
                 {

@@ -14,7 +14,7 @@ namespace Ashenfall.World
     public sealed partial class HarvestDesign
     {
         public const string Resource = "WorldDesign/harvest";
-        const float Gap = 8;
+        const float Gap = 6.6f;
         static readonly Regex Identifier = new(@"\A[a-z0-9_]{1,64}\z");
         static readonly string[] Kinds =
             { "box", "column", "tree", "wall", "water", "spawn", "enemy", "loot", "objective", "arch", "stall", "rock" };
@@ -34,11 +34,19 @@ namespace Ashenfall.World
             [DataMember(IsRequired = true)] public string id, color;
         }
 
+        [DataContract] internal sealed class Pit
+        {
+            [DataMember] public float x, z, w, d, depth;
+            [DataMember] public string material;
+        }
+
         [DataContract] internal sealed class Room
         {
             [DataMember(IsRequired = true)] public string id, name, kind, ground;
             [DataMember] public string faction;
             [DataMember] public int? budget;
+            [DataMember] public float elevation;
+            [DataMember] public Pit pit;
             [DataMember(IsRequired = true)] public float width, depth;
             [DataMember(IsRequired = true)] public Exit[] exits;
             [DataMember(IsRequired = true)] public Prop[] objects;
@@ -128,7 +136,7 @@ namespace Ashenfall.World
             design = null;
             try
             {
-                Require(!string.IsNullOrWhiteSpace(json) && json.Length <= 2_000_000, "Expected a JSON object up to 2 MB.");
+                Require(!string.IsNullOrWhiteSpace(json) && json.Length <= 8_000_000, "Expected a JSON object up to 8 MB.");
                 using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
                 var serializer = new DataContractJsonSerializer(typeof(FileData));
                 design = new HarvestDesign((FileData)serializer.ReadObject(stream));
@@ -183,7 +191,18 @@ namespace Ashenfall.World
             Require(NameValid(room.name) && Id(room.kind) && Id(room.ground) && colors.ContainsKey(room.ground) &&
                 Range(room.width, 4, 256) && Range(room.depth, 4, 256), $"Invalid room attributes in {room.id}.");
             Require(room.exits != null && room.exits.Length <= 16 && room.objects != null &&
-                room.objects.Length <= 512, $"Expected at most 16 exits and 512 objects in {room.id}.");
+                room.objects.Length <= 1024, $"Expected at most 16 exits and 1024 objects in {room.id}.");
+            Require(Range(room.elevation, -32f, 64f), $"Invalid elevation in {room.id}.");
+            if (room.pit != null)
+            {
+                var p = room.pit;
+                Require(Id(p.material) && colors.ContainsKey(p.material) && Range(p.depth, .5f, 8f) &&
+                    Range(p.w, 2f, room.width - 4f) && Range(p.d, 2f, room.depth - 4f) &&
+                    float.IsFinite(p.x) && float.IsFinite(p.z) &&
+                    Mathf.Abs(p.x) + p.w * .5f <= room.width * .5f - 1.5f &&
+                    Mathf.Abs(p.z) + p.d * .5f <= room.depth * .5f - 1.5f,
+                    $"Invalid pit in {room.id}.");
+            }
             var ids = new HashSet<string>();
             Require(room.faction is null or "harvest" or "forge" or "arcana" or "merchant" or "vanguard" or "divine", $"Invalid faction in {room.id}.");
             int remaining = room.budget ?? 512;
@@ -268,7 +287,7 @@ namespace Ashenfall.World
             var rows = CentersForAxis(cells.GroupBy(p => p.Value.y)
                 .ToDictionary(g => g.Key, g => g.Max(p => Data.rooms[p.Key].depth)));
             foreach (var (index, cell) in cells)
-                Centers[index] = new Vector3(columns[cell.x], 0, rows[cell.y]);
+                Centers[index] = new Vector3(columns[cell.x], Data.rooms[index].elevation, rows[cell.y]);
 
             foreach (var (from, exit, to, back) in pairs)
             {
@@ -318,7 +337,7 @@ namespace Ashenfall.World
             for (int i = 0; i < Centers.Length; i++)
             {
                 var room = Data.rooms[i];
-                layout.Rooms.Add(new RoomData { Center = Centers[i], Size = new Vector3(room.width, 4, room.depth),
+                layout.Rooms.Add(new RoomData { Center = Centers[i], Size = new Vector3(room.width, 18f, room.depth),
                     Type = i == Start ? RoomType.Entrance : RoomType.Hall });
                 foreach (var prop in room.objects)
                 {

@@ -407,12 +407,12 @@ namespace Ashenfall.Tests
             {
                 // Four instances at all lot rotations, spaced so the footprints never touch.
                 var lots = new StringBuilder();
-                var spots = new[] { (-9.5f, -8f, 0), (9.5f, -8f, 90), (-9.5f, 8f, 180), (9.5f, 8f, 270) };
+                var spots = new[] { (-12f, -12f, 0), (12f, -12f, 90), (-12f, 12f, 180), (12f, 12f, 270) };
                 for (int i = 0; i < spots.Length; i++)
                     lots.Append($"{(i > 0 ? "," : "")}{{\"id\":\"t{i}\",\"x\":{spots[i].Item1},\"z\":{spots[i].Item2},\"yaw\":{spots[i].Item3},\"pool\":[\"{id}\"]}}");
                 string json = "{\"version\":1,\"id\":\"harvest\",\"name\":\"Harvest\",\"start\":\"lab\",\"seed\":1," +
                     $"\"palette\":{palette},\"buildings\":{buildings},\"rooms\":[{{\"id\":\"lab\",\"name\":\"Template lab\",\"kind\":\"plaza\"," +
-                    "\"ground\":\"pavement\",\"width\":38,\"depth\":32,\"budget\":512,\"exits\":[],\"objects\":[" +
+                    "\"ground\":\"pavement\",\"width\":48,\"depth\":48,\"budget\":512,\"exits\":[],\"objects\":[" +
                     "{\"id\":\"lab_spawn\",\"kind\":\"spawn\",\"x\":0,\"y\":0,\"z\":0,\"w\":1,\"h\":1.8,\"d\":1,\"yaw\":0,\"material\":\"teal\"}]," +
                     $"\"lots\":[{lots}]}}]}}";
                 Assert.True(HarvestDesign.TryParse(json, out var lab, out var error), id + ": " + error);

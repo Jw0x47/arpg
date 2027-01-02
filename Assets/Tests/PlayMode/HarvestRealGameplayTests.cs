@@ -51,6 +51,8 @@ namespace Ashenfall.Tests.PlayMode
             Assert.AreEqual(42, game.Layout.Seed);
             Assert.AreEqual(42, game.Current.Seed);
             Assert.False(game.Data.Away);
+            StringAssert.StartsWith("v0.2.0   /   AF-", BuildStamp.DisplayId);
+            StringAssert.Contains("Seed 42", game.UI.CurrentTelemetry());
 
             // 2. Spend 3 attribute points via real UI actions.
             game.ShowPanel(PanelId.Passives);
@@ -81,8 +83,8 @@ namespace Ashenfall.Tests.PlayMode
 
             // 5. Gather City Gate's find_0, smash find_1 with real LMB swings, and collect spilled loot.
             int findsBefore = game.Data.RunFinds;
-            SteerTo(northRoom.Center + new Vector3(0f, 0f, -5.5f));
-            SteerTo(northRoom.Center + new Vector3(-8f, 0f, -5.5f));
+            SteerTo(northRoom.Center + new Vector3(0f, 0f, -5.8f));
+            SteerTo(northRoom.Center + new Vector3(-6.2f, 0f, -5.8f));
             var find0 = game.World.Objects.First(o => o.name == "find_0" && o.Available &&
                 o.transform.parent && o.transform.parent.name == "City Gate");
             AimAt(Vector3.Lerp(find0.transform.position, find0.LabelPosition, .65f));
@@ -246,7 +248,7 @@ namespace Ashenfall.Tests.PlayMode
             foreach (var l in game.World.Objects.Where(o => o.Kind == WorldObjectKind.Loot && o.Available &&
                 Vector3.Distance(o.transform.position, game.Rig.transform.position) < 5f).ToArray())
             {
-                Vector3 lp = new Vector3(l.transform.position.x, 0f, l.transform.position.z);
+                Vector3 lp = l.transform.position;
                 Vector3 dir = game.Rig.transform.position - lp;
                 dir.y = 0;
                 if (dir.magnitude > 1.8f) SteerTo(lp + dir.normalized * 1.2f);
@@ -256,7 +258,7 @@ namespace Ashenfall.Tests.PlayMode
                 Vector3.Distance(d.transform.position, game.Rig.transform.position) < 5f).ToArray())
             {
                 drop.Land();
-                Vector3 dp = new Vector3(drop.transform.position.x, 0f, drop.transform.position.z);
+                Vector3 dp = drop.transform.position;
                 Vector3 dir = game.Rig.transform.position - dp;
                 dir.y = 0;
                 if (dir.magnitude > 1.8f) SteerTo(dp + dir.normalized * 1.2f);

@@ -67,18 +67,12 @@ namespace Ashenfall.Game
         IEnumerator HarvestPlaytestSteps(string dir)
         {
             yield return null;
-            // 1. Harvest Title screen (confirm legacy Emberhold was skipped).
+            // 1. Harvest Title screen (confirm legacy Emberhold was skipped and dynamic build stamp is live).
             Require(State == GameState.Title && World == null && catalogue != null, "harvest title skips emberhold");
+            Require(BuildStamp.DisplayId.StartsWith("v0.2.0   /   AF-", StringComparison.Ordinal), "dynamic v0.2.0 build stamp");
             yield return CaptureHarvest(dir, "01-harvest-title.png");
 
-            // 2. Options & Controls screens (Relaxed Expedition Timer, Display/Text Scale, Key Rebinding).
-            ShowPanel(PanelId.Options);
-            yield return CaptureHarvest(dir, "02-harvest-options.png");
-            ShowPanel(PanelId.Controls);
-            yield return CaptureHarvest(dir, "03-harvest-controls.png");
-            ShowPanel(PanelId.None);
-
-            // 3. Create character with positive seed 42, spend attributes, start expedition.
+            // 2. Create character with positive seed 42, spend attributes, start expedition.
             Require(NewGame(0, "Vaelen", false, 42), "create harvest hero");
             Require(Layout.Seed == 42 && Current.Seed == 42, "positive seed parity");
             Actions.ImproveAttribute(3);
@@ -86,36 +80,83 @@ namespace Ashenfall.Game
             Actions.ImproveAttribute(2);
             yield return null;
 
-            // 4. Double-sided bridge street sign from BOTH sides!
+            // 3. Wide 14m open boulevard vista out of Market Square with live HUD telemetry overlay.
             var marketRoom = Layout.Rooms[0];
             var northLink = Layout.Connections.First(c => c.From == 0 && c.PassageAlongZ && c.Start.z > marketRoom.Center.z);
+            Aim(new Vector3(0, marketRoom.Center.y + .06f, marketRoom.Center.z - 10.5f),
+                new Vector3(0, marketRoom.Center.y + 3.0f, northLink.End.z + 6f));
+            yield return CaptureHarvest(dir, "02-open-boulevard-telemetry-hud.png");
+
+            // 4. Monumental 14m-wide 12-step grand avenue staircase & open balustrades up to City Gate (+3.12m).
+            Aim(new Vector3(northLink.Start.x - 1.5f, marketRoom.Center.y + .06f, northLink.Start.z - 8.2f),
+                new Vector3(northLink.End.x, northLink.End.y + 2.4f, northLink.End.z + 4f));
+            yield return CaptureHarvest(dir, "03-stepped-district-elevation.png");
+
+            // 5. Inside Market Square's -2.34m sunken cistern undercroft (telemetry overlay displays negative Y).
+            Aim(marketRoom.Center + new Vector3(-15.5f, -2.28f, -11.4f),
+                marketRoom.Center + new Vector3(-10.0f, -.1f, -13.2f));
+            yield return CaptureHarvest(dir, "04-sunken-undercroft-canal.png");
+
+            // 6. On a southern faction boulevard THREE_STORY building's +2.86m overhanging 2nd-floor balcony overlooking the street.
+            var roofCache = World.Objects.First(o => o.name.StartsWith("roof_bld_", StringComparison.Ordinal) &&
+                o.name.EndsWith("__cache", StringComparison.Ordinal) &&
+                (o.name.Contains("_hall__") || o.name.Contains("_shop__")));
+            string rRaw = roofCache.name.Substring("roof_".Length);
+            string rPrefix = rRaw.Substring(0, rRaw.Length - "cache".Length);
+            var bRoom = roofCache.transform.parent;
+            var bFloor = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "floor");
+            var bBalc = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "balcony");
+            var bCap = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "cap");
+            Vector3 frontDir = -bFloor.forward;
+            Aim(new Vector3(bBalc.position.x, bRoom.position.y + 2.92f, bBalc.position.z) + frontDir * .35f,
+                new Vector3(bBalc.position.x, bRoom.position.y + 2.4f, bBalc.position.z) + frontDir * 12f);
+            yield return CaptureHarvest(dir, "05-multistory-poi-2f-balcony.png");
+
+            // 7. From the +5.46m 3rd-floor walkable rooftop terrace overlooking the open city & skybridges.
+            Vector3 roofSpot = new Vector3(bCap.position.x, bRoom.position.y + 5.52f, bCap.position.z);
+            Aim(roofSpot, roofSpot + frontDir * 16f + Vector3.down * 3.0f);
+            yield return CaptureHarvest(dir, "06-rooftop-terrace-and-skybridge-3f.png");
+
+            // 8. Double-sided curbside street sign on Market Square's level East boulevard from front & back.
+            var eastLink = Layout.Connections.First(c => c.From == 0 && !c.PassageAlongZ && c.Start.x > marketRoom.Center.x);
             var sign = World.GetComponentsInChildren<Transform>()
                 .First(t => t.name.EndsWith(" sign", StringComparison.Ordinal) &&
                     t.GetComponentsInChildren<TextMesh>().Length == 4 &&
-                    Mathf.Abs(t.position.x - northLink.Start.x) < 2f &&
-                    Mathf.Abs(t.position.z - northLink.Start.z) < 2f);
+                    Vector2.Distance(new Vector2(t.position.x, t.position.z), new Vector2(eastLink.Start.x, eastLink.Start.z)) < 8f);
+            float GroundAt(Vector3 p)
+            {
+                var hits = Physics.RaycastAll(new Vector3(p.x, sign.position.y + 2f, p.z), Vector3.down, 16f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                float bestY = marketRoom.Center.y;
+                bool found = false;
+                foreach (var h in hits)
+                {
+                    if (h.normal.y <= .7f || !h.collider || h.collider is CharacterController ||
+                        h.collider.GetComponentInParent<IDamageable>() != null || h.point.y > sign.position.y) continue;
+                    if (!found || h.point.y > bestY) { bestY = h.point.y; found = true; }
+                }
+                return bestY;
+            }
             Vector3 signPos = sign.position;
-            Aim(new Vector3(signPos.x, 0, signPos.z - 5.2f), signPos);
-            yield return CaptureHarvest(dir, "04-bridge-sign-front.png");
-            Aim(new Vector3(signPos.x, 0, signPos.z + 5.2f), signPos);
-            yield return CaptureHarvest(dir, "05-bridge-sign-back.png");
+            Vector3 frontCam = signPos - sign.forward * 4.2f;
+            frontCam.y = GroundAt(frontCam) + .06f;
+            Aim(frontCam, signPos);
+            yield return CaptureHarvest(dir, "07-double-sided-curb-sign-front.png");
+            Vector3 backCam = signPos + sign.forward * 4.2f;
+            backCam.y = GroundAt(backCam) + .06f;
+            Aim(backCam, signPos);
+            yield return CaptureHarvest(dir, "08-double-sided-curb-sign-back.png");
 
-            // 5. Distinct faction architecture + elevated staircase landmark.
+            // 9. Real 3D combat damage verification + Pause screen telemetry & Copy playtest details.
             var southLink = Layout.Connections.First(c => c.From == 0 && c.PassageAlongZ && c.Start.z < marketRoom.Center.z);
             var southRoom = Layout.Rooms[southLink.To];
-            Aim(new Vector3(southRoom.Center.x - 4f, 0, southRoom.Center.z + 10f),
-                new Vector3(southRoom.Center.x + 6f, 2.5f, southRoom.Center.z - 6f));
             TickDistrict(.2f);
-            Require(Data.Away, "expedition started outside market");
-            yield return CaptureHarvest(dir, "06-faction-architecture-elevation.png");
-
-            // 6. Real combat & loot encounter.
             var enemy = Monsters.Monsters.Where(m => m && m.IsAlive)
-                .OrderBy(m => (m.transform.position - Rig.transform.position).sqrMagnitude)
+                .OrderBy(m => (m.transform.position - southRoom.Center).sqrMagnitude)
                 .First();
             Vector3 enemyPos = enemy.transform.position;
-            Vector3 combatSpot = enemyPos - (enemyPos - southRoom.Center).normalized * 2.2f;
-            combatSpot.y = enemyPos.y + 0.06f;
+            Vector3 combatSpot = enemyPos + Vector3.forward * 2.2f;
+            combatSpot.y = enemyPos.y + .06f;
             for (int i = 0; i < 8; i++)
             {
                 Vector3 compass = Quaternion.Euler(0, i * 45f, 0) * Vector3.forward;
@@ -133,9 +174,9 @@ namespace Ashenfall.Game
             }
             float startEnemyLife = enemy.Life;
             Aim(combatSpot, enemyPos + Vector3.up * 1.1f);
+            TickDistrict(.2f);
+            Require(Data.Away, "expedition started outside market");
             Combat.TryCast(SkillSlot.E, Data.Camera.transform.position, Data.Camera.transform.forward);
-            yield return null;
-            yield return CaptureHarvest(dir, "07-real-combat-and-loot.png");
             int hits = 0;
             while (enemy && enemy.IsAlive && hits++ < 25)
             {
@@ -143,38 +184,10 @@ namespace Ashenfall.Game
                 Combat.TryCast(SkillSlot.LMB, Data.Camera.transform.position, Data.Camera.transform.forward);
             }
             Require(!enemy || !enemy.IsAlive || enemy.Life < startEnemyLife, "real standalone combat dealt damage");
-            yield return null;
+            ShowPanel(PanelId.Pause);
+            yield return CaptureHarvest(dir, "09-real-3d-combat-and-pause-telemetry.png");
 
-            // 7. Return to Market Square, exercise reversible bulk salvage, Tier-II specs & Workshop IV Faction tab.
-            Hero.Scrap = 95;
-            Hero.ArcaneDust = 20;
-            Hero.VeiledCrystals = 10;
-            Hero.Gold = 150;
-            Hero.FactionSeals = new[] { 3, 2, 1, 3, 1, 2 };
-            Hero.Manuals = 2;
-            Hero.Practice[3] = 10;
-            Hero.BentNails = 6;
-            Hero.TornCloth = 4;
-            Hero.BrokenGlass = 5;
-            var gen = new ItemGenerator(Layout.Seed);
-            InventoryService.TryAdd(Hero, gen.Generate(1, Rarity.Common, Slot.Gloves));
-            InventoryService.TryAdd(Hero, gen.Generate(1, Rarity.Magic, Slot.Boots));
-            InventoryService.TryAdd(Hero, gen.Generate(1, Rarity.Common, Slot.Helm));
-            var keep = gen.Generate(1, Rarity.Rare, Slot.Ring);
-            keep.Locked = true;
-            InventoryService.TryAdd(Hero, keep);
-            ShowPanel(PanelId.Inventory);
-            Actions.UpgradeSalvageTool();
-            Actions.UpgradeSalvageTool();
-            Actions.SetSalvageSpec(3);
-            Actions.HarvestBulkSalvage(BulkSalvageRule.CommonOnly);
-            yield return CaptureHarvest(dir, "08-inventory-salvage-column.png");
-
-            ShowPanel(PanelId.Crafting);
-            typeof(AshenfallUI).GetField("recipeTier", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(UI, 4);
-            yield return CaptureHarvest(dir, "09-workshop-faction-seals.png");
-
-            // 8. Bank haul at Market Arch, capture summary, reload & verify rotated positive seed matches Title.
+            // 10. Bank haul at Market Arch, capture summary, reload & verify rotated positive seed matches Title.
             ShowPanel(PanelId.None);
             Aim(Data.ReturnPoint + Vector3.forward * 1.9f, Data.ReturnPoint + Vector3.up * 1.1f);
             Require(BankDistrict(), "bank harvest haul");

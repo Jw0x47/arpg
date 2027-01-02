@@ -109,6 +109,22 @@ namespace Ashenfall.AI
                 best = distance;
                 result = candidate;
             }
+            if (layout.IsHarvest)
+            {
+                var hits = Physics.RaycastAll(new Vector3(result.x, p.y + .55f, result.z), Vector3.down, 3.6f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                float bestDy = float.PositiveInfinity;
+                float hitY = result.y;
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    var h = hits[i];
+                    if (h.normal.y <= .65f || !h.collider || h.collider is CharacterController ||
+                        h.collider.GetComponentInParent<IDamageable>() != null) continue;
+                    float dy = Mathf.Abs(h.point.y - p.y);
+                    if (dy < bestDy) { bestDy = dy; hitY = h.point.y; }
+                }
+                if (bestDy < float.PositiveInfinity) result.y = hitY;
+            }
             return result;
         }
 
