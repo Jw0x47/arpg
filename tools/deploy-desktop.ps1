@@ -9,7 +9,9 @@ param(
 
     [string]$InstallDir = "C:\Users\jorb\Games\Ashenfall",
 
-    [string]$LaunchArgs = "-screen-fullscreen 0 -screen-width 1600 -screen-height 900"
+    [string]$LaunchArgs = "-screen-fullscreen 0 -screen-width 1600 -screen-height 900",
+
+    [switch]$Launch
 )
 
 $ErrorActionPreference = "Stop"
@@ -89,6 +91,10 @@ if (Test-Path -Path $taskbarLnk) {
 Write-Host "Installed files:"
 Get-Item $exePath, $unityDll, $gameDll | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize
 
-Write-Host "Launching $exePath interactively..."
-(New-Object -ComObject Shell.Application).ShellExecute($exePath, $LaunchArgs, $InstallDir, "open", 1)
-Start-Sleep -Seconds 2
+if ($Launch) {
+    Write-Host "Launching $exePath interactively..."
+    (New-Object -ComObject Shell.Application).ShellExecute($exePath, $LaunchArgs, $InstallDir, "open", 1)
+    Start-Sleep -Seconds 2
+} else {
+    Write-Host "Install complete. Pass -Launch to start $exePath interactively."
+}
