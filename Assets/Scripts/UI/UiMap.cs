@@ -95,7 +95,21 @@ namespace Ashenfall.UI
         {
             buffer.Clear();
             var layout=d.Layout;
-            if(layout!=null)
+            if(layout?.IsHarvest==true && geoMap!=null && !large)
+            {
+                int w=(int)map.View.width,h=(int)map.View.height;
+                float cos=Mathf.Cos(map.Yaw),sin=Mathf.Sin(map.Yaw);
+                for(int y=0;y<h;y++)
+                for(int x=0;x<w;x++)
+                {
+                    float dx=(x+.5f-w*.5f)/map.Scale;
+                    float dy=(y+.5f-h*.5f)/map.Scale;
+                    float wx=map.Origin.x+dx*cos-dy*sin;
+                    float wz=map.Origin.z-dy*cos-dx*sin;
+                    buffer.SetPixel(x,y,geoMap.SampleColor(wx,wz));
+                }
+            }
+            else if(layout!=null)
             {
                 EnsureRoomFootprints(layout);
                 foreach(var link in layout.Connections)
@@ -136,8 +150,11 @@ namespace Ashenfall.UI
             {
                 Vector2 p=map.At(m.Position);
                 if(m.Symbol==MapSymbol.Loot && m.Rarity<Rarity.Legendary) continue;
-                if(layout?.IsHarvest==true && m.Symbol==MapSymbol.Chest &&
-                    (m.Position-map.Eye).sqrMagnitude>100)continue;
+                if(layout?.IsHarvest==true)
+                {
+                    if(!IsMapRevealed(m.Position)) continue;
+                    if(m.Symbol==MapSymbol.Chest && (m.Position-map.Eye).sqrMagnitude>100) continue;
+                }
                 if(!PlaceMarker(used,map.View.size,ref p)) continue;
                 Color color=m.Symbol switch
                 {
@@ -198,9 +215,20 @@ namespace Ashenfall.UI
                         Dot(arch.x,arch.y,25,Ink);
                         Icon(ArchGlyph,arch.x-10,arch.y-10,20,Gold);
                     }
+                    for(int k=1;k<d.ExtractionPoints.Count;k++)
+                    {
+                        if(!IsMapRevealed(d.ExtractionPoints[k])) continue;
+                        Vector2 wp=map.At(d.ExtractionPoints[k]);
+                        if((wp-map.View.size*.5f).sqrMagnitude>196 && wp.x>=4 && wp.x<=w-4 && wp.y>=4 && wp.y<=h-4)
+                        {
+                            Dot(wp.x,wp.y,22,Ink);
+                            Icon(ArchGlyph,wp.x-9,wp.y-9,18,Teal);
+                        }
+                    }
                     if(d.Away && chart.Here!=chart.Home)
                     {
-                        Vector2 at=map.At(chart.Mouth[chart.Here]);
+                        var near=NearestKnownExtraction(out _, out var path);
+                        Vector2 at=map.At(path.Length>1?d.Layout.Rooms[path[1]].Center:near);
                         Dot(at.x,at.y,19,Ink);
                         Diamond(at.x,at.y,8,Gold);
                         Diamond(at.x,at.y,4,Ink);
@@ -238,7 +266,7 @@ namespace Ashenfall.UI
             else if(d.Layout?.IsHarvest==true)
             {
                 Fill(view.x,view.yMax+1,w,25,A(Ink,.83f));
-                Label(view.x+8,view.yMax+1,w-16,25,$"{Key(BindAction.Map)}   /   District map",14,Gold,Center,true);
+                Label(view.x+8,view.yMax+1,w-16,25,$"{Key(BindAction.Map)}   /   Wilderness map",14,Gold,Center,true);
             }
             else Label(view.x,view.yMax+2,w,25,$"{Key(BindAction.Map)}   /   Map",14,Gold,Right);
         }

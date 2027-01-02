@@ -43,7 +43,7 @@ namespace Ashenfall.UI
                 Label(x+4,y+26,162,39,j.Marks[i],17,hit?Teal:White);
             }
             Fill(104,569,1060,1,Border);
-            Label(106,582,1058,29,$"You can leave early. Use {Key(BindAction.Interact)} at the gold arch in Market Square to secure your haul.",18,Teal,Left,true);
+            Label(106,582,1058,29,$"You can leave early. Use {Key(BindAction.Interact)} at the Safe Haven arch or a wild waystone arch to secure your haul.",18,Teal,Left,true);
             Label(106,616,1058,28,"Death, timeout or quitting while away forfeits changes since departure. Menus pause the clock.",16,Grey,Left);
             void Stamp(int x,string label,bool earned)
             {

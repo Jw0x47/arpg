@@ -30,7 +30,7 @@ namespace Ashenfall.UI
             Label(x+64,36,w-64,62,"ASHENFALL",49,White,Left,true);
             Fill(x+4,112,77,1,Border);
             Fill(x+w-81,112,77,1,Border);
-            Label(x+81,96,w-162,32,"T H E    S I X    C I T I E S",14,Gold,Center,true);
+            Label(x+81,96,w-162,32,"T H E    R E C L A I M E D    W I L D S",14,Gold,Center,true);
             Label(x,156,w,24,"CHOOSE  A  CHARACTER",14,Grey,Left,true);
             for(int i=0;i<3;i++)
             {
@@ -96,9 +96,9 @@ namespace Ashenfall.UI
 
             Label(573,514,625,43,"Bring it home",29,White,Left,true);
             Fill(573,564,635,1,A(Gold,.56f));
-            Guide(573,UiArt.Star,"Explore","Leaving the market starts a 20-minute clock.");
+            Guide(573,UiArt.Star,"Explore","Venture north from the Safe Haven. Climb rooftops to scout.");
             Guide(794,UiArt.Bag,"Gather",$"Press {Key(BindAction.Interact)} to loot. Open your bag with {Key(BindAction.Inventory)} to salvage junk.");
-            Guide(1014,ArchGlyph,"Return",$"Press {Key(BindAction.Interact)} at the market arch to bank your haul before time runs out.");
+            Guide(1014,ArchGlyph,"Extract",$"Press {Key(BindAction.Interact)} at the Safe Haven arch or a rare wild waystone.");
             void Guide(int left,string glyph,string heading,string body)
             {
                 Icon(glyph,left,582,26,Gold);
@@ -124,11 +124,11 @@ namespace Ashenfall.UI
             string district=chart?.Layout==d.Layout && chart!=null ? City(chart.Here).ToUpperInvariant()+"   /   "+Place(chart.Here) : d.AreaName;
             Label(365,203,650,28,$"{d.Hero.Name}    /    Lv {d.Hero.Level}    /    {district}",17,Grey,Left);
             Fill(248,264,784,1,Border);
-            Label(249,279,395,30,dead?"UNBANKED  HAUL  LOST":d.Away?"RETURN  TO  THE  ARCH":"MARKET  SQUARE",15,dead?Ember:Gold,Left,true);
+            Label(249,279,395,30,dead?"UNBANKED  HAUL  LOST":d.Away?"RETURN  TO  AN  ARCH":"SAFE  HAVEN",15,dead?Ember:Gold,Left,true);
             string text=memorial?"Hardcore characters cannot respawn. Your memorial remains in this slot.":
                 dead?"Your last banked progress is safe. Start again from Market Square.":
-                d.Away?$"Press {Key(BindAction.Interact)} at the return arch in Market Square to keep your finds. Leaving the game now forfeits this run.":
-                $"Leave the market to start a 20-minute expedition. Open your journal with {Key(BindAction.Journal)} to check your contract.";
+                d.Away?$"Press {Key(BindAction.Interact)} at the Safe Haven arch or a rare wild waystone arch in the ruins to keep your finds. Leaving now forfeits this run.":
+                $"Cross north into the wild outskirts to start a 20-minute expedition. Open your journal with {Key(BindAction.Journal)} to check your contract.";
             Label(249,322,372,125,text,18,White,TextAnchor.UpperLeft,false,true);
             Label(249,470,375,30,$"{d.RunFinds} pickups    /    {d.RunKills} kills",17,Teal,Left);
             Label(249,508,376,30,$"Seed {d.Layout.Seed}     /     {BuildId}",16,Grey,Left);

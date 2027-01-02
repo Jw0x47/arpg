@@ -120,9 +120,20 @@ namespace Ashenfall.World
         internal readonly Vector3[] Centers;
         internal readonly int[] StepsHome;
         internal readonly List<RoomConnection> Links = new();
+        public struct MapShape
+        {
+            public byte Kind; // 0: road/moss, 1: pit/water, 2: building roof, 3: solid wall/bridge/stall, 4: tree, 5: rock
+            public Vector3 Center;
+            public Vector2 Size;
+            public float Yaw;
+            public Color32 Fill;
+        }
+
         public readonly int Start;
         public string[] RoomNames { get; }
         public string[] RoomFactions { get; }
+        public int[] WildArchRooms { get; }
+        public Vector3[] WildArchPoints { get; }
         public int Seed => Math.Max(1, Data.seed);
         public int ActiveSources { get; }
         public string Name => Data.name;
@@ -184,6 +195,110 @@ namespace Ashenfall.World
             Centers = new Vector3[data.rooms.Length];
             StepsHome = new int[data.rooms.Length];
             Place(rooms);
+            (WildArchRooms, WildArchPoints) = ChooseWildArches();
+        }
+
+        static readonly Vector2[] ArchOffsets =
+        {
+            new(2.6f, 0), new(-2.6f, 0), new(0, 2.6f), new(0, -2.6f),
+            new(2.6f, 2.6f), new(-2.6f, 2.6f), new(2.6f, -2.6f), new(-2.6f, -2.6f),
+            new(3.8f, 0), new(-3.8f, 0), new(0, 3.8f), new(0, -3.8f)
+        };
+
+        (int[] rooms, Vector3[] points) ChooseWildArches()
+        {
+            var eligible = new List<int>();
+            for (int i = 0; i < Data.rooms.Length; i++)
+                if (i != Start && StepsHome[i] >= 4) eligible.Add(i);
+            if (eligible.Count == 0) return (Array.Empty<int>(), Array.Empty<Vector3>());
+            int count = Math.Min(eligible.Count, 1 + (int)(Roll(Seed, "objective/wild_arch/count") % 2));
+            eligible.Sort((a, b) =>
+            {
+                uint ra = Roll(Seed, "objective/wild_arch/" + Data.rooms[a].id);
+                uint rb = Roll(Seed, "objective/wild_arch/" + Data.rooms[b].id);
+                return ra != rb ? ra.CompareTo(rb) : a.CompareTo(b);
+            });
+            var chosenRooms = new int[count];
+            var chosenPoints = new Vector3[count];
+            for (int k = 0; k < count; k++)
+            {
+                int i = eligible[k];
+                var room = Data.rooms[i];
+                var sp = room.objects.First(p => p.kind == "spawn");
+                Vector3 chosen = new Vector3(sp.x + 2.6f, 0, sp.z);
+                foreach (var off in ArchOffsets)
+                {
+                    float cx = sp.x + off.x, cz = sp.z + off.y;
+                    if (Mathf.Abs(cx) + 1.2f > room.width * .5f - 1f ||
+                        Mathf.Abs(cz) + 1.2f > room.depth * .5f - 1f) continue;
+                    if (room.pit != null &&
+                        Mathf.Abs(cx - room.pit.x) < room.pit.w * .5f + 1.3f &&
+                        Mathf.Abs(cz - room.pit.z) < room.pit.d * .5f + 1.3f) continue;
+                    bool blocked = false;
+                    foreach (var p in room.objects)
+                    {
+                        if (p.inactive || p.kind is "spawn" or "water") continue;
+                        bool relevant = (p.y < 2.2f && p.y + p.h > .12f) || p.kind is "loot" or "objective" or "enemy";
+                        if (!relevant) continue;
+                        float rad = p.kind == "tree" ? Mathf.Max(p.w, p.d) * .2f : Mathf.Max(p.w, p.d) * .5f;
+                        if (Mathf.Abs(cx - p.x) < rad + 1.05f && Mathf.Abs(cz - p.z) < rad + 1.05f)
+                        {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (!blocked) { chosen = new Vector3(cx, 0, cz); break; }
+                }
+                chosenRooms[k] = i;
+                chosenPoints[k] = Centers[i] + chosen;
+            }
+            return (chosenRooms, chosenPoints);
+        }
+
+        public Color32 RoomGroundColor(int index) =>
+            (uint)index < (uint)Data.rooms.Length ? Tint(Data.rooms[index].ground) : new Color32(120, 130, 100, 255);
+
+        public List<MapShape> BuildMapShapes()
+        {
+            var list = new List<MapShape>(256);
+            for (int i = 0; i < Data.rooms.Length; i++)
+            {
+                var room = Data.rooms[i];
+                var center = Centers[i];
+                if (room.pit != null)
+                    list.Add(new MapShape
+                    {
+                        Kind = 1,
+                        Center = center + new Vector3(room.pit.x, -room.pit.depth, room.pit.z),
+                        Size = new Vector2(room.pit.w, room.pit.d),
+                        Fill = new Color32(31, 124, 130, 255)
+                    });
+                foreach (var p in room.objects)
+                {
+                    if (p.inactive) continue;
+                    byte kind;
+                    if (p.kind == "water") kind = 1;
+                    else if (p.kind == "box" && (p.id.StartsWith("roof_bld_", StringComparison.Ordinal) || p.id.StartsWith("bld_", StringComparison.Ordinal)) && p.id.EndsWith("__cap", StringComparison.Ordinal))
+                        kind = 2;
+                    else if (p.kind == "box" && (p.id.StartsWith("avenue", StringComparison.Ordinal) || p.id.EndsWith("_lane", StringComparison.Ordinal) || p.id.StartsWith("moss_", StringComparison.Ordinal)))
+                        kind = 0;
+                    else if (p.kind is "wall" or "arch" or "stall") kind = 3;
+                    else if (p.kind == "box" && (p.h >= .8f || p.y >= 1.5f) && !p.id.StartsWith("bld_", StringComparison.Ordinal) && !p.id.StartsWith("roof_bld_", StringComparison.Ordinal))
+                        kind = 3;
+                    else if (p.kind == "tree") kind = 4;
+                    else if (p.kind == "rock") kind = 5;
+                    else continue;
+                    list.Add(new MapShape
+                    {
+                        Kind = kind,
+                        Center = center + p.Position,
+                        Size = new Vector2(p.w, p.d),
+                        Yaw = p.yaw,
+                        Fill = kind == 1 ? new Color32(43, 158, 166, 255) : (Color32)Tint(p.material)
+                    });
+                }
+            }
+            return list;
         }
 
         void ValidateRoom(Room room)

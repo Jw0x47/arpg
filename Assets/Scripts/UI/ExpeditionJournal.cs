@@ -11,7 +11,7 @@ namespace Ashenfall.UI
             "Attune four alchemy beacons. Begin in Market Square, then visit the Ruined Sluice, Abandoned Checkpoint and Ancient Reservoir.",
             "Collect supplies, arcane dust and gold outside the market. Try the herb patches and workshops. The first pickup of each type earns its stamp.",
             "Complete any row, column or diagonal. Each extra line earns another 25 gold. Check the board as you explore.",
-            "Follow the north road to the Ancient Reservoir. Defeat the keeper. Step out of its attack circles and save a dash for the final phase."
+            "Follow the north road into the overgrown ruins to hunt the keeper. Step out of its attack circles and save a dash for the final phase."
         };
         public readonly string[] Marks = { "2 caches", "1 beacon", "5 foes", "3 areas", "10 finds", "Collect dust", "1 treasury", "1 secret", "Find gold" };
         public readonly bool[] Marked = new bool[9];

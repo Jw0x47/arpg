@@ -71,6 +71,7 @@ namespace Ashenfall.UI
             passiveLinks?.Dispose();
             MiniFloors?.Dispose();
             LargeMapBuffer?.Dispose();
+            geoMap?.Dispose();
         }
 
         public void Show(PanelId panel)
@@ -157,10 +158,10 @@ namespace Ashenfall.UI
                 if (!string.IsNullOrEmpty(message) && Time.unscaledTime < messageUntil)
                 {
                     bool map=OverlayMap && Panel==PanelId.None;
-                    float x=map?21:330, y=map?281:Panel==PanelId.None?108:24;
-                    float w=map?306:620, h=map?70:36;
+                    float x=map?340:330, y=map?2:Panel==PanelId.None?108:24;
+                    float w=map?600:620, h=map?24:36;
                     Frame(x,y,w,h,Ink,Gold);
-                    Label(x+11,y+1,w-22,h-2,message,16,White,Center,false,map);
+                    Label(x+11,y+1,w-22,h-2,message,map?13:16,White,Center,false,false);
                 }
             }
             finally { GUI.matrix = previous; GUI.color = color; }

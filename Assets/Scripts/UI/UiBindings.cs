@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Ashenfall.Core;
 using Ashenfall.Items;
+using Ashenfall.World;
 using UnityEngine;
 
 namespace Ashenfall.UI
@@ -49,6 +50,8 @@ namespace Ashenfall.UI
         public SharedStashData Stash = new();
         public Camera Camera;
         public DungeonLayoutData Layout;
+        public HarvestDesign Harvest;
+        public readonly List<Vector3> ExtractionPoints = new();
         public UiEnemy Target;
         public List<UiMarker> Markers = new();
         public List<UiNode> Nodes = new();

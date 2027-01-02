@@ -167,6 +167,7 @@ namespace Ashenfall.UI
         public void Dispose() { if(texture) UnityEngine.Object.Destroy(texture); }
 
         public Color32 Pixel(int x,int y) => pixels[(height-1-y)*width+x];
+        public void SetPixel(int x,int y,Color32 color) => pixels[(height-1-y)*width+x]=color;
 
         void Paint(int x,int y,Color32 color,float coverage)
         {
