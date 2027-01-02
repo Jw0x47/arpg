@@ -15,7 +15,7 @@ namespace Ashenfall.Tests.PlayMode
     public abstract class MainSceneFixture
     {
         const string SaveVariable = "ASHENFALL_SAVE_DIR";
-        string previous, directory;
+        string previous, directory, previousEmberhold;
         Scene scene;
         protected AshenfallGameDirector Game;
         protected CharacterState Hero => Game.Hero;
@@ -24,6 +24,9 @@ namespace Ashenfall.Tests.PlayMode
         [UnitySetUp]
         public IEnumerator LoadMain()
         {
+            // The legacy vault suite explicitly exercises Emberhold.
+            previousEmberhold = Environment.GetEnvironmentVariable("ASHENFALL_TEST_VAULTS");
+            Environment.SetEnvironmentVariable("ASHENFALL_TEST_VAULTS", "1");
             previous = Environment.GetEnvironmentVariable(SaveVariable);
             directory = Path.Combine(Path.GetTempPath(), "ashenfall-play-" + Guid.NewGuid().ToString("N"));
             Environment.SetEnvironmentVariable(SaveVariable, directory);
@@ -45,6 +48,7 @@ namespace Ashenfall.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator UnloadMain()
         {
+            Environment.SetEnvironmentVariable("ASHENFALL_TEST_VAULTS", previousEmberhold);
             Environment.SetEnvironmentVariable(SaveVariable, previous);
             if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
             yield return null;

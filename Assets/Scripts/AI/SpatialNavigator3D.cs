@@ -38,6 +38,15 @@ namespace Ashenfall.AI
         Vector3 InPassage(RoomConnection link, Vector3 p, float margin)
         {
             Vector3 span = link.End - link.Start;
+            if (link.PassageWidth > 0)
+            {
+                float fraction = Mathf.Clamp01(link.PassageAlongZ
+                    ? (p.z - link.Start.z)/span.z : (p.x - link.Start.x)/span.x);
+                Vector3 center = link.Start + fraction * span;
+                Vector3 lateralAxis = link.PassageAlongZ ? Vector3.right : Vector3.forward;
+                float half = Mathf.Max(0, link.PassageWidth/2 - margin - .2f);
+                return center + lateralAxis * Mathf.Clamp(Vector3.Dot(p - center, lateralAxis), -half, half);
+            }
             var axis = new Vector3(span.x, 0, span.z);
             float t = Mathf.Clamp01(Vector3.Dot(p - link.Start, axis) / Mathf.Max(.001f, axis.sqrMagnitude));
             var side = Vector3.Cross(Vector3.up, axis.normalized);

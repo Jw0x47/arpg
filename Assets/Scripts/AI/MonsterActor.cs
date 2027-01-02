@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Ashenfall.Core;
 using Ashenfall.Combat;
+using Ashenfall.World;
 using UnityEngine;
 
 namespace Ashenfall.AI
@@ -59,6 +60,7 @@ namespace Ashenfall.AI
         {
             director = owner;
             Data = data;
+            Harvest = data as HarvestSpawnData;
             HomePosition = transform.position;
             var (height, life, speed, power) = data.Archetype switch
             {
@@ -179,6 +181,7 @@ namespace Ashenfall.AI
         public HitResult TakeDamage(CombatHitInfo hit)
         {
             if (!IsAlive || hit.Faction == Faction.Enemy || director == null) return default;
+            if (director.Safe && hit.Source && hit.Faction == Faction.Player) return default;
             bool dot = (hit.Flags & HitFlags.DamageOverTime) != 0;
             if (!dot)
             {

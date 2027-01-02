@@ -55,17 +55,31 @@ namespace Ashenfall.UI
             Details(59,437,375,selected,equipped>=0?"EQUIPPED":"IN BAG");
             ItemData comparison=!ItemData.IsEmpty(selected) && equipped<0?h.Equipment[(int)selected.Slot]:null;
             Details(445,437,400,comparison,"EQUIPPED");
-            Section(871,102,349,"CHARACTER STATS");
-            int start=page*18;
-            for(int i=start;i<Math.Min(start+18,Stats.Length);i++)
+            bool harvest=d.Layout?.IsHarvest==true;
+            if (harvest && page==0) SalvagePocket(h,selected);
+            else
             {
-                int y=144+(i-start)*25;
-                if ((i-start)%2==0) Fill(871,y,349,25,A(Ink,.48f));
-                Label(884,y,222,25,Words(Stats[i]),15,Grey,Left);
-                Label(1098,y,109,25,StatValue(d.Stats,Stats[i]),16,White,Right,true);
+                Section(871,102,349,"CHARACTER STATS");
+                int start=(harvest?page-1:page)*18;
+                for(int i=start;i<Math.Min(start+18,Stats.Length);i++)
+                {
+                    int y=144+(i-start)*25;
+                    if ((i-start)%2==0) Fill(871,y,349,25,A(Ink,.48f));
+                    Label(884,y,222,25,Words(Stats[i]),15,Grey,Left);
+                    Label(1098,y,109,25,StatValue(d.Stats,Stats[i]),16,White,Right,true);
+                }
             }
-            for (int i=0;i<2;i++)
-                if (Button(871+i*179,598,170,31,i==0?"Core & defenses":"Offense & utility",page==i)) page=i;
+            if (harvest)
+            {
+                if (Button(871,598,111,31,"Salvage",page==0)) page=0;
+                if (Button(990,598,111,31,"Defenses",page==1)) page=1;
+                if (Button(1109,598,111,31,"Offense",page==2)) page=2;
+            }
+            else
+            {
+                for (int i=0;i<2;i++)
+                    if (Button(871+i*179,598,170,31,i==0?"Core & defenses":"Offense & utility",page==i)) page=i;
+            }
             if (equipped<0 && !ItemData.IsEmpty(selected))
             {
                 if (Button(871,639,104,36,selected.Locked?"Unlock":"Lock",selected.Locked))
@@ -81,6 +95,91 @@ namespace Ashenfall.UI
                 if (equipped>=0) actions?.Unequip?.Invoke((Slot)equipped);
                 else actions?.Equip?.Invoke(bagIndex);
                 SelectItem(0);
+            }
+        }
+
+        int bulkRule;
+        static readonly BulkSalvageRule[] BulkRules =
+            { BulkSalvageRule.CommonOnly, BulkSalvageRule.CommonAndMagic, BulkSalvageRule.BelowLevelMinus3 };
+        static readonly string[] JunkShort = { "Nails", "Cloth", "Glass" };
+
+        // Everything stays inside the 349px right column, y 102-590.
+        void SalvagePocket(CharacterState h,ItemData item)
+        {
+            int used=h.JunkCount, capacity=h.BagCapacity();
+            Section(871,102,349,$"JUNK POCKET     {used} / {capacity}");
+            Fill(871,136,349,5,Tint(Grey));
+            Fill(871,136,349f*used/capacity,5,used==capacity?Gold:Teal);
+            for (int i=0;i<3;i++)
+            {
+                int x=871+i*118;
+                int count=i==0?h.BentNails:i==1?h.TornCloth:h.BrokenGlass;
+                Label(x+4,145,62,22,JunkShort[i],14,Grey,Left);
+                Label(x+58,145,50,22,count.ToString(),15,White,Right,true);
+            }
+            FieldSalvage.RecyclePreview(h,out int scrap,out int dust,out int essence);
+            string recycle=$"Recycle junk  •  +{scrap} Scrap"+(dust>0?$"  +{dust} Dust":"")+(essence>0?$"  +{essence} Essence":"");
+            if (Button(871,170,349,30,recycle,false,used>0))
+                actions?.SalvageJunk?.Invoke();
+
+            int tier=h.SalvageTier;
+            bool special=tier==2;
+            Section(871,206,349,$"SALVAGE TOOL     {tier} / 2");
+            Label(871,240,170,22,"I    One-hit smash",14,tier>0?Teal:Grey,Left);
+            Label(1046,240,174,22,"II   Auto-recycle junk",14,tier>1?Teal:Grey,Left);
+            int price=FieldSalvage.UpgradeCost(tier);
+            if (Button(871,264,349,30,price>0?$"Upgrade tool  •  {price} Scrap":"Fully upgraded",
+                       false,price>0 && h.Scrap>=price))
+                actions?.UpgradeSalvageTool?.Invoke();
+            for (int i=0;i<3;i++)
+            {
+                int spec=i+1;
+                if (Button(871+i*118,298,113,28,FieldSalvage.SpecShort(spec),special&&h.SalvageSpec==spec,special))
+                    actions?.SetSalvageSpec?.Invoke(spec);
+            }
+            string effect;
+            if (!special) effect="Tier II unlocks a specialization: Compactor, Aludel or Lens.";
+            else if (h.SalvageSpec==0) effect="Choose a specialization for the tool.";
+            else
+            {
+                effect=FieldSalvage.SpecEffect(h.SalvageSpec);
+                if (h.SalvageSpec==FieldSalvage.Compactor) effect+=$" ({FieldSalvage.CompactorProgress(h)}/4)";
+                else if (h.SalvageSpec==FieldSalvage.Aludel)
+                {
+                    FieldSalvage.AludelProgress(h,out int glass,out int cloth);
+                    effect+=$" (glass {glass}/3, cloth {cloth}/5)";
+                }
+            }
+            Label(871,329,349,34,effect,13,special?Teal:Grey,Left,false,true);
+
+            Section(871,366,349,"BULK GEAR SALVAGE");
+            for (int i=0;i<3;i++)
+                if (Button(871+i*118,399,113,26,FieldSalvage.RuleLabel(BulkRules[i]),bulkRule==i)) bulkRule=i;
+            var rule=BulkRules[Mathf.Clamp(bulkRule,0,2)];
+            var preview=actions?.PreviewHarvestBulk?.Invoke(rule)??FieldSalvage.PreviewBulk(h,rule);
+            Label(871,428,349,22,$"{preview.Count} items  •  +{preview.Scrap} Scrap, +{preview.Dust} Dust, +{preview.Crystals} Crystals",
+                15,preview.Count>0?White:Grey,Left);
+            string undo=actions?.HarvestUndoLabel?.Invoke();
+            bool canUndo=!string.IsNullOrEmpty(undo) && actions?.UndoHarvestSalvage!=null;
+            if (Button(871,452,172,30,$"Bulk salvage ({preview.Count})",false,preview.Count>0 && actions?.HarvestBulkSalvage!=null))
+                actions.HarvestBulkSalvage(rule);
+            if (Button(1048,452,172,30,"Undo last salvage",canUndo,canUndo))
+                actions.UndoHarvestSalvage();
+            Label(871,485,349,18,canUndo?undo:"Locked gear is never salvaged. Bulk salvage can be undone.",13,canUndo?Gold:Grey,Left);
+
+            Section(871,506,349,"SELECTED GEAR");
+            bool valid=equipped<0 && !ItemData.IsEmpty(item) && !item.Locked;
+            bool confirming=valid && confirm==item.Id;
+            Label(871,538,349,20,confirming?"This destroys the selected item.":"Select unlocked gear in your bag.",15,confirming?Gold:Grey,Left);
+            if (Button(871,560,349,30,confirming?"Confirm destruction":"Salvage selected gear",confirming,valid))
+            {
+                if (confirming)
+                {
+                    if (actions?.HarvestSalvageGear!=null) actions.HarvestSalvageGear(bagIndex);
+                    else actions?.Salvage?.Invoke(bagIndex);
+                    SelectItem(-1);
+                }
+                else { pinned=true; confirm=item.Id; }
             }
         }
 
@@ -190,6 +289,7 @@ namespace Ashenfall.UI
         void Trade()
         {
             bool stash=Panel==PanelId.Stash, vendor=Panel==PanelId.Vendor, crafting=Panel==PanelId.Crafting;
+            if (crafting && d.Layout?.IsHarvest==true) { Workshop(); return; }
             Header(stash?"Shared stash":vendor?"Quartermaster":crafting?"Forge-Master Brom":"Vesper   /   Gamble");
             var h=d.Hero;
             Bag(59,102);

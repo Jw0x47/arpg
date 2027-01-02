@@ -30,7 +30,7 @@ namespace Ashenfall.Game
 
         public bool OpenVault(int? seed = null, VaultObjectiveKind? objective = null, VaultTheme? theme = null)
         {
-            if (Hero?.Act != ActId.Sanctuary || !Combat.IsAlive ||
+            if (InHarvest || Hero?.Act != ActId.Sanctuary || !Combat.IsAlive ||
                 (State != GameState.Sanctuary && !AtAltar && !At(PanelId.BountyTable)) ||
                 (objective.HasValue && (uint)objective.Value > (uint)GuardianHunt) ||
                 (theme.HasValue && (uint)theme.Value > (uint)VaultTheme.AstralCitadel)) return false;
@@ -98,9 +98,7 @@ namespace Ashenfall.Game
         public void TickVault(float seconds)
         {
             if (!Running || seconds <= 0 || float.IsNaN(seconds) || float.IsInfinity(seconds)) return;
-            var feed = Vault.PlunderFeed;
-            for (int i = feed.Count - 1; i >= 0; i--)
-                if ((feed[i].RemainingSeconds -= seconds) <= 0) feed.RemoveAt(i);
+            TickFeed(seconds);
             if (!Data.Options.RelaxedVaultTimer)
             {
                 seconds = Mathf.Min(seconds, Vault.RemainingSeconds);

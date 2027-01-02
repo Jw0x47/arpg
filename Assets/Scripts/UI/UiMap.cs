@@ -111,7 +111,7 @@ namespace Ashenfall.UI
                 for(int r=0;r<layout.Rooms.Count;r++)
                 {
                     var room=layout.Rooms[r];
-                    Color c=TierColor(room);
+                    Color c=layout.IsHarvest?Banner(City(r)):TierColor(room);
                     var half=new Vector2(room.Size.x,room.Size.z)*(.5f*map.Scale);
                     buffer.Box(map.At(room.Center),half,-map.Yaw,A(Tint(c,.25f),.9f),c,large?2:1.35f);
                     if(!layout.IsVault || r>=cachedRoomFootprints.Count) continue;
@@ -136,6 +136,8 @@ namespace Ashenfall.UI
             {
                 Vector2 p=map.At(m.Position);
                 if(m.Symbol==MapSymbol.Loot && m.Rarity<Rarity.Legendary) continue;
+                if(layout?.IsHarvest==true && m.Symbol==MapSymbol.Chest &&
+                    (m.Position-map.Eye).sqrMagnitude>100)continue;
                 if(!PlaceMarker(used,map.View.size,ref p)) continue;
                 Color color=m.Symbol switch
                 {
@@ -189,6 +191,21 @@ namespace Ashenfall.UI
                     for(int y=h/2%32;y<h;y+=32) Fill(0,y,w,1,A(Teal,.06f));
                 }
                 Image(buffer.Upload(),0,0,w,h,Color.white);
+                if(!large && d.Layout?.IsHarvest==true && chart!=null)
+                {
+                    Vector2 arch=map.At(d.ReturnPoint);
+                    if((arch-map.View.size*.5f).sqrMagnitude>196){
+                        Dot(arch.x,arch.y,25,Ink);
+                        Icon(ArchGlyph,arch.x-10,arch.y-10,20,Gold);
+                    }
+                    if(d.Away && chart.Here!=chart.Home)
+                    {
+                        Vector2 at=map.At(chart.Mouth[chart.Here]);
+                        Dot(at.x,at.y,19,Ink);
+                        Diamond(at.x,at.y,8,Gold);
+                        Diamond(at.x,at.y,4,Ink);
+                    }
+                }
                 // Keep labels upright as north rotates around the minimap.
                 for(int i=0;i<4;i++)
                 {
@@ -218,7 +235,12 @@ namespace Ashenfall.UI
                 }
                 else Label(view.x,view.yMax,w,38,"Teal   Portal / Exit     •     Red   Enemy     •     Gold   Elite / Chest     •     Star   Treasure",16,White);
             }
-            else Label(view.x,view.yMax+2,w,25,"Tab   /   Map",14,Gold,Right);
+            else if(d.Layout?.IsHarvest==true)
+            {
+                Fill(view.x,view.yMax+1,w,25,A(Ink,.83f));
+                Label(view.x+8,view.yMax+1,w-16,25,$"{Key(BindAction.Map)}   /   District map",14,Gold,Center,true);
+            }
+            else Label(view.x,view.yMax+2,w,25,$"{Key(BindAction.Map)}   /   Map",14,Gold,Right);
         }
 
         public bool MapProjectionCheck(int width,int height,bool large=true)

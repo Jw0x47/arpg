@@ -159,6 +159,43 @@ namespace Ashenfall.World
             Pair(y, z, x);
         }
 
+        public void SkewBox(Vector3 start, Vector3 end, Vector3 lateral, float height)
+        {
+            var a = start - lateral;
+            var b = end - lateral;
+            var c = end + lateral;
+            var d = start + lateral;
+            if (Dot(Cross(b-a, c-a), up) < 0) (b,d) = (d,b);
+            var drop = down * height;
+            Face(a,b,c,d,Finish.White);
+            Face(d+drop,c+drop,b+drop,a+drop,Finish.White);
+            Side(a,b); Side(b,c); Side(c,d); Side(d,a);
+
+            void Side(Vector3 first, Vector3 second) =>
+                Face(second, first, first+drop, second+drop, Finish.White);
+        }
+
+        public void Hip(Vector3 size)
+        {
+            var a = new Vector3(-size.x/2, 0, -size.z/2);
+            var b = new Vector3(-size.x/2, 0, size.z/2);
+            var c = new Vector3(size.x/2, 0, size.z/2);
+            var d = new Vector3(size.x/2, 0, -size.z/2);
+            var left = new Vector3(-size.x/4, size.y, 0);
+            var right = new Vector3(size.x/4, size.y, 0);
+            if (size.z > size.x)
+            {
+                left = new Vector3(0, size.y, -size.z/4);
+                right = new Vector3(0, size.y, size.z/4);
+                (a,b,c,d) = (d,a,b,c);
+            }
+            Face(a, b, left, left, Finish.White);
+            Face(b, c, right, left, Finish.White);
+            Face(c, d, right, right, Finish.White);
+            Face(d, a, left, right, Finish.White);
+            Face(c, b, a, d, Finish.White);
+        }
+
         public void Pillar(Vector3 foot, float radius, float top, float height, Finish f, int sides = 8)
         {
             for (int i = 0; i < sides; i++)

@@ -1,3 +1,4 @@
+using System;
 using Ashenfall.Core;
 using UnityEngine;
 
@@ -8,6 +9,22 @@ namespace Ashenfall.UI
         int save;
         bool hardcore;
         string heroName = "Wayfarer", seed = "", confirm;
+        BindAction? rebindingAction;
+
+        static readonly (int w, int h)[] ResolutionPresets =
+            { (1280, 720), (1600, 900), (1920, 1080), (2560, 1440) };
+
+        static readonly BindAction[] LeftBindings =
+        {
+            BindAction.Interact, BindAction.Inventory, BindAction.Abilities, BindAction.Character,
+            BindAction.Workshop, BindAction.Journal, BindAction.Map, BindAction.LootFilter
+        };
+
+        static readonly BindAction[] RightBindings =
+        {
+            BindAction.Dash, BindAction.Potion, BindAction.Tonic, BindAction.Elixir,
+            BindAction.Ability1, BindAction.Ability2, BindAction.Ability3, BindAction.Ability4
+        };
 
         public void SelectSlot(int slot, string name = null)
         {
@@ -38,6 +55,7 @@ namespace Ashenfall.UI
 
         void Title()
         {
+            if (d.ExpeditionName != null) { ExpeditionTitle(); return; }
             Fill(-2000,-2000,5280,4720,A(Ink,.55f));
             Image(art.Edge,0,0,1280,720,A(Ink,.91f));
             Image(art.Haze,205,-360,870,870,A(Ember,.28f));
@@ -103,8 +121,12 @@ namespace Ashenfall.UI
                 seed=GUI.TextField(new Rect(953,507,200,40),seed,11,seedStyle);
                 if (Button(449,602,732,58,"B E G I N    J O U R N E Y",true))
                 {
-                    if (seed.Length>0 && !int.TryParse(seed,out _)) Notify("Enter a 32-bit integer or leave the seed empty.");
-                    else actions.Create?.Invoke(save,heroName,hardcore,seed.Length==0?null:int.Parse(seed));
+                    string rawSeed = (seed ?? "").Trim();
+                    int parsed = 0;
+                    if (rawSeed.Length > 0 && (!int.TryParse(rawSeed, out parsed) || parsed <= 0))
+                        Notify("Enter a positive 32-bit integer or leave the seed empty.");
+                    else
+                        actions.Create?.Invoke(save, heroName, hardcore, rawSeed.Length == 0 ? null : parsed);
                 }
             }
             else
@@ -115,7 +137,7 @@ namespace Ashenfall.UI
                 string crest = !ItemData.IsEmpty(main) ? UiArt.Gear(Slot.MainHand, main.Weapon) : UiArt.Flame;
                 Seal(815,340,61,crest,hero.Hardcore ? Ember : Gold);
                 Label(475,419,680,38,hero.Name,28,White);
-                Label(475,462,680,32,$"Level {hero.Level}     •     Emberhold Sanctuary     •     Seed {current.Seed}",18,Gold);
+                Label(475,462,680,32,$"Level {hero.Level}     •     {d.ExpeditionName ?? "Emberhold Sanctuary"}     •     Seed {current.Seed}",18,Gold);
                 if (Button(675,514,280,38,confirm=="delete"?"Confirm permanent deletion":"Delete character"))
                 {
                     if (confirm=="delete") { confirm=null; actions.Delete?.Invoke(save); }
@@ -138,34 +160,89 @@ namespace Ashenfall.UI
                 if (Panel==PanelId.Options)
                 {
                     var o=d.Options;
-                    o.FieldOfView=Slider(150,"Field of view",o.FieldOfView,75,110);
-                    o.MouseSensitivity=Slider(209,"Mouse sensitivity",o.MouseSensitivity,.1f,8);
-                    o.MasterVolume=Slider(268,"Master volume",o.MasterVolume,0,1);
-                    o.EffectsVolume=Slider(327,"Effects volume",o.EffectsVolume,0,1);
-                    o.MusicVolume=Slider(386,"Music volume",o.MusicVolume,0,1);
-                    if (Button(355,466,274,47,"Head bob   "+(o.HeadBob?"On":"Off"),o.HeadBob)) o.HeadBob=!o.HeadBob;
-                    if (Button(650,466,275,47,"Invert Y   "+(o.InvertY?"On":"Off"),o.InvertY)) o.InvertY=!o.InvertY;
-                    if (Button(355,523,570,43,"Relaxed Vault Timer   "+(o.RelaxedVaultTimer?"On":"Off"),o.RelaxedVaultTimer))
+                    o.FieldOfView=Slider(132,"Field of view",o.FieldOfView,75,110);
+                    o.MouseSensitivity=Slider(174,"Mouse sensitivity",o.MouseSensitivity,.1f,8);
+                    o.MasterVolume=Slider(216,"Master volume",o.MasterVolume,0,1);
+                    o.EffectsVolume=Slider(258,"Effects volume",o.EffectsVolume,0,1);
+                    o.MusicVolume=Slider(300,"Music volume",o.MusicVolume,0,1);
+                    o.TextScale=Slider(342,"Text scale",o.EffectiveTextScale,.9f,1.25f,$"{Mathf.RoundToInt(o.EffectiveTextScale*100)}%");
+                    if (Button(355,392,274,40,$"Resolution   {o.EffectiveWidth}×{o.EffectiveHeight}"))
+                    {
+                        int idx = Array.FindIndex(ResolutionPresets, r => r.w == o.EffectiveWidth && r.h == o.EffectiveHeight);
+                        var next = ResolutionPresets[(idx + 1) % ResolutionPresets.Length];
+                        o.ScreenWidth = next.w;
+                        o.ScreenHeight = next.h;
+                    }
+                    if (Button(650,392,275,40,o.Fullscreen?"Display   Fullscreen":"Display   Windowed",o.Fullscreen))
+                        o.Fullscreen=!o.Fullscreen;
+                    if (Button(355,442,274,40,"Head bob   "+(o.HeadBob?"On":"Off"),o.HeadBob)) o.HeadBob=!o.HeadBob;
+                    if (Button(650,442,275,40,"Invert Y   "+(o.InvertY?"On":"Off"),o.InvertY)) o.InvertY=!o.InvertY;
+                    string timerLabel=d.ExpeditionName!=null?"Relaxed Expedition Timer   ":"Relaxed Vault Timer   ";
+                    if (Button(355,492,570,40,timerLabel+(o.RelaxedVaultTimer?"On":"Off"),o.RelaxedVaultTimer))
                         o.RelaxedVaultTimer=!o.RelaxedVaultTimer;
                     if (GUI.changed || Event.current.type==EventType.Used) actions.ApplyOptions?.Invoke(o);
                 }
                 else
                 {
-                    string[] keys={"WASD   /   Mouse","Shift   /   Space","Left Alt   /   V","LMB","RMB   Q   E   F","R   /   1","G   /   Z","Tab   /   B","H   /   Shift + H","I   /   K","P   /   J","Esc   /   F1"};
-                    string[] help={"Move   /   Look","Sprint   /   Jump or air-jump","3D dash where you aim","Melee attack or smash containers",
-                        "Use four Vault Abilities","Drink healing potion","Interact   /   Cycle loot filter",
-                        "Overlay map   /   Vault Bingo","Hunter Sense   /   Change filter","Inventory   /   Abilities and augments",
-                        "Passives   /   Vault Altar or Bingo","Pause or close   /   Options"};
-                    for (int i=0;i<keys.Length;i++)
+                    var o = d.Options;
+                    if (rebindingAction.HasValue)
                     {
-                        Label(355,132+34*i,230,34,keys[i],17,Gold,Left,true);
-                        Label(588,132+34*i,337,34,help[i],17,White,Right);
+                        var ev = Event.current;
+                        if (ev.type == EventType.KeyDown)
+                        {
+                            if (ev.keyCode == KeyCode.Escape) { rebindingAction = null; ev.Use(); }
+                            else if (ev.keyCode != KeyCode.None)
+                            {
+                                o.SetKey(rebindingAction.Value, ev.keyCode);
+                                rebindingAction = null;
+                                actions.ApplyOptions?.Invoke(o);
+                                ev.Use();
+                            }
+                        }
+                        else if (ev.type == EventType.MouseDown && ev.button is >= 1 and <= 4)
+                        {
+                            o.SetKey(rebindingAction.Value, KeyCode.Mouse0 + ev.button);
+                            rebindingAction = null;
+                            actions.ApplyOptions?.Invoke(o);
+                            ev.Use();
+                        }
                     }
-                    Label(355,540,570,27,"Shields block passively. Bags add space and Magnets extend pickup range.",15,Grey);
+                    for (int row = 0; row < LeftBindings.Length; row++)
+                    {
+                        BindRow(355, 132 + row * 40, LeftBindings[row]);
+                        BindRow(647, 132 + row * 40, RightBindings[row]);
+                    }
+                    void BindRow(float rx, float ry, BindAction action)
+                    {
+                        bool waiting = rebindingAction == action;
+                        bool hover = Over(rx, ry, 278, 36);
+                        Frame(rx, ry, 278, 36, waiting ? Tint(Teal, .25f) : hover ? Tint(Gold, .14f) : Ink,
+                            waiting ? Teal : hover ? Gold : Border);
+                        Label(rx + 10, ry, 152, 36, BindLabel(action), 15, White, Left);
+                        Label(rx + 166, ry, 102, 36, waiting ? "Press key..." : o.KeyLabel(action), 15,
+                            waiting ? Teal : Gold, Right, true);
+                        if (Click(rx, ry, 278, 36)) rebindingAction = waiting ? null : action;
+                    }
+                    Label(355,456,570,24,"WASD Move  •  Mouse Look  •  Shift Sprint  •  Space Jump  •  LMB Attack",14,Grey);
+                    Label(355,480,570,26,rebindingAction.HasValue
+                        ? "Press any key or mouse button to bind (Esc cancels)"
+                        : (d.ExpeditionName!=null?"Click a control to rebind. Esc pauses, F1 opens Options.":"Click a control to rebind. H / Shift+H Hunter Sense, Esc / F1 menus."),
+                        14,rebindingAction.HasValue?Teal:Grey);
+                    if (Button(355,520,570,42,"Reset defaults"))
+                    {
+                        o.ResetBindings();
+                        rebindingAction = null;
+                        actions.ApplyOptions?.Invoke(o);
+                    }
                 }
-                if (Button(355,580,570,48,"Back",true)) Request(d.State==GameState.Title?PanelId.None:PanelId.Pause);
+                if (Button(355,580,570,48,"Back",true))
+                {
+                    rebindingAction = null;
+                    Request(d.State==GameState.Title?PanelId.None:PanelId.Pause);
+                }
                 return;
             }
+            if (d.Layout?.IsHarvest==true && d.State!=GameState.Victory) { ExpeditionMenu(); return; }
             Card(416,98,448,524);
             bool dead=d.State==GameState.Dead, won=d.State==GameState.Victory;
             Seal(640,193,54,dead?UiArt.Skills[14]:won?UiArt.Star:UiArt.Flame,dead?Red:Gold);
@@ -187,11 +264,32 @@ namespace Ashenfall.UI
             if (Button(460,542,360,44,d.Layout?.IsVault==true?"Abandon vault & return to title":"Return to title")) actions.ReturnToTitle?.Invoke();
         }
 
-        float Slider(float y,string name,float value,float min,float max)
+        string BindLabel(BindAction action) => action switch
         {
-            Label(355,y,192,36,name,18,White,Left);
-            Label(835,y,90,36,value.ToString("0.##"),18,Gold,Right);
-            return GUI.HorizontalSlider(new Rect(566,y+10,264,24),value,min,max);
+            BindAction.Interact => d.ExpeditionName != null ? "Interact / Bank" : "Interact",
+            BindAction.Inventory => "Inventory",
+            BindAction.Abilities => "Abilities",
+            BindAction.Character => d.ExpeditionName != null ? "Character" : "Passives",
+            BindAction.Workshop => d.ExpeditionName != null ? "Workshop" : "Altar / Bingo",
+            BindAction.Journal => d.ExpeditionName != null ? "Journal" : "Vault Bingo",
+            BindAction.Map => "Map",
+            BindAction.LootFilter => "Loot filter",
+            BindAction.Dash => "3D Dash",
+            BindAction.Potion => "Healing potion",
+            BindAction.Tonic => "Tonic",
+            BindAction.Elixir => "Elixir",
+            BindAction.Ability1 => "Ability 1",
+            BindAction.Ability2 => "Ability 2",
+            BindAction.Ability3 => "Ability 3",
+            BindAction.Ability4 => "Ability 4",
+            _ => action.ToString()
+        };
+
+        float Slider(float y,string name,float value,float min,float max,string format=null)
+        {
+            Label(355,y,192,34,name,17,White,Left);
+            Label(835,y,90,34,format ?? value.ToString("0.##"),17,Gold,Right);
+            return GUI.HorizontalSlider(new Rect(566,y+8,264,22),value,min,max);
         }
     }
 }

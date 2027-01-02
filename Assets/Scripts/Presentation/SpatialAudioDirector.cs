@@ -43,6 +43,7 @@ namespace Ashenfall.Presentation
                 bus.Unsubscribe<PanelRequestedEvent>(Panel);
                 bus.Unsubscribe<ShrineActivatedEvent>(Shrine);
                 bus.Unsubscribe<EquipmentChangedEvent>(Equip);
+                bus.Unsubscribe<HarvestAudioEvent>(Harvest);
             }
             bus = events;
             if (bus == null) return;
@@ -60,6 +61,7 @@ namespace Ashenfall.Presentation
             bus.Subscribe<PanelRequestedEvent>(Panel);
             bus.Subscribe<ShrineActivatedEvent>(Shrine);
             bus.Subscribe<EquipmentChangedEvent>(Equip);
+            bus.Subscribe<HarvestAudioEvent>(Harvest);
         }
 
         void OnDestroy()
@@ -145,6 +147,33 @@ namespace Ashenfall.Presentation
             }
         }
 
+        // Harvest cues arrive from gameplay glue and must outlive vault clean-up and pauses.
+        bool VaultClip(AudioClip clip)
+        {
+            int index = System.Array.IndexOf(clips, clip);
+            return index >= (int)Cue.Sonar && index < (int)Cue.BeaconAttune;
+        }
+
+        public int HarvestCuesHandled { get; private set; }
+        public Cue? LastHarvestCue { get; private set; }
+
+        void Harvest(HarvestAudioEvent e)
+        {
+            if ((uint)e.CueId >= clips.Length || e.CueId < (int)Cue.BeaconAttune) return;
+            var cue = (Cue)e.CueId;
+            HarvestCuesHandled++;
+            LastHarvestCue = cue;
+            float gain = cue switch { Cue.ClockWarning => .9f, Cue.SalvageCrunch => .72f, _ => .8f };
+            Play(cue, e.Position, gain, e.Spatial);
+        }
+
+        // Convenience for expedition glue that thinks in layers rather than booleans.
+        public void SetMusicLayer(MusicLayer layer)
+        {
+            SetDungeon(layer != MusicLayer.Sanctuary);
+            if (layer == MusicLayer.Boss) SetBoss(true);
+        }
+
         public void SetBoss(bool active) => boss = active;
         public void SetDungeon(bool active)
         {
@@ -189,7 +218,7 @@ namespace Ashenfall.Presentation
             System.Array.Fill(cages, -1);
             foreach (var hum in hums) if (hum) hum.Stop();
             foreach (var voice in voices)
-                if (voice && voice.clip && System.Array.IndexOf(clips, voice.clip) >= (int)Cue.Sonar)
+                if (voice && voice.clip && VaultClip(voice.clip))
                     voice.Stop();
         }
 
@@ -205,7 +234,7 @@ namespace Ashenfall.Presentation
                     if (pause) hum.Pause(); else hum.UnPause();
                 foreach (var voice in voices)
                 {
-                    if (!voice.clip || System.Array.IndexOf(clips, voice.clip) < (int)Cue.Sonar) continue;
+                    if (!voice.clip || !VaultClip(voice.clip)) continue;
                     if (pause) voice.Pause(); else voice.UnPause();
                 }
             }

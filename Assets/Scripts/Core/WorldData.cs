@@ -40,6 +40,8 @@ namespace Ashenfall.Core
         public int From, To; // Indices into Rooms.
         public ConnectionType Type;
         public Vector3 Start, End;
+        public float PassageWidth; // Optional authored width. Zero preserves legacy navigation.
+        public bool PassageAlongZ;
     }
 
     [Serializable]
@@ -66,6 +68,7 @@ namespace Ashenfall.Core
 
         // Opt in explicitly. Old layouts have no vault objectives even though the enum defaults to Monoliths.
         public bool IsVault;
+        public bool IsHarvest;
         public List<PoiData> Pois = new();
         public List<SpawnerData> Spawners = new();
         public List<VaultChestData> Chests = new();

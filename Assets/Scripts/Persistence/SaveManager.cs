@@ -10,6 +10,9 @@ namespace Ashenfall.Persistence
     // Main-thread service. Each slot and the account stash are independent JSON documents.
     public sealed class SaveManager
     {
+        // Track the disk revision seen by this session, not the timestamp on
+        // a particular snapshot. An expedition may have several in-memory copies.
+        readonly long[] revisions = new long[GameLimits.SaveSlots];
         public string DirectoryPath { get; }
         public string LastError { get; private set; }
 
@@ -24,13 +27,81 @@ namespace Ashenfall.Persistence
 
         string StashPath => Path.Combine(DirectoryPath, "stash.json");
 
+        string TransferPath => Path.Combine(DirectoryPath, "pending-transfer.json");
+
+        [Serializable]
+        sealed class TransferRecord
+        {
+            public SaveData Slot;
+            public SharedStashData Stash;
+        }
+
+        // The atomic journal rename commits both post-transfer images together.
+        // Until both final files are durable, every reader/writer must replay it.
+        bool RecoverTransfer()
+        {
+            if (!File.Exists(TransferPath)) return true;
+            var record = Read(TransferPath, new TransferRecord(), r =>
+                r.Slot != null && r.Slot.SavedUtcTicks > 0 &&
+                Valid(r.Slot, r.Slot.SlotIndex) && ValidStash(r.Stash) && Disjoint(r.Slot.Character, r.Stash));
+            if (record == null) return Fail("Cannot recover the pending stash transfer.");
+            if (!Write(SlotPath(record.Slot.SlotIndex), record.Slot) || !Write(StashPath, record.Stash)) return false;
+            try { File.Delete(TransferPath); return true; }
+            catch (Exception ex) when (StorageError(ex)) { return Fail(ex.Message); }
+        }
+
+        static bool Disjoint(CharacterState hero, SharedStashData stash)
+        {
+            var ids = new HashSet<string>();
+            foreach (var tab in stash.Tabs)
+                foreach (var item in tab.Items) ids.Add(item.Id);
+            return !hero.Inventory.Exists(i => ids.Contains(i.Id)) &&
+                !hero.PendingItems.Exists(i => ids.Contains(i.Id)) &&
+                !Array.Exists(hero.Equipment, i => !ItemData.IsEmpty(i) && ids.Contains(i.Id));
+        }
+
+        // A false result means no commit. A true result with LastError means
+        // the journal is safe and final file writes will retry on the next load.
+        public bool SaveTransfer(SaveData slot, SharedStashData stash, string previousStash)
+        {
+            LastError = null;
+            if (slot == null || !Valid(slot, slot.SlotIndex) || !ValidStash(stash) || !Disjoint(slot.Character, stash))
+                return Fail("Invalid stash transfer.");
+            var existing = ReadSlot(slot.SlotIndex);
+            if (!CanPlay(existing) || existing.SavedUtcTicks != revisions[slot.SlotIndex])
+                return Fail("Character changed on disk. Reload before transferring.");
+            var stored = LoadStash();
+            if (LastError != null) return false;
+            if (JsonUtility.ToJson(stored) != previousStash)
+                return Fail("Stash changed on disk. Reload before transferring.");
+            long stamp = slot.SavedUtcTicks;
+            slot.SavedUtcTicks = NextRevision(slot.SlotIndex);
+            if (!Write(TransferPath, new TransferRecord { Slot = slot, Stash = stash }))
+            {
+                slot.SavedUtcTicks = stamp;
+                return false;
+            }
+            revisions[slot.SlotIndex] = slot.SavedUtcTicks;
+            RecoverTransfer();
+            return true;
+        }
+
+        long NextRevision(int slot) => Math.Max(DateTime.UtcNow.Ticks, revisions[slot] + 1);
+
         public static bool CanPlay(SaveData data) =>
             data?.Character != null && !(data.Character.Hardcore && data.Character.IsDead);
 
         public SaveData Load(int slot)
         {
+            var result = ReadSlot(slot);
+            if (LastError == null && (uint)slot < revisions.Length) revisions[slot] = result?.SavedUtcTicks ?? 0;
+            return result;
+        }
+
+        SaveData ReadSlot(int slot)
+        {
             LastError = null;
-            if ((uint)slot >= GameLimits.SaveSlots) return null;
+            if ((uint)slot >= GameLimits.SaveSlots || !RecoverTransfer()) return null;
             // JsonUtility constructs field initializers even for "{}". Require explicit fields on disk.
             var blank = new SaveData { Version = -1, SlotIndex = -1, Character = null, Options = null };
             return Read(SlotPath(slot), blank, data =>
@@ -43,20 +114,31 @@ namespace Ashenfall.Persistence
             LastError = null;
             if (data == null || !Valid(data, data.SlotIndex)) return Fail("Invalid character save.");
             // Explicit deletion is required before reusing a memorial or a damaged slot.
-            var existing = Load(data.SlotIndex);
+            var existing = ReadSlot(data.SlotIndex);
             if (LastError != null) return false;
             if (existing != null && !CanPlay(existing)) return Fail("This hardcore memorial is read-only.");
-            data.SavedUtcTicks = DateTime.UtcNow.Ticks;
-            return Write(SlotPath(data.SlotIndex), data);
+            if ((existing?.SavedUtcTicks ?? 0) != revisions[data.SlotIndex])
+                return Fail("Character changed on disk. Reload to avoid overwriting progress.");
+            long stamp = data.SavedUtcTicks;
+            data.SavedUtcTicks = NextRevision(data.SlotIndex);
+            if (Write(SlotPath(data.SlotIndex), data))
+            {
+                revisions[data.SlotIndex] = data.SavedUtcTicks;
+                return true;
+            }
+            data.SavedUtcTicks = stamp;
+            return false;
         }
 
         public bool Delete(int slot)
         {
             LastError = null;
             if ((uint)slot >= GameLimits.SaveSlots) return Fail("Invalid slot.");
+            if (!RecoverTransfer()) return false;
             try
             {
                 File.Delete(SlotPath(slot));
+                revisions[slot] = 0;
                 return true;
             }
             catch (Exception ex) when (StorageError(ex)) { return Fail(ex.Message); }
@@ -65,6 +147,7 @@ namespace Ashenfall.Persistence
         public SharedStashData LoadStash()
         {
             LastError = null;
+            if (!RecoverTransfer()) return new SharedStashData();
             var stash = Read(StashPath, new SharedStashData { Version = 0, Tabs = null },
                 data => data.Version != SharedStashData.CurrentVersion || ValidStash(data));
             if (stash == null) return new SharedStashData();
@@ -153,6 +236,20 @@ namespace Ashenfall.Persistence
                 !UniqueIds(c.Skills, 18) || !UniqueIds(c.Supports, 12) || !UniqueIds(c.Keystones, 6) ||
                 !UniqueIds(c.Waypoints, 5) || !UniqueIds(c.DefeatedBosses, 4)) return false;
 
+            // Old v2 saves have neither district array. Empty arrays deserialize on some Unity versions.
+            if (c.Attributes == null || c.Attributes.Length == 0) c.Attributes = new int[6];
+            if (c.Practice == null || c.Practice.Length == 0) c.Practice = new int[4];
+            if (c.FactionSeals == null || c.FactionSeals.Length < 6) Array.Resize(ref c.FactionSeals, 6);
+            if (c.Attributes.Length != 6 || c.Practice.Length != 4 ||
+                (uint)c.Manuals > 3 || (uint)c.Tonics > 9 || (uint)c.Elixirs > 9 ||
+                c.ExpeditionsWon < 0 || c.DistrictRoll < 0 || Array.Exists(c.Practice, n => n < 0)) return false;
+            int balance = c.AttributeBudget;
+            foreach (int points in c.Attributes)
+            {
+                if (points < 0 || points > balance) return false;
+                balance -= points;
+            }
+
             // Unity can materialize a blank inline object for null.
             c.PendingItems ??= new List<ItemData>();
             c.Bounties ??= new List<BountyData>();
@@ -177,6 +274,8 @@ namespace Ashenfall.Persistence
             var ids = new HashSet<string>();
             foreach (var item in c.Equipment)
                 if (!ItemData.IsEmpty(item) && !ValidItem(item, ids)) return false;
+            if ((uint)c.SalvageTier > 2 || c.BentNails < 0 || c.TornCloth < 0 || c.BrokenGlass < 0 ||
+                (long)c.BentNails + c.TornCloth + c.BrokenGlass > c.BagCapacity()) return false;
             return c.Inventory.Count <= c.BagCapacity() && c.Inventory.TrueForAll(item => ValidItem(item, ids)) &&
                 c.PendingItems.TrueForAll(item => ValidItem(item, ids));
         }

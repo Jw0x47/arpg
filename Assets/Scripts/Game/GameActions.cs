@@ -8,12 +8,19 @@ namespace Ashenfall.Game
 {
     public sealed partial class AshenfallGameDirector
     {
-        static readonly KeyCode[] Shortcuts = { KeyCode.I, KeyCode.K, KeyCode.P, KeyCode.J, KeyCode.B };
-        static readonly PanelId[] Panels = { PanelId.Inventory, PanelId.Gems, PanelId.Passives, PanelId.Quests, PanelId.Bingo };
+        static readonly (BindAction action, PanelId panel)[] Shortcuts =
+        {
+            (BindAction.Inventory, PanelId.Inventory),
+            (BindAction.Abilities, PanelId.Gems),
+            (BindAction.Character, PanelId.Passives),
+            (BindAction.Workshop, PanelId.Quests),
+            (BindAction.Journal, PanelId.Bingo)
+        };
 
         void Update()
         {
             if (automated || State is GameState.Loading or GameState.Victory or GameState.Dead) return;
+            if (UI.IsRebinding) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 ShowPanel(UI.Panel == PanelId.None && Playing ? PanelId.Pause : PanelId.None);
@@ -25,19 +32,24 @@ namespace Ashenfall.Game
                 return;
             }
             if (State == GameState.Title) return;
+            var opts = Data.Options ?? new OptionsData();
             for (int i = 0; i < Shortcuts.Length; i++)
-                if (Input.GetKeyDown(Shortcuts[i]))
+                if (Input.GetKeyDown(opts.GetKey(Shortcuts[i].action)))
                 {
-                    Toggle(Panels[i] == PanelId.Quests && Layout.IsVault ? PanelId.Bingo : Panels[i]);
+                    var panel = Shortcuts[i].panel;
+                    Toggle(panel != PanelId.Quests ? panel : InHarvest ? PanelId.Crafting :
+                        Layout.IsVault ? PanelId.Bingo : PanelId.Quests);
                     return;
                 }
             if (!Playing) return;
             // IMGUI activates buttons on press. Don't cast until the click is released.
             if (!Rig.InputEnabled && !Input.GetMouseButton(0) && !Input.GetMouseButton(1))
                 Rig.SetInputEnabled(true);
-            if (Input.GetKeyDown(KeyCode.Tab)) UI.OverlayMap = !UI.OverlayMap;
-            if (Input.GetKeyDown(KeyCode.Z)) CycleFilter();
-            if (Input.GetKeyDown(KeyCode.G)) Interact();
+            if (InHarvest && Input.GetKeyDown(opts.GetKey(BindAction.Tonic))) DrinkRemedy(true);
+            if (InHarvest && Input.GetKeyDown(opts.GetKey(BindAction.Elixir))) DrinkRemedy(false);
+            if (Input.GetKeyDown(opts.GetKey(BindAction.Map))) UI.OverlayMap = !UI.OverlayMap;
+            if (Input.GetKeyDown(opts.GetKey(BindAction.LootFilter))) CycleFilter();
+            if (Input.GetKeyDown(opts.GetKey(BindAction.Interact))) Interact();
         }
 
         void OnApplicationFocus(bool focused)
@@ -79,7 +91,9 @@ namespace Ashenfall.Game
                 if (!Playing) Resume();
                 return;
             }
-            if (e.Panel == PanelId.Bingo && !Layout.IsVault) return;
+            if (InHarvest && (e.Panel is PanelId.Vendor or PanelId.Gambling || (Data.Away && e.Panel == PanelId.Stash))) return;
+            if (e.Panel == PanelId.Bingo && !Layout.IsVault && !InHarvest) return;
+            if (InHarvest && e.Panel is PanelId.Quests or PanelId.Waypoint or PanelId.MapDevice or PanelId.BountyTable) return;
             if ((e.Panel is >= PanelId.Crafting and <= PanelId.Waypoint or PanelId.BountyTable) &&
                 Hero.Act != ActId.Sanctuary) return;
             Pause(GameState.Paused, e.Panel == PanelId.Quests && Layout.IsVault ? PanelId.Bingo : e.Panel);
@@ -94,7 +108,9 @@ namespace Ashenfall.Game
             else if (message != null) UI.Notify(message);
         }
 
-        UiActions BindActions() => new()
+        UiActions BindActions()
+        {
+            UiActions actions = new()
         {
             Vault = new VaultUiActions
             {
@@ -127,17 +143,31 @@ namespace Ashenfall.Game
             Respawn = () => Respawn(),
             ReturnToTitle = () => ReturnToTitle(),
             Quit = () => Application.Quit(),
-            Save = () => { if (Save()) UI.Notify("Journey saved."); },
+            Save = () => { if (Data.Away) UI.Notify("Return to market to save your haul."); else if (Save()) UI.Notify("Journey saved."); },
             ApplyOptions = ApplyOptions,
             Travel = act => Travel(act),
+            SalvageJunk = () =>
+            {
+                if (!InHarvest || !At(PanelId.Inventory)) return;
+                int count = Hero.JunkCount;
+                Feedback(FieldSalvage.Recycle(Hero), "No room for more Scrap.", $"Recovered {count} Scrap.");
+            },
+            UpgradeSalvageTool = () =>
+            {
+                if (!InHarvest || !At(PanelId.Inventory)) return;
+                Feedback(FieldSalvage.Upgrade(Hero), "Cannot upgrade this tool.", "Salvage tool upgraded.");
+            },
             Equip = i => Feedback(At(PanelId.Inventory) && InventoryService.TryEquip(Hero, i, Events), "Check bag capacity and equipment slots. Two-handed weapons need both hands."),
             Unequip = slot => Feedback(At(PanelId.Inventory) && InventoryService.TryUnequip(Hero, slot, Events), "Unequipping this item would exceed bag capacity."),
-            Craft = (i, orb, essence) => Feedback(At(PanelId.Crafting) && items.Craft(Hero, i, orb, essence),
+            ImproveAttribute = ImproveAttribute,
+            MakeRecipe = MakeRecipe,
+            DrinkRemedy = DrinkRemedy,
+            Craft = (i, orb, essence) => Feedback(!InHarvest && At(PanelId.Crafting) && items.Craft(Hero, i, orb, essence),
                 "That orb cannot modify the selected item.", "Craft complete."),
-            Salvage = i => Feedback(At(PanelId.Crafting) && items.Salvage(Hero, i), "Select gear to salvage.", "Materials recovered."),
+            Salvage = i => Feedback((InHarvest ? At(PanelId.Inventory) : At(PanelId.Crafting)) && items.Salvage(Hero, i), "Select gear to salvage.", "Materials recovered."),
             SalvageBulk = maxRarity =>
             {
-                if (!At(PanelId.Crafting)) return;
+                if (InHarvest || !At(PanelId.Crafting)) return;
                 var (count, scrap, dust, crystals) = items.SalvageBulk(Hero, maxRarity);
                 UI.Notify(count > 0
                     ? $"Salvaged {count} items  •  +{scrap} Scrap, +{dust} Dust, +{crystals} Crystals"
@@ -171,14 +201,23 @@ namespace Ashenfall.Game
                 "Check your gold and bag space.", "New equipment added to bag."),
             Deposit = (tab, i) => Transfer(tab, i, true),
             Withdraw = (tab, i) => Transfer(tab, i, false),
-            Allocate = id => { if (At(PanelId.Passives) && PassiveTree.TryAllocate(Hero, id)) RefreshStats(); },
-        };
+            Allocate = id => { if (!InHarvest && At(PanelId.Passives) && PassiveTree.TryAllocate(Hero, id)) RefreshStats(); },
+            };
+            BindHarvestSalvageActions(actions);
+            return actions;
+        }
 
         void ApplyOptions(OptionsData options)
         {
             if (options == null) return;
             Data.Options = options;
             Sound.ApplyOptions(options);
+            if (!Application.isBatchMode &&
+                (Screen.width != options.EffectiveWidth || Screen.height != options.EffectiveHeight ||
+                 Screen.fullScreen != options.Fullscreen))
+            {
+                Screen.SetResolution(options.EffectiveWidth, options.EffectiveHeight, options.Fullscreen);
+            }
             if (Current == null) optionsChanged = true;
             else Current.Options = Rig.Options = options;
         }
@@ -200,7 +239,9 @@ namespace Ashenfall.Game
 
         void Transfer(int tab, int index, bool deposit)
         {
-            if (!At(PanelId.Stash)) return;
+            if (!At(PanelId.Stash) || InHarvest &&
+                (Data.Away || departure != null || !InMarket(Rig.transform.position) || Data.Journal?.Banked == true)) return;
+            string previous = JsonUtility.ToJson(Data.Stash);
             bool changed = deposit ? InventoryService.Deposit(Hero, Data.Stash, tab, index)
                 : InventoryService.Withdraw(Hero, Data.Stash, tab, index);
             if (!changed)
@@ -209,15 +250,16 @@ namespace Ashenfall.Game
                 return;
             }
 
-            // Each file is atomic. Roll back both lists if either write is rejected.
-            bool written = storage.SaveStash(Data.Stash);
-            if (written && Save()) return;
-            if (!written) StorageError();
+            if (storage.SaveTransfer(Current, Data.Stash, previous))
+            {
+                if (storage.LastError != null) UI.Notify("Transfer saved. Final files will retry on next save.");
+                return;
+            }
+            StorageError();
             var source = deposit ? Hero.Inventory : Data.Stash.Tabs[tab].Items;
             var destination = deposit ? Data.Stash.Tabs[tab].Items : Hero.Inventory;
             source.Insert(index, destination[^1]);
             destination.RemoveAt(destination.Count - 1);
-            if (written && !storage.SaveStash(Data.Stash)) StorageError();
         }
     }
 }

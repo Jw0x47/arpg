@@ -32,6 +32,8 @@ namespace Ashenfall.Game
         public SaveData Current { get; private set; }
 
         SaveManager storage;
+        HarvestDesign harvest;
+        bool InHarvest => Layout?.IsHarvest == true;
         ItemGenerator items;
         DeterministicRng rolls;
         Camera titleCamera;
@@ -40,8 +42,10 @@ namespace Ashenfall.Game
         bool Playing => State is GameState.Sanctuary or GameState.Rift;
         GameState AreaState => Layout.IsVault ? GameState.Rift : GameState.Sanctuary;
 
-        internal void Initialize(SaveManager saves, bool demo)
+        internal void Initialize(SaveManager saves, bool demo, HarvestDesign design = null)
         {
+            catalogue = harvest = design;
+            Data.ExpeditionName = design?.Name;
             automated = demo;
             storage = saves;
             UI = gameObject.AddComponent<AshenfallUI>();
@@ -120,10 +124,18 @@ namespace Ashenfall.Game
             SetState(GameState.Title);
             Time.timeScale = 1;
             titleCamera.gameObject.SetActive(true);
-            World = WorldRuntime.Build(DungeonGenerator3D.Generate(ActId.Sanctuary, 1, 1), Events,
-                new WorldHooks { Npc = BuildNpc });
             titleCamera.clearFlags = CameraClearFlags.SolidColor;
-            titleCamera.backgroundColor = World.Background;
+            if (catalogue == null)
+            {
+                World = WorldRuntime.Build(DungeonGenerator3D.Generate(ActId.Sanctuary, 1, 1), Events,
+                    new WorldHooks { Npc = BuildNpc });
+                titleCamera.backgroundColor = World.Background;
+            }
+            else
+            {
+                World = null;
+                titleCamera.backgroundColor = new Color(.035f, .055f, .086f);
+            }
             Data.Camera = titleCamera;
             for (int i = 0; i < Data.Saves.Length; i++)
             {
@@ -149,7 +161,7 @@ namespace Ashenfall.Game
             if (cleanName.Length > 18) cleanName = cleanName[..18];
             var data = new SaveData
             {
-                SlotIndex = slot, Seed = seed ?? Guid.NewGuid().GetHashCode(), Options = Data.Options,
+                SlotIndex = slot, Seed = SaveData.NormalizeSeed(seed ?? Guid.NewGuid().GetHashCode()), Options = Data.Options,
                 Character = ProgressionService.Create(cleanName, hardcore)
             };
             if (!storage.Save(data)) return StorageError();
@@ -186,8 +198,13 @@ namespace Ashenfall.Game
         {
             if (Current == null) return false;
             if (memorialSaved) return true;
+            if (departure != null)
+            {
+                departure.Options = Current.Options;
+                return storage.Save(departure) || StorageError();
+            }
             if (!storage.Save(Current)) return StorageError();
-            memorialSaved = Hero.Hardcore && Hero.IsDead;
+            memorialSaved = Current.Character.Hardcore && Current.Character.IsDead;
             return true;
         }
 
@@ -198,6 +215,7 @@ namespace Ashenfall.Game
             NewSession();
             optionsChanged = memorialSaved = false;
             Current = Data.Saves[save.SlotIndex] = save;
+            save.Character?.EnsureArrays();
             Data.Hero = save.Character;
             Data.Options = save.Options;
             InventoryService.ResolveHands(Hero);
@@ -216,12 +234,15 @@ namespace Ashenfall.Game
             Data.Camera.clearFlags = CameraClearFlags.SolidColor;
             RefreshStats();
             Enter();
-            RestoreSummary();
+            if (!InHarvest) RestoreSummary();
             if (stashError) UI.Notify("Shared stash could not be read. Transfers unavailable.");
         }
 
         void ClearArea()
         {
+            Data.Away = false;
+            departure = null;
+            Data.Journal = null;
             ResetVault();
             if (Monsters) Monsters.Clear();
             if (World) World.Clear();
@@ -249,7 +270,8 @@ namespace Ashenfall.Game
             SetState(GameState.Loading);
             ClearArea();
             UI.Bind(Data, Actions, Events);
-            Data.Layout = vault ?? DungeonGenerator3D.Generate(ActId.Sanctuary, 1, Current.Seed);
+            if (catalogue != null) PrepareDistrict();
+            else Data.Layout = vault ?? DungeonGenerator3D.Generate(ActId.Sanctuary, 1, Current.Seed);
             Hero.Act = Layout.Act;
             Hero.Floor = Layout.Floor;
             if (Layout.IsVault) BeginVault();
@@ -260,27 +282,34 @@ namespace Ashenfall.Game
             }
             Rig.Motor.Teleport(Layout.PlayerSpawn);
             Rig.SetLook(0, 0);
-            Monsters.Initialize(Layout, Combat, Events, BuildMonster, Layout.IsVault ? Hero.Level : 0);
-            World = WorldRuntime.Build(Layout, Events, new WorldHooks
+            Monsters.Initialize(Layout, Combat, Events, BuildMonster, InHarvest ? 1 + (Hero.Level - 1) / 2 : Layout.IsVault ? Hero.Level : 0);
+            var hooks = new WorldHooks
             {
                 Player = Rig.transform, Npc = BuildNpc, Spawn = spawn => Monsters.Spawn(spawn),
-                Pickup = Pickup, CanAutoPickup = () => Running && Hero.Inventory.Count < InventoryService.Capacity(Hero),
+                Pickup = Pickup, CanAutoPickup = () => (Running || InHarvest && Playing) && Hero.Inventory.Count < InventoryService.Capacity(Hero),
                 PickupRadius = () => Mathf.Clamp(GameLimits.BasePickupRadius + Data.Stats.PickupRadius, .5f, 12f),
-                Notify = UI.Notify,
+                SourceOpened = SourceOpened, Notify = UI.Notify,
+                LivingGuard = GuardAlive, ToolTier = () => Hero.SalvageTier,
+                CollectResource = CollectDistrictResource, RollEquipment = DistrictEquipment,
                 PatronCompleted = PatronCompleted, BrazierCompleted = BrazierCompleted
-            });
+            };
+            World = InHarvest
+                ? WorldRuntime.BuildHarvest(harvest, Layout, Events, hooks, reward =>
+                    items.Generate(Hero.Level, reward ? Rarity.Rare : Rarity.Magic))
+                : WorldRuntime.Build(Layout, Events, hooks);
+            if (InHarvest) InstallMarket();
             World.SetFilter(Hero.LootFilter);
             Data.Camera.backgroundColor = World.Background;
             Monsters.SpawnLayout();
             Physics.SyncTransforms();
-            Data.AreaName = Layout.IsVault ? $"{ThemeDisplayName(Layout.Theme)}  •  Lv {Monsters.Level}" : "Emberhold Sanctuary";
+            Data.AreaName = InHarvest ? harvest.Name : Layout.IsVault ? $"{ThemeDisplayName(Layout.Theme)}  •  Lv {Monsters.Level}" : "Emberhold Sanctuary";
             Resume();
             RefreshHud();
         }
 
         public bool Travel(ActId act)
         {
-            if (act != ActId.Sanctuary || (!Playing && State != GameState.Paused) ||
+            if (InHarvest || act != ActId.Sanctuary || (!Playing && State != GameState.Paused) ||
                 !Combat.IsAlive || Layout.IsVault || UI.Panel == PanelId.VaultSummary) return false;
             Enter();
             Save();
@@ -291,11 +320,13 @@ namespace Ashenfall.Game
 
         void Hit(HitEvent e)
         {
+            TrainDistrictHit(e);
             if (Playing && ReferenceEquals(e.Target, Combat) && e.Result.Killed) Die();
         }
 
         void Die()
         {
+            if (InHarvest) { FailDistrict(false); return; }
             Hero.IsDead = true;
             Hero.Life = 0;
             if (run != null)
@@ -310,6 +341,7 @@ namespace Ashenfall.Game
         public bool Respawn()
         {
             if (State != GameState.Dead || Hero.Hardcore) return false;
+            if (InHarvest) { RestartDistrict(Current); return true; }
             Enter();
             Save();
             return true;

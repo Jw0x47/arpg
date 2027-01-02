@@ -4,7 +4,7 @@ Read `docs/MASTER_SPEC.md` before making changes.
 
 ## Hard Rules
 1. **Unity Version & Lock**: Always invoke Unity `6000.3.30f1` through `./tools/unity-lock.sh ...` so concurrent worktrees serialize safely on `/tmp/arpg-unity.lock`. Never call the Unity binary directly.
-2. **Unity 6 Font**: Always use `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`. Never use `"Arial.ttf"`.
+2. **Unity 6 Font**: Always obtain UI/3D runtime fonts via `RuntimeTypeface.Get()` (which loads bundled `Resources/LiberationSans-Regular` and falls back to `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`). Never use `"Arial.ttf"`.
 3. **Shaders**: Put all custom `.shader` files in `Assets/Resources/Shaders/` and load with `Resources.Load<Shader>(...)`, falling back safely to `Shader.Find("Standard")` or `Shader.Find("Sprites/Default")`.
 4. **Assembly Boundaries**: Respect the 14 `.asmdef` boundaries defined in `docs/MASTER_SPEC.md`. Do not edit another worker's assigned directories unless explicitly instructed by `@coordinator`.
 5. **No YAML Scene Conflicts**: Build runtime worlds, player rig, UI, audio, and VFX in C#. Only `ArpgProjectSetup.cs` generates `Assets/Scenes/Main.unity`.

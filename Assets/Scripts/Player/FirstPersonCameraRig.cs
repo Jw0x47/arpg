@@ -48,9 +48,12 @@ namespace Ashenfall.Player
             return true;
         }
 
-        static readonly (KeyCode key, SkillSlot slot)[] Abilities =
+        static readonly (BindAction action, SkillSlot slot)[] Abilities =
         {
-            (KeyCode.Mouse1, SkillSlot.RMB), (KeyCode.Q, SkillSlot.Q), (KeyCode.E, SkillSlot.E), (KeyCode.F, SkillSlot.F)
+            (BindAction.Ability1, SkillSlot.RMB),
+            (BindAction.Ability2, SkillSlot.Q),
+            (BindAction.Ability3, SkillSlot.E),
+            (BindAction.Ability4, SkillSlot.F)
         };
         IGameEventBus bus;
         float yaw, roll, stopUntil, resumeScale, bob;
@@ -143,15 +146,17 @@ namespace Ashenfall.Player
             if (!Combat || !Combat.IsAlive || Combat.Paused || Time.deltaTime <= 0) return;
             HunterSeconds = Mathf.Max(0, HunterSeconds - Time.deltaTime);
             bool input = InputEnabled && stopUntil == 0;
+            var opts = Options ?? new OptionsData();
             var axes = Vector2.zero;
             if (input)
             {
-                float k = Options.MouseSensitivity;
+                float k = opts.MouseSensitivity;
                 SetLook(yaw + Input.GetAxisRaw("Mouse X") * k,
-                    Pitch + Input.GetAxisRaw("Mouse Y") * k * (Options.InvertY ? 1 : -1));
+                    Pitch + Input.GetAxisRaw("Mouse Y") * k * (opts.InvertY ? 1 : -1));
                 axes.x = (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0);
                 axes.y = (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0);
-                if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha1))
+                if (Input.GetKeyDown(opts.GetKey(BindAction.Potion)) ||
+                    (!opts.IsBound(KeyCode.Alpha1, BindAction.Potion) && Input.GetKeyDown(KeyCode.Alpha1)))
                     Combat.UseFlask(FlaskId.Crimson);
                 if (Input.GetKeyDown(KeyCode.H))
                 {
@@ -159,16 +164,19 @@ namespace Ashenfall.Player
                     else TryHunterPulse();
                 }
             }
+            bool dash = input && (Input.GetKeyDown(opts.GetKey(BindAction.Dash)) ||
+                (!opts.IsBound(KeyCode.LeftAlt, BindAction.Dash) && Input.GetKeyDown(KeyCode.LeftAlt)));
             Motor.Step(axes, input && Input.GetKey(KeyCode.LeftShift), input && Input.GetKeyDown(KeyCode.Space),
-                input && (Input.GetKeyDown(KeyCode.LeftAlt) || Input.GetKeyDown(KeyCode.V)), Time.deltaTime);
+                dash, Time.deltaTime);
             if (input) ReadSkills();
         }
 
         void ReadSkills()
         {
             var eye = Camera.transform;
-            foreach (var (key, slot) in Abilities)
-                if (Input.GetKey(key) && Combat.TryCast(slot, eye.position, eye.forward)) return;
+            var opts = Options ?? new OptionsData();
+            foreach (var (action, slot) in Abilities)
+                if (Input.GetKey(opts.GetKey(action)) && Combat.TryCast(slot, eye.position, eye.forward)) return;
             if (Input.GetKey(KeyCode.Mouse0)) Combat.TryCast(SkillSlot.LMB, eye.position, eye.forward);
         }
 

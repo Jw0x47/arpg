@@ -1,0 +1,78 @@
+ASHENFALL   /   THE SIX CITIES                         v0.1.2   AF-0102
+Single-player playtest   /   Mouse and keyboard   /   Local saves
+
+GET STARTED
+Extract the whole archive into a new folder on your computer. Keep all
+files together. No Unity install, account, server or launch flags needed.
+
+Windows x64    Extract All, then open Ashenfall.exe.
+Linux x64      tar -xzf Ashenfall-0.1.2-Linux-x64.tar.gz
+               cd Ashenfall-0.1.2
+               ./Ashenfall.x86_64
+
+Pick an empty slot. Leave Seed blank for a random route. To compare
+routes with a friend, enter the same positive seed, for example 719.
+Leave Hardcore off while learning. Enter Market Square.
+
+YOUR FIRST RETURN                                           10-20 MIN
+1. Press P to spend your three attribute points. Try Constitution if you
+   want extra life. K changes the abilities on your bar.
+2. Open B and select Trade routes. Check the three stamps. Grab
+   provisions around the market. The return arch is beside your start.
+3. Leave the square to lock the contract and start the 20-minute clock.
+   Search for supplies, arcane dust and gold outside the market. Use G
+   to open containers, gather supplies and pick up drops. Walk over
+   loose loot. Clear a block's defenders to open its treasury.
+4. Use I to equip gear, recycle junk or improve your salvage tool.
+   Twenty scrap buys the first upgrade. J opens the workshop.
+5. Press Tab to follow the route home. At the gold arch in Market Square
+   use G to bank. You can return early after entering another area and
+   collecting a find or defeating a foe. Finish the contract to earn
+   bonus XP, gold and rare gear. A new route awaits after you bank.
+
+The map stays live. Esc and inventory or journal panels pause the clock.
+Death, timeout or leaving the game during a run costs your progress
+since departure. Returning to the square alone does not bank your haul.
+Hardcore death or timeout retires that character permanently.
+Save in the market from Esc before exiting. Use one game window at a time.
+
+CONTROLS (DEFAULTS — REBINDABLE IN CONTROLS)
+WASD + mouse      Move and look         Left mouse    Attack / smash
+Shift / Space     Sprint / jump twice   Right, Q E F  Abilities
+Left Alt or V     Dash where you aim    R or 1        Healing potion
+C / X             Tonic / elixir        G             Interact
+I / Z             Bag / loot filter     Tab / B       Map / journal
+P / K / J         Character / abilities / workshop
+Esc / F1          Pause or close / options
+
+OPTIONS, DISPLAY & REBINDING
+Open Options (Esc -> Options or F1) to adjust Text scale (90%-125%),
+Resolution presets (1280x720 to 2560x1440), Windowed/Fullscreen, and
+Relaxed Expedition Timer (pauses the 20-minute countdown timer).
+Open Controls to click any action and press a new key or mouse button
+to rebind (Esc cancels, Reset defaults restores the list above).
+
+HELP US IMPROVE
+In the pause or defeat screen choose Copy playtest details. Paste it
+into a reply to your playtest invitation with the questions below.
+Nothing is submitted by the button. Please avoid sharing personal info.
+
+  What happened? What did you expect? Can you repeat it?
+  Where did you first feel lost, rushed or in danger?
+  What did you keep, recycle or leave behind? Why?
+  Did you bank a haul? Would you start another run?
+  If performance was poor, include your GPU and resolution if known.
+
+TROUBLESHOOTING
+Ensure the entire archive was extracted. On Linux, if the launcher lost
+its executable bit, run chmod +x Ashenfall.x86_64 from the game folder.
+For display trouble try -screen-fullscreen 0 -screen-width 1280
+-screen-height 720 on the same command line. Windows builds are unsigned.
+If a policy blocks launch, report it to the organizer.
+
+If the game crashes, copy Player.log before relaunching. Review it for
+personal paths before sharing privately. Save files are in Saves/Harvest
+under the same folder. Back up the entire folder before changing files.
+
+Windows   %USERPROFILE%\AppData\LocalLow\Ashenfall\Ashenfall
+Linux     ~/.config/unity3d/Ashenfall/Ashenfall

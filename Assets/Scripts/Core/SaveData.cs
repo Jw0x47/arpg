@@ -84,6 +84,16 @@ namespace Ashenfall.Core
         public StatBlock BaseStats = StatBlock.Baseline;
         public float Life = 100, Mana = 50, Ward;
         public int Gold, Scrap, ArcaneDust, VeiledCrystals;
+        public int DistrictRoll, ExpeditionsWon, SalvageSpec;
+        public int[] Attributes = new int[6];
+        public int[] Practice = new int[4];
+        public int[] FactionSeals = new int[6];
+        public int Manuals, Tonics, Elixirs;
+        public int AttributeBudget => 3 + Level - 1 + Manuals;
+
+        // A separate pocket grows with the gear bag. Older saves start empty.
+        public int BentNails, TornCloth, BrokenGlass, SalvageTier;
+        public int JunkCount => BentNails + TornCloth + BrokenGlass;
         public int[] Currency = new int[GameLimits.CurrencyTypes];
         public ItemData[] Equipment = new ItemData[GameLimits.EquipmentSlots];
         public List<ItemData> Inventory = new();
@@ -134,6 +144,23 @@ namespace Ashenfall.Core
             return false;
         }
 
+        public void EnsureArrays()
+        {
+            static void Ensure<T>(ref T[] array, int size)
+            {
+                if (array == null) array = new T[size];
+                else if (array.Length < size) Array.Resize(ref array, size);
+            }
+            Ensure(ref Attributes, 6);
+            Ensure(ref Practice, 4);
+            Ensure(ref FactionSeals, 6);
+            Ensure(ref Currency, GameLimits.CurrencyTypes);
+            Ensure(ref Equipment, GameLimits.EquipmentSlots);
+            Ensure(ref SkillBar, GameLimits.SkillSlots);
+            for (int i = 0; i < SkillBar.Length; i++) SkillBar[i] ??= new GemLinkState();
+            Ensure(ref FlaskCharges, GameLimits.Flasks);
+        }
+
         public static CharacterState Create(string name, bool hardcore = false)
         {
             var hero = new CharacterState
@@ -167,12 +194,128 @@ namespace Ashenfall.Core
         }
     }
 
+    public enum BindAction
+    {
+        Interact, Inventory, Abilities, Character, Workshop, Journal, Map, LootFilter,
+        Potion, Tonic, Elixir, Dash, Ability1, Ability2, Ability3, Ability4
+    }
+
     [Serializable]
     public class OptionsData
     {
         public float FieldOfView = 90, MouseSensitivity = 2;
         public float MasterVolume = 1, MusicVolume = .6f, EffectsVolume = 1;
         public bool HeadBob = true, InvertY, RelaxedVaultTimer;
+        public int ScreenWidth = 1600, ScreenHeight = 900;
+        public bool Fullscreen;
+        public float TextScale = 1f;
+        public int[] KeyBindings;
+
+        public int EffectiveWidth => ScreenWidth <= 0 ? 1600 : ScreenWidth;
+        public int EffectiveHeight => ScreenHeight <= 0 ? 900 : ScreenHeight;
+        public float EffectiveTextScale => TextScale <= .1f ? 1f : Mathf.Clamp(TextScale, .9f, 1.25f);
+
+        public static KeyCode DefaultKey(BindAction action) => action switch
+        {
+            BindAction.Interact => KeyCode.G,
+            BindAction.Inventory => KeyCode.I,
+            BindAction.Abilities => KeyCode.K,
+            BindAction.Character => KeyCode.P,
+            BindAction.Workshop => KeyCode.J,
+            BindAction.Journal => KeyCode.B,
+            BindAction.Map => KeyCode.Tab,
+            BindAction.LootFilter => KeyCode.Z,
+            BindAction.Potion => KeyCode.R,
+            BindAction.Tonic => KeyCode.C,
+            BindAction.Elixir => KeyCode.X,
+            BindAction.Dash => KeyCode.V,
+            BindAction.Ability1 => KeyCode.Mouse1,
+            BindAction.Ability2 => KeyCode.Q,
+            BindAction.Ability3 => KeyCode.E,
+            BindAction.Ability4 => KeyCode.F,
+            _ => KeyCode.None
+        };
+
+        public static string KeyLabel(KeyCode key) => key switch
+        {
+            KeyCode.Mouse0 => "LMB",
+            KeyCode.Mouse1 => "RMB",
+            KeyCode.Mouse2 => "MMB",
+            KeyCode.Tab => "Tab",
+            KeyCode.Space => "Space",
+            KeyCode.LeftShift => "LShift",
+            KeyCode.RightShift => "RShift",
+            KeyCode.LeftControl => "LCtrl",
+            KeyCode.RightControl => "RCtrl",
+            KeyCode.LeftAlt => "LAlt",
+            KeyCode.RightAlt => "RAlt",
+            KeyCode.Return => "Enter",
+            KeyCode.Backspace => "Bksp",
+            KeyCode.Escape => "Esc",
+            >= KeyCode.Alpha0 and <= KeyCode.Alpha9 => ((int)(key - KeyCode.Alpha0)).ToString(),
+            >= KeyCode.Keypad0 and <= KeyCode.Keypad9 => "Num" + (int)(key - KeyCode.Keypad0),
+            _ => key.ToString()
+        };
+
+        public KeyCode GetKey(BindAction action)
+        {
+            int index = (int)action;
+            if (KeyBindings != null && (uint)index < KeyBindings.Length && KeyBindings[index] > 0)
+                return (KeyCode)KeyBindings[index];
+            return DefaultKey(action);
+        }
+
+        public string KeyLabel(BindAction action) => KeyLabel(GetKey(action));
+
+        public bool IsBound(KeyCode key, BindAction except)
+        {
+            int count = Enum.GetValues(typeof(BindAction)).Length;
+            for (int i = 0; i < count; i++)
+            {
+                var action = (BindAction)i;
+                if (action != except && GetKey(action) == key) return true;
+            }
+            return false;
+        }
+
+        public void SetKey(BindAction action, KeyCode key)
+        {
+            if (key == KeyCode.None) return;
+            int count = Enum.GetValues(typeof(BindAction)).Length;
+            if (KeyBindings == null || KeyBindings.Length < count)
+            {
+                var next = new int[count];
+                if (KeyBindings != null) Array.Copy(KeyBindings, next, KeyBindings.Length);
+                for (int i = 0; i < count; i++)
+                    if (next[i] <= 0) next[i] = (int)DefaultKey((BindAction)i);
+                KeyBindings = next;
+            }
+            else
+            {
+                for (int i = 0; i < count; i++)
+                    if (KeyBindings[i] <= 0) KeyBindings[i] = (int)DefaultKey((BindAction)i);
+            }
+            int index = (int)action;
+            KeyCode previous = (KeyCode)KeyBindings[index];
+            if (previous == key) return;
+            for (int i = 0; i < KeyBindings.Length; i++)
+            {
+                if (i != index && (KeyCode)KeyBindings[i] == key)
+                {
+                    KeyBindings[i] = (int)previous;
+                    break;
+                }
+            }
+            KeyBindings[index] = (int)key;
+        }
+
+        public void ResetBindings()
+        {
+            int count = Enum.GetValues(typeof(BindAction)).Length;
+            KeyBindings = new int[count];
+            for (int i = 0; i < count; i++)
+                KeyBindings[i] = (int)DefaultKey((BindAction)i);
+        }
     }
 
     [Serializable]
@@ -185,5 +328,14 @@ namespace Ashenfall.Core
         public long SavedUtcTicks;
         public CharacterState Character = new();
         public OptionsData Options = new();
+
+        public static int NormalizeSeed(int raw)
+        {
+            int s = raw & int.MaxValue;
+            return s == 0 ? 1 : s;
+        }
+
+        public static int ActiveDistrictSeed(int baseSeed, int districtRoll) =>
+            NormalizeSeed(unchecked(NormalizeSeed(baseSeed) + districtRoll * 7919));
     }
 }
