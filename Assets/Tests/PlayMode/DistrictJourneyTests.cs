@@ -79,7 +79,7 @@ namespace Ashenfall.Tests.PlayMode
             game.Rig.Motor.Teleport(game.Layout.PlayerSpawn);
             game.TickDistrict(1);
             int gold = game.Hero.Gold;
-            var gate=game.World.Objects.Single(o => o.Kind==WorldObjectKind.Exit);
+            var gate=game.World.Objects.Single(o => o.Kind==WorldObjectKind.Exit && o.name=="Market arch");
             gate.Interact(game.Rig.gameObject);
             Assert.True(book.Banked,saves.LastError);
             Assert.False(game.BankDistrict());

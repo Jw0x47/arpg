@@ -51,7 +51,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.AreEqual(42, game.Layout.Seed);
             Assert.AreEqual(42, game.Current.Seed);
             Assert.False(game.Data.Away);
-            StringAssert.StartsWith("v0.2.0   /   AF-", BuildStamp.DisplayId);
+            StringAssert.StartsWith("v0.3.0   /   AF-", BuildStamp.DisplayId);
             StringAssert.Contains("Seed 42", game.UI.CurrentTelemetry());
 
             // 2. Spend 3 attribute points via real UI actions.
@@ -93,8 +93,8 @@ namespace Ashenfall.Tests.PlayMode
             CollectNearbyLoot();
 
             SteerTo(northRoom.Center + new Vector3(0f, 0f, -5.5f));
-            SteerTo(northRoom.Center + new Vector3(0f, 0f, 8f));
-            SteerTo(northRoom.Center + new Vector3(6.2f, 0f, 8f));
+            SteerTo(northRoom.Center + new Vector3(0f, 0f, 14.2f));
+            SteerTo(northRoom.Center + new Vector3(6.2f, 0f, 14.2f));
             var find1 = game.World.Objects.First(o => o.name == "find_1" && o.Available &&
                 o.transform.parent && o.transform.parent.name == "City Gate");
             AimAt(find1.transform.position + Vector3.up * .4f);
@@ -110,8 +110,8 @@ namespace Ashenfall.Tests.PlayMode
             Assert.Greater(game.Data.RunFinds, findsBefore, "Player should collect real finds from courtyard containers.");
 
             // 6. Engage City Gate's solo guard_0 defender 1v1 and defeat them cleanly.
-            SteerTo(northRoom.Center + new Vector3(0f, 0f, 8f));
-            SteerTo(northRoom.Center + new Vector3(-3.5f, 0f, 6f));
+            SteerTo(northRoom.Center + new Vector3(0f, 0f, 14.2f));
+            SteerTo(northRoom.Center + new Vector3(-3.5f, 0f, 12.5f));
             game.Monsters.AutoTick = false;
             var target = game.Monsters.Monsters
                 .Where(m => m && m.IsAlive)

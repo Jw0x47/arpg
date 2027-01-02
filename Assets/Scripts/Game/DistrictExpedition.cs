@@ -29,6 +29,7 @@ namespace Ashenfall.Game
             int seed = SaveData.ActiveDistrictSeed(Current.Seed, Hero.DistrictRoll);
             harvest = catalogue.ForSeed(seed);
             Data.Layout = harvest.CreateLayout(harvest.Seed);
+            Data.Harvest = harvest;
             Data.DistrictNames = harvest.RoomNames;
             Data.DistrictFactions = harvest.RoomFactions;
             Data.Away = false;
@@ -36,6 +37,9 @@ namespace Ashenfall.Game
             Data.RunFinds = Data.RunKills = 0;
             Data.RunFailure = null;
             Data.ReturnPoint = Layout.PlayerSpawn + Vector3.right * 3;
+            Data.ExtractionPoints.Clear();
+            Data.ExtractionPoints.Add(Data.ReturnPoint);
+            if (harvest.WildArchPoints != null) Data.ExtractionPoints.AddRange(harvest.WildArchPoints);
             visited.Clear();
             departure = null;
             var book = Data.Journal = new ExpeditionJournal { BeaconGoal = harvest.ObjectiveCount };
@@ -82,6 +86,11 @@ namespace Ashenfall.Game
                 if (Data.Away) UI.Notify("Secure your haul at the gold arch first.");
                 else ShowPanel(PanelId.Stash);
             }, Hero.CompletedQuests, InMarket);
+            World.RegisterWildArches(harvest.WildArchPoints, () =>
+            {
+                if (Data.Away) BankDistrict();
+                else UI.Notify("Leave Market Square to start an expedition.");
+            });
         }
 
         void SourceOpened(string id, string role, Vector3 position)
@@ -192,10 +201,18 @@ namespace Ashenfall.Game
             StartHero(save);
         }
 
+        bool NearExtractionArch(Vector3 p)
+        {
+            if ((p - Data.ReturnPoint).sqrMagnitude <= 25f) return true;
+            for (int i = 0; i < Data.ExtractionPoints.Count; i++)
+                if ((p - Data.ExtractionPoints[i]).sqrMagnitude <= 25f) return true;
+            return false;
+        }
+
         public bool BankDistrict()
         {
             if (!InHarvest || !Playing || !Data.Away || !Combat.IsAlive || Data.DistrictSeconds<=0 ||
-                (Rig.transform.position-Data.ReturnPoint).sqrMagnitude>25) return false;
+                !NearExtractionArch(Rig.transform.position)) return false;
             UpdateJournal();
             var j = Data.Journal;
             // Returning without taking on any risk never refreshes market supplies.

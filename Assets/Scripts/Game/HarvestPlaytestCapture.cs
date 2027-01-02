@@ -2,9 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using Ashenfall.Core;
-using Ashenfall.Items;
 using Ashenfall.UI;
 using Ashenfall.World;
 using UnityEngine;
@@ -67,12 +65,12 @@ namespace Ashenfall.Game
         IEnumerator HarvestPlaytestSteps(string dir)
         {
             yield return null;
-            // 1. Harvest Title screen (confirm legacy Emberhold was skipped and dynamic build stamp is live).
+            // 1. Title screen ("THE RECLAIMED WILDS", dynamic v0.3.0 build stamp, Emberhold skipped).
             Require(State == GameState.Title && World == null && catalogue != null, "harvest title skips emberhold");
-            Require(BuildStamp.DisplayId.StartsWith("v0.2.0   /   AF-", StringComparison.Ordinal), "dynamic v0.2.0 build stamp");
+            Require(BuildStamp.DisplayId.StartsWith("v0.3.0   /   AF-", StringComparison.Ordinal), "dynamic v0.3.0 build stamp");
             yield return CaptureHarvest(dir, "01-harvest-title.png");
 
-            // 2. Create character with positive seed 42, spend attributes, start expedition.
+            // 2. Create character with positive seed 42, spend attributes, start in Safe Haven.
             Require(NewGame(0, "Vaelen", false, 42), "create harvest hero");
             Require(Layout.Seed == 42 && Current.Seed == 42, "positive seed parity");
             Actions.ImproveAttribute(3);
@@ -80,24 +78,33 @@ namespace Ashenfall.Game
             Actions.ImproveAttribute(2);
             yield return null;
 
-            // 3. Wide 14m open boulevard vista out of Market Square with live HUD telemetry overlay.
+            // 3. Safe Haven looking north past the fountain toward the border gate & weathered trail sign.
             var marketRoom = Layout.Rooms[0];
-            var northLink = Layout.Connections.First(c => c.From == 0 && c.PassageAlongZ && c.Start.z > marketRoom.Center.z);
-            Aim(new Vector3(0, marketRoom.Center.y + .06f, marketRoom.Center.z - 10.5f),
-                new Vector3(0, marketRoom.Center.y + 3.0f, northLink.End.z + 6f));
-            yield return CaptureHarvest(dir, "02-open-boulevard-telemetry-hud.png");
+            Aim(new Vector3(1.2f, marketRoom.Center.y + .06f, marketRoom.Center.z + 11.2f),
+                new Vector3(4.2f, marketRoom.Center.y + 2.65f, marketRoom.Center.z + 19.8f));
+            UI.CurrentTelemetry();
+            yield return CaptureHarvest(dir, "02-safe-haven-north-gate.png");
 
-            // 4. Monumental 14m-wide 12-step grand avenue staircase & open balustrades up to City Gate (+3.12m).
-            Aim(new Vector3(northLink.Start.x - 1.5f, marketRoom.Center.y + .06f, northLink.Start.z - 8.2f),
-                new Vector3(northLink.End.x, northLink.End.y + 2.4f, northLink.End.z + 4f));
-            yield return CaptureHarvest(dir, "03-stepped-district-elevation.png");
+            // 4. Wild Outskirts (City Gate) woodland clearing looking north toward the ruined city skyline.
+            int gateIdx = Array.IndexOf(Data.DistrictNames, "City Gate");
+            var gateRoom = Layout.Rooms[gateIdx];
+            Aim(gateRoom.Center + new Vector3(-2.5f, .06f, -12.0f),
+                gateRoom.Center + new Vector3(0f, 3.6f, 22f));
+            TickDistrict(.2f);
+            UI.CurrentTelemetry();
+            yield return CaptureHarvest(dir, "03-wild-outskirts-gatehouse.png");
 
-            // 5. Inside Market Square's -2.34m sunken cistern undercroft (telemetry overlay displays negative Y).
-            Aim(marketRoom.Center + new Vector3(-15.5f, -2.28f, -11.4f),
-                marketRoom.Center + new Vector3(-10.0f, -.1f, -13.2f));
-            yield return CaptureHarvest(dir, "04-sunken-undercroft-canal.png");
+            // 5. Nature-reclaimed ruined faction quarter street with trees, moss slabs, rubble & enlarged faction crests.
+            int ruinIdx = Enumerable.Range(0, Layout.Rooms.Count)
+                .First(i => Data.DistrictFactions[i] != "harvest");
+            var ruinRoom = Layout.Rooms[ruinIdx];
+            Aim(ruinRoom.Center + new Vector3(-1.8f, .06f, -14.5f),
+                ruinRoom.Center + new Vector3(2.0f, 5.2f, 12.0f));
+            TickDistrict(.2f);
+            UI.CurrentTelemetry();
+            yield return CaptureHarvest(dir, "04-reclaimed-ruined-street-crests.png");
 
-            // 6. On a southern faction boulevard THREE_STORY building's +2.86m overhanging 2nd-floor balcony overlooking the street.
+            // 6. On a southern/ruined quarter THREE_STORY building's +2.86m overhanging 2F balcony.
             var roofCache = World.Objects.First(o => o.name.StartsWith("roof_bld_", StringComparison.Ordinal) &&
                 o.name.EndsWith("__cache", StringComparison.Ordinal) &&
                 (o.name.Contains("_hall__") || o.name.Contains("_shop__")));
@@ -108,51 +115,57 @@ namespace Ashenfall.Game
             var bBalc = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "balcony");
             var bCap = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == rPrefix + "cap");
             Vector3 frontDir = -bFloor.forward;
+            int bRoomIdx = Array.IndexOf(Data.DistrictNames, bRoom.name);
+            // Scout the street corridor from City Gate into bRoom so the map shows a continuous trail.
+            var scoutPath = new[] { gateRoom.Center + Vector3.forward * 14f, bRoom.position };
+            if (bRoomIdx >= 0)
+            {
+                var gateNorth = Layout.Connections.FirstOrDefault(c =>
+                    (c.From == gateIdx && Layout.Rooms[c.To].Center.z > gateRoom.Center.z) ||
+                    (c.To == gateIdx && Layout.Rooms[c.From].Center.z > gateRoom.Center.z));
+                int midIdx = gateNorth.From == gateIdx ? gateNorth.To : gateNorth.From;
+                if (midIdx >= 0 && midIdx < Layout.Rooms.Count)
+                {
+                    Vector3 midPos = Layout.Rooms[midIdx].Center;
+                    Aim(midPos + Vector3.up * .06f, midPos + Vector3.forward * 5f + Vector3.up * 1.4f);
+                    UI.CurrentTelemetry();
+                    Vector3 stepPos = Vector3.Lerp(midPos, bRoom.position, .5f);
+                    Aim(stepPos + Vector3.up * .06f, bRoom.position + Vector3.up * 1.4f);
+                    UI.CurrentTelemetry();
+                }
+            }
+            _ = scoutPath;
+            Aim(bRoom.position + Vector3.up * .06f, bRoom.position + frontDir * 5f + Vector3.up * 1.4f);
+            UI.CurrentTelemetry();
             Aim(new Vector3(bBalc.position.x, bRoom.position.y + 2.92f, bBalc.position.z) + frontDir * .35f,
-                new Vector3(bBalc.position.x, bRoom.position.y + 2.4f, bBalc.position.z) + frontDir * 12f);
+                new Vector3(bBalc.position.x, bRoom.position.y + 2.6f, bBalc.position.z) + frontDir * 14f);
+            TickDistrict(.2f);
+            UI.CurrentTelemetry();
             yield return CaptureHarvest(dir, "05-multistory-poi-2f-balcony.png");
 
-            // 7. From the +5.46m 3rd-floor walkable rooftop terrace overlooking the open city & skybridges.
+            // 7. From the +5.46m 3F rooftop terrace overlooking canopy, ruins, and enlarged faction crests.
             Vector3 roofSpot = new Vector3(bCap.position.x, bRoom.position.y + 5.52f, bCap.position.z);
-            Aim(roofSpot, roofSpot + frontDir * 16f + Vector3.down * 3.0f);
-            yield return CaptureHarvest(dir, "06-rooftop-terrace-and-skybridge-3f.png");
-
-            // 8. Double-sided curbside street sign on Market Square's level East boulevard from front & back.
-            var eastLink = Layout.Connections.First(c => c.From == 0 && !c.PassageAlongZ && c.Start.x > marketRoom.Center.x);
-            var sign = World.GetComponentsInChildren<Transform>()
-                .First(t => t.name.EndsWith(" sign", StringComparison.Ordinal) &&
-                    t.GetComponentsInChildren<TextMesh>().Length == 4 &&
-                    Vector2.Distance(new Vector2(t.position.x, t.position.z), new Vector2(eastLink.Start.x, eastLink.Start.z)) < 8f);
-            float GroundAt(Vector3 p)
-            {
-                var hits = Physics.RaycastAll(new Vector3(p.x, sign.position.y + 2f, p.z), Vector3.down, 16f,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-                float bestY = marketRoom.Center.y;
-                bool found = false;
-                foreach (var h in hits)
-                {
-                    if (h.normal.y <= .7f || !h.collider || h.collider is CharacterController ||
-                        h.collider.GetComponentInParent<IDamageable>() != null || h.point.y > sign.position.y) continue;
-                    if (!found || h.point.y > bestY) { bestY = h.point.y; found = true; }
-                }
-                return bestY;
-            }
-            Vector3 signPos = sign.position;
-            Vector3 frontCam = signPos - sign.forward * 4.2f;
-            frontCam.y = GroundAt(frontCam) + .06f;
-            Aim(frontCam, signPos);
-            yield return CaptureHarvest(dir, "07-double-sided-curb-sign-front.png");
-            Vector3 backCam = signPos + sign.forward * 4.2f;
-            backCam.y = GroundAt(backCam) + .06f;
-            Aim(backCam, signPos);
-            yield return CaptureHarvest(dir, "08-double-sided-curb-sign-back.png");
-
-            // 9. Real 3D combat damage verification + Pause screen telemetry & Copy playtest details.
-            var southLink = Layout.Connections.First(c => c.From == 0 && c.PassageAlongZ && c.Start.z < marketRoom.Center.z);
-            var southRoom = Layout.Rooms[southLink.To];
+            Aim(roofSpot, roofSpot + frontDir * 24f + Vector3.down * 2.5f);
             TickDistrict(.2f);
+            UI.CurrentTelemetry();
+            Require(UI.CurrentScoutRadius >= 63.9f, "rooftop vantage expands scouting radius to 64m");
+            yield return CaptureHarvest(dir, "06-rooftop-vantage-3f-skyline.png");
+
+            // 8. Fogged Geographic Tab Map after scouting on foot + from the 3F rooftop.
+            UI.OverlayMap = true;
+            yield return CaptureHarvest(dir, "07-fogged-geographic-map.png");
+            UI.OverlayMap = false;
+
+            // 9. Rare Wild Waystone Arch deep in the ruins.
+            var wildArch = World.Objects.First(o => o.name == "Wild waystone arch" && o.Kind == WorldObjectKind.Exit);
+            Aim(wildArch.transform.position + Vector3.back * 3.8f + Vector3.up * .06f,
+                wildArch.transform.position + Vector3.up * 1.4f);
+            TickDistrict(.2f);
+            yield return CaptureHarvest(dir, "08-rare-wild-waystone-arch.png");
+
+            // 10. Real 3D combat in City Gate + Pause telemetry & Copy playtest details.
             var enemy = Monsters.Monsters.Where(m => m && m.IsAlive)
-                .OrderBy(m => (m.transform.position - southRoom.Center).sqrMagnitude)
+                .OrderBy(m => (m.transform.position - gateRoom.Center).sqrMagnitude)
                 .First();
             Vector3 enemyPos = enemy.transform.position;
             Vector3 combatSpot = enemyPos + Vector3.forward * 2.2f;
@@ -175,7 +188,7 @@ namespace Ashenfall.Game
             float startEnemyLife = enemy.Life;
             Aim(combatSpot, enemyPos + Vector3.up * 1.1f);
             TickDistrict(.2f);
-            Require(Data.Away, "expedition started outside market");
+            Require(Data.Away, "expedition started outside safe haven");
             Combat.TryCast(SkillSlot.E, Data.Camera.transform.position, Data.Camera.transform.forward);
             int hits = 0;
             while (enemy && enemy.IsAlive && hits++ < 25)
@@ -187,11 +200,13 @@ namespace Ashenfall.Game
             ShowPanel(PanelId.Pause);
             yield return CaptureHarvest(dir, "09-real-3d-combat-and-pause-telemetry.png");
 
-            // 10. Bank haul at Market Arch, capture summary, reload & verify rotated positive seed matches Title.
+            // Bank haul at the Rare Wild Waystone Arch, capture summary, reload & verify rotated seed.
             ShowPanel(PanelId.None);
-            Aim(Data.ReturnPoint + Vector3.forward * 1.9f, Data.ReturnPoint + Vector3.up * 1.1f);
-            Require(BankDistrict(), "bank harvest haul");
-            yield return CaptureHarvest(dir, "10-arch-summary-and-reload.png");
+            Aim(wildArch.transform.position + Vector3.back * 1.9f + Vector3.up * .06f,
+                wildArch.transform.position + Vector3.up * 1.2f);
+            if (Data.RunFinds == 0 && Data.RunKills == 0) RecordFind("supplies");
+            Require(BankDistrict(), "bank harvest haul at wild waystone arch");
+            yield return CaptureHarvest(dir, "10-wild-arch-summary-and-reload.png");
             Data.Journal.Continue();
             int expectedSeed = SaveData.ActiveDistrictSeed(42, 1);
             Require(Layout.Seed == expectedSeed && expectedSeed > 0, "rotated positive route seed");

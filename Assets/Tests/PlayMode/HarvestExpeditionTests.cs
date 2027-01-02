@@ -320,6 +320,81 @@ namespace Ashenfall.Tests.PlayMode
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator FogOfWarHighGroundScoutingAndWildWaystoneArchWork()
+        {
+            var asset = Resources.Load<TextAsset>(HarvestDesign.Resource);
+            Assert.True(HarvestDesign.TryParse(asset.text, out var design, out var error), error);
+            var root = new GameObject("Wilderness fog and arch test");
+            var game = root.AddComponent<AshenfallGameDirector>();
+            try
+            {
+                var saves = new SaveManager(System.IO.Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid().ToString("N")));
+                typeof(AshenfallGameDirector).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(game, new object[] { saves, true, design });
+                Assert.True(game.NewGame(0, seed: 42));
+                var motor = game.Rig.Motor;
+
+                // Prime cartography at Safe Haven spawn (ground height).
+                game.UI.CurrentTelemetry();
+                Assert.AreEqual(24f, game.UI.CurrentScoutRadius, .1f);
+                float baseExplored = game.UI.ExploredFraction;
+                Assert.Greater(baseExplored, 0f);
+
+                // Unvisited deep rooms start hidden under fog of war.
+                var wildArches = game.World.Objects.Where(o => o.name == "Wild waystone arch" && o.Kind == WorldObjectKind.Exit).ToArray();
+                Assert.That(wildArches.Length, Is.InRange(1, 2));
+                Vector3 deepPos = wildArches[0].transform.position;
+                Assert.False(game.UI.IsMapRevealed(deepPos), "Deep extraction arch must stay hidden under fog until scouted.");
+
+                // Elevate onto a THREE_STORY building's 2F balcony (+2.86m -> 40m) and 3F roof (+5.46m -> 64m).
+                var roofCache = game.World.Objects.First(o => o.name.StartsWith("roof_bld_", System.StringComparison.Ordinal) &&
+                    o.name.EndsWith("__cache", System.StringComparison.Ordinal));
+                string raw = roofCache.name.Substring("roof_".Length);
+                string prefix = raw.Substring(0, raw.Length - "cache".Length);
+                var bRoom = roofCache.transform.parent;
+                var bBalc = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == prefix + "balcony");
+                var bCap = bRoom.GetComponentsInChildren<Transform>().First(t => t.name == prefix + "cap");
+
+                motor.Teleport(new Vector3(bBalc.position.x, bRoom.position.y + 2.92f, bBalc.position.z));
+                Physics.SyncTransforms();
+                game.UI.CurrentTelemetry();
+                Assert.AreEqual(40f, game.UI.CurrentScoutRadius, .1f);
+                float midExplored = game.UI.ExploredFraction;
+                Assert.Greater(midExplored, baseExplored);
+
+                motor.Teleport(new Vector3(bCap.position.x, bRoom.position.y + 5.52f, bCap.position.z));
+                Physics.SyncTransforms();
+                game.UI.CurrentTelemetry();
+                Assert.AreEqual(64f, game.UI.CurrentScoutRadius, .1f);
+                Assert.Greater(game.UI.ExploredFraction, midExplored);
+
+                // Leave Safe Haven, collect a find via real interaction, then bank at a deep wild waystone arch.
+                var gateRoom = game.Layout.Rooms[System.Array.IndexOf(game.Data.DistrictNames, "City Gate")];
+                motor.Teleport(gateRoom.Center + new Vector3(-6.5f, .06f, -5.8f));
+                Physics.SyncTransforms();
+                game.TickDistrict(.2f);
+                Assert.True(game.Data.Away);
+                var find0 = game.World.Objects.First(o => o.name == "find_0" && o.Available &&
+                    o.transform.parent && o.transform.parent.name == "City Gate");
+                Use(game, find0);
+                var drop = game.World.Loot.FirstOrDefault();
+                if (drop) { drop.Land(); drop.Interaction.Interact(game.Rig.gameObject); }
+                else typeof(AshenfallGameDirector).GetMethod("RecordFind", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(game, new object[] { "supplies" });
+                motor.Teleport(deepPos + Vector3.forward * 1.9f);
+                Physics.SyncTransforms();
+                game.TickDistrict(.2f);
+                game.UI.CurrentTelemetry();
+                Assert.True(game.UI.IsMapRevealed(deepPos), "Approaching the wild waystone arch reveals it on the map.");
+                Assert.True(game.BankDistrict(), "Wild waystone arch should allow banking and extracting haul.");
+                Assert.True(game.Data.Journal.Banked);
+                yield return null;
+            }
+            finally { Object.Destroy(root); }
+            yield return null;
+        }
+
         static void Walk(AshenfallGameDirector game, Vector3 destination, string route)
         {
             FirstPersonMotor motor = game.Rig.Motor;

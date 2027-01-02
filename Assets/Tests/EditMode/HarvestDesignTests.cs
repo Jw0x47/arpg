@@ -121,7 +121,7 @@ namespace Ashenfall.Tests.EditMode
             Assert.False(HarvestDesign.TryParse(badPit, out _, out var pitError));
             StringAssert.Contains("pit", pitError);
 
-            StringAssert.StartsWith("v0.2.0   /   AF-", Ashenfall.Core.BuildStamp.DisplayId);
+            StringAssert.StartsWith("v0.3.0   /   AF-", Ashenfall.Core.BuildStamp.DisplayId);
             Assert.AreNotEqual("v0.1.2   /   AF-0102", Ashenfall.Core.BuildStamp.DisplayId);
         }
     }

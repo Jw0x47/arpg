@@ -77,44 +77,27 @@ namespace Ashenfall.World
         void StreetFurniture(Transform root, HarvestDesign design, HarvestDesign.Room room)
         {
             int current = Array.IndexOf(design.Data.rooms,room);
-            foreach (var exit in room.exits)
+            // Only the Safe Haven border gate shows a wooden departure trail sign.
+            // In the outskirts and ruins players read roads, lintel plaques and rooftop crests.
+            if (current == design.Start)
             {
-                var target = Array.Find(design.Data.rooms,r=>r.id==exit.to);
-                int index = Array.IndexOf(design.Data.rooms,target);
-                bool market = index == design.Start;
-                bool homeward = design.StepsHome[index] < design.StepsHome[current];
-                string district = (target.faction ?? "harvest").ToUpperInvariant();
-                string detail = market ? "RETURN TO MARKET" :
-                    homeward ? "MARKET VIA " + district :
-                    target.objects.Any(o=>o.kind=="enemy" && o.id=="keeper" && !o.inactive) ? "KEEPER'S ARENA" :
-                    target.objects.Any(o=>o.kind=="objective" && !o.inactive) ? "ALCHEMY BEACON" : district;
-                float yaw = Mathf.Atan2(exit.Direction.x,exit.Direction.z) * Mathf.Rad2Deg;
-                var at = exit.Mouth(room) - exit.Direction * .2f;
-                string backSubtitle = current == design.Start ? "SAFE HAVEN  •  BANK ARCH" : (room.faction ?? "harvest").ToUpperInvariant();
-                float signOffset = Mathf.Max(0, exit.width * .5f - 1.85f);
-                var signAt = at + Quaternion.Euler(0, yaw, 0) * right * signOffset;
-                StreetSign(root, signAt + up * 2.85f, yaw, 3.5f,
-                    target.name, detail, room.name, backSubtitle);
-                var standard = new Stonework(Palette, root, "Curb sign posts", signAt, yaw);
-                for (int s = -1; s <= 1; s += 2)
+                foreach (var exit in room.exits)
                 {
-                    var postPos = right * (s * 1.35f) + up * .008f;
-                    standard.Pillar(postPos, .085f, .072f, 2.372f, Finish.Oak);
-                    standard.Pillar(postPos + up * 2.372f, .11f, .11f, .06f, Finish.Bronze);
+                    float yaw = Mathf.Atan2(exit.Direction.x,exit.Direction.z) * Mathf.Rad2Deg;
+                    var at = exit.Mouth(room) - exit.Direction * .2f;
+                    float signOffset = Mathf.Max(0, exit.width * .5f - 1.85f);
+                    var signAt = at + Quaternion.Euler(0, yaw, 0) * right * signOffset;
+                    StreetSign(root, signAt + up * 2.85f, yaw, 3.6f,
+                        "INTO THE WILDS", "OUTSKIRTS & RUINS", room.name, "SAFE HAVEN  •  BANK ARCH");
+                    var standard = new Stonework(Palette, root, "Curb sign posts", signAt, yaw);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        var postPos = right * (s * 1.35f) + up * .008f;
+                        standard.Pillar(postPos, .085f, .072f, 2.372f, Finish.Oak);
+                        standard.Pillar(postPos + up * 2.372f, .11f, .11f, .06f, Finish.Bronze);
+                    }
+                    standard.FinishMesh();
                 }
-                standard.FinishMesh();
-                var frame = new Stonework(Palette,root,"Bridge lights",at,yaw);
-                for(int s=-1;s<=1;s+=2)
-                {
-                    var foot = right * s * (exit.width/2+.22f);
-                    // Lifted 4 mm so the pillar base never shares a plane with the perimeter wall beside the exit.
-                    frame.Pillar(foot + up*.004f,.21f,.13f,4.196f,Finish.Oak);
-                    frame.Pillar(foot+up*3.92f,.26f,.26f,.18f,Finish.Bronze);
-                    frame.Pillar(foot+up*4.1f,.16f,.16f,.39f,homeward?Finish.Cyan:Finish.Heart);
-                    frame.Pillar(foot+up*4.49f,.24f,.02f,.33f,Finish.Bronze);
-                    frame.Halo(foot+up*4.28f,.9f,homeward?Color.cyan:new Color(1,.65f,.13f));
-                }
-                frame.FinishMesh();
             }
             if (room.lots == null) return;
             foreach (var lot in room.lots)
@@ -131,31 +114,33 @@ namespace Ashenfall.World
             }
         }
 
-        // Readable silhouettes distinct even when the lettering is too small.
+        // Readable skyline silhouettes distinct even across the overgrown canopy.
         void Crest(Transform root, HarvestDesign.Prop roof, string faction)
         {
             var crest = new Stonework(Palette, root, "Guild crest", roof.Position + up * roof.h, roof.yaw);
-            crest.Pillar(down*.15f,.37f,.32f,.29f,Finish.Bronze);
+            crest.Root.localScale = one * 1.62f;
+            crest.Pillar(down*.07f,.37f,.32f,.16f,Finish.Bronze);
             switch (faction)
             {
                 case "forge":
                     crest.Pillar(zero,.66f,.42f,1.45f,Finish.Iron);
                     crest.Pillar(up*1.45f,.58f,.58f,.16f,Finish.Bronze);
                     crest.Pillar(up*1.61f,.42f,.18f,.75f,Finish.Flame);
-                    crest.Halo(up*1.9f,1.33f,new Color(1,.33f,.07f));
+                    crest.Halo(up*1.9f,1.45f,new Color(1,.33f,.07f));
                     break;
                 case "vanguard":
                     crest.Pillar(zero,.092f,.067f,3.2f,Finish.Bronze);
                     crest.Box(new Vector3(.88f,2.2f,0),new Vector3(1.78f,1.23f,.082f),Finish.Banner);
                     crest.Box(new Vector3(.88f,2.2f,0),new Vector3(.58f,.58f,.12f),Finish.Gold,tilt:45);
                     crest.Pillar(up*3.2f,.18f,0,.55f,Finish.Gold);
+                    crest.Halo(up*2.2f,1.65f,new Color(1f,.28f,.32f));
                     break;
                 case "arcana":
                     crest.Ring(up*1.28f,1.22f,.085f,.12f,Finish.Gold);
                     crest.Ring(up*1.28f,.84f,.063f,.08f,Finish.Bronze);
                     crest.Pillar(up*.79f,.035f,.4f,.5f,Finish.Violet);
                     crest.Pillar(up*1.29f,.4f,.035f,.5f,Finish.Cyan);
-                    crest.Halo(up*1.29f,1.85f,new Color(.31f,.38f,1));
+                    crest.Halo(up*1.29f,1.95f,new Color(.31f,.38f,1));
                     break;
                 case "merchant":
                     crest.Pillar(zero,.088f,.075f,1.79f,Finish.Bronze);
@@ -166,12 +151,13 @@ namespace Ashenfall.World
                         crest.Pillar(plate + up*.68f,.036f,.036f,.79f,Finish.Bronze);
                         crest.Pillar(plate + up*.49f,.18f,.49f,.19f,Finish.Gold);
                     }
+                    crest.Halo(up*1.25f,1.55f,new Color(1f,.82f,.22f));
                     break;
                 case "divine":
                     crest.Pillar(zero,.57f,.32f,1.58f,Finish.Snow);
                     crest.Pillar(up*1.58f,.6f,.04f,1.32f,Finish.Blue);
                     crest.Ring(up*3.34f,.5f,.085f,.11f,Finish.Gold);
-                    crest.Halo(up*3.34f,1.16f,new Color(.96f,.76f,.42f));
+                    crest.Halo(up*3.34f,1.32f,new Color(.96f,.76f,.42f));
                     break;
                 default:
                     crest.Pillar(zero,.074f,.046f,1.84f,Finish.Bronze);
@@ -180,6 +166,7 @@ namespace Ashenfall.World
                     for(int s=-1;s<=1;s+=2)
                         crest.Box(new Vector3(.23f*s,.56f+i*.45f,0),new Vector3(.65f,.19f,.17f+.008f*(i*2+(s>0?1:0))),Finish.Gold,tilt:s*43);
                     crest.Pillar(up*1.83f,.14f,.04f,.46f,Finish.Gold);
+                    crest.Halo(up*1.3f,1.45f,new Color(.45f,.95f,.58f));
                     break;
             }
             crest.FinishMesh();

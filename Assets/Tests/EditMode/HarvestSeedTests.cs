@@ -16,7 +16,7 @@ namespace Ashenfall.Tests.EditMode
             var asset = Resources.Load<TextAsset>(HarvestDesign.Resource);
             Assert.True(HarvestDesign.TryParse(asset.text, out var saved, out var error), error);
             var streets = new HashSet<string>();
-            var eastNeighbors = new HashSet<string>();
+            var westOutskirts = new HashSet<string>();
             var keepers = new HashSet<string>();
             var circuits = new HashSet<string>();
             var middleIds = new HashSet<string> { "Aqueduct Crossing", "Forest Clearing", "Ruined Sluice", "Flooded Courtyard" };
@@ -33,6 +33,35 @@ namespace Ashenfall.Tests.EditMode
                 Assert.GreaterOrEqual(design.BeaconRoomNames.Count(n => northernNames.Contains(n)), 2, $"seed {seed}");
                 Assert.IsFalse(string.IsNullOrEmpty(design.KeeperRoomName), $"seed {seed}");
                 Assert.Greater(design.ActiveSources, 80, $"seed {seed}");
+
+                // Safe Haven sits on the southern border with no rooms south of it.
+                float havenZ = layout.Rooms[design.Start].Center.z;
+                for (int r = 0; r < layout.Rooms.Count; r++)
+                    if (r != design.Start)
+                        Assert.Greater(layout.Rooms[r].Center.z, havenZ, $"seed {seed} room {design.RoomNames[r]} must be north of Safe Haven");
+                var havenExits = layout.Connections.Where(c => c.From == design.Start || c.To == design.Start).ToArray();
+                Assert.AreEqual(1, havenExits.Length, $"seed {seed} Safe Haven single north gate");
+                int gateIdx = havenExits[0].From == design.Start ? havenExits[0].To : havenExits[0].From;
+                Assert.AreEqual("City Gate", design.RoomNames[gateIdx], $"seed {seed}");
+
+                // 1-2 rare deep extraction arches placed in rooms >= 4 hops from Safe Haven.
+                var dist = new int[layout.Rooms.Count];
+                Array.Fill(dist, -1);
+                dist[design.Start] = 0;
+                var bfs = new Queue<int>();
+                bfs.Enqueue(design.Start);
+                while (bfs.Count > 0)
+                {
+                    int cur = bfs.Dequeue();
+                    foreach (var link in layout.Connections)
+                    {
+                        int nxt = link.From == cur ? link.To : link.To == cur ? link.From : -1;
+                        if (nxt >= 0 && dist[nxt] < 0) { dist[nxt] = dist[cur] + 1; bfs.Enqueue(nxt); }
+                    }
+                }
+                Assert.That(design.WildArchPoints.Length, Is.InRange(1, 2), $"seed {seed} wild arch count");
+                foreach (int roomIdx in design.WildArchRooms)
+                    Assert.GreaterOrEqual(dist[roomIdx], 4, $"seed {seed} wild arch must be deep");
 
                 var reached = new HashSet<int> { design.Start };
                 for (int step = 0; step < layout.Rooms.Count; step++)
@@ -55,34 +84,43 @@ namespace Ashenfall.Tests.EditMode
                     Mathf.Abs(s.Position.x - keeperRoom.Center.x) <= keeperRoom.Size.x * .5f &&
                     Mathf.Abs(s.Position.z - keeperRoom.Center.z) <= keeperRoom.Size.z * .5f), $"seed {seed}");
 
-                var south = layout.Connections.Single(c => c.From == design.Start && c.Start.z < 0 && c.PassageAlongZ);
-                var east = layout.Connections.Single(c => c.From == design.Start && c.Start.x > 0 && !c.PassageAlongZ);
-                streets.Add(design.RoomNames[south.To]);
-                eastNeighbors.Add(design.RoomNames[east.To]);
+                var gateLinks = layout.Connections.Where(c => c.From == gateIdx || c.To == gateIdx);
+                int northStreet = gateLinks.Select(c => c.From == gateIdx ? c.To : c.From)
+                    .Single(idx => layout.Rooms[idx].Center.z > layout.Rooms[gateIdx].Center.z &&
+                        Mathf.Abs(layout.Rooms[idx].Center.x - layout.Rooms[gateIdx].Center.x) < 1f);
+                int westOutskirt = gateLinks.Select(c => c.From == gateIdx ? c.To : c.From)
+                    .Single(idx => layout.Rooms[idx].Center.x < layout.Rooms[gateIdx].Center.x);
+                streets.Add(design.RoomNames[northStreet]);
+                westOutskirts.Add(design.RoomNames[westOutskirt]);
                 keepers.Add(design.KeeperRoomName);
                 circuits.Add(string.Join("|", design.BeaconRoomNames));
             }
-            Assert.AreEqual(10, streets.Count, "Expected all 10 southern streets to appear beside Market.");
-            Assert.GreaterOrEqual(eastNeighbors.Count, 3, "Expected northern middle rooms to permute across seeds.");
+            Assert.AreEqual(10, streets.Count, "Expected all 10 ruined city quarters to appear north of City Gate.");
+            Assert.GreaterOrEqual(westOutskirts.Count, 3, "Expected outskirts/ruin middle rooms to permute across seeds.");
             Assert.GreaterOrEqual(keepers.Count, 3, "Expected Keeper arena to vary across citadel rooms.");
             Assert.Greater(circuits.Count, 10, "Expected beacon circuits to vary meaningfully across seeds.");
         }
 
         // Companion cases in studio/tests/districts.test.js.
-        [TestCase(1, "Silk Exchange", 169, "Flooded Courtyard", "Market Square|Abandoned Checkpoint|Ancient Reservoir|Astral Walk", 61)]
-        [TestCase(2, "Silk Exchange", 176, "Ancient Reservoir", "Market Square|Aqueduct Crossing|Flooded Courtyard|Bell Garden", 64)]
-        [TestCase(42, "Muster Court", 171, "Flooded Courtyard", "Market Square|Forest Clearing|Ruined Sluice|Flooded Courtyard", 55)]
-        [TestCase(719, "Customs Quay", 173, "Ancient Reservoir", "Forest Clearing|Abandoned Checkpoint|Ruined Sluice|Flooded Courtyard", 58)]
-        [TestCase(104729, "Quenching Yard", 171, "Ancient Reservoir", "Aqueduct Crossing|Abandoned Checkpoint|Flooded Courtyard|Ancient Reservoir", 49)]
-        [TestCase(int.MaxValue, "Bell Garden", 169, "Processional Way", "Ruined Sluice|Flooded Courtyard|Ancient Reservoir|Kiln Row", 64)]
-        public void MatchesStudioRouteAndLoot(int seed, string south, int sources, string keeper, string beacons, int foes)
+        [TestCase(1, "Customs Quay", 169, "Flooded Courtyard", "Market Square|Abandoned Checkpoint|Ancient Reservoir|Astral Walk", 64)]
+        [TestCase(2, "Customs Quay", 176, "Ancient Reservoir", "Market Square|Aqueduct Crossing|Flooded Courtyard|Bell Garden", 68)]
+        [TestCase(42, "Banner Redoubt", 171, "Flooded Courtyard", "Market Square|Forest Clearing|Ruined Sluice|Flooded Courtyard", 57)]
+        [TestCase(719, "Silk Exchange", 173, "Ancient Reservoir", "Forest Clearing|Abandoned Checkpoint|Ruined Sluice|Flooded Courtyard", 62)]
+        [TestCase(104729, "Kiln Row", 171, "Ancient Reservoir", "Aqueduct Crossing|Abandoned Checkpoint|Flooded Courtyard|Ancient Reservoir", 50)]
+        [TestCase(int.MaxValue, "Processional Way", 169, "Processional Way", "Ruined Sluice|Flooded Courtyard|Ancient Reservoir|Kiln Row", 67)]
+        public void MatchesStudioRouteAndLoot(int seed, string northOfGate, int sources, string keeper, string beacons, int foes)
         {
             var asset = Resources.Load<TextAsset>(HarvestDesign.Resource);
             Assert.True(HarvestDesign.TryParse(asset.text, out var saved, out var error), error);
             var design = saved.ForSeed(seed);
             var layout = design.CreateLayout(seed);
-            var crossed = layout.Connections.Single(c => c.From == design.Start && c.Start.z < 0 && c.PassageAlongZ);
-            Assert.AreEqual(south, design.RoomNames[crossed.To]);
+            int gateIdx = Array.IndexOf(design.RoomNames, "City Gate");
+            int crossed = layout.Connections
+                .Where(c => c.From == gateIdx || c.To == gateIdx)
+                .Select(c => c.From == gateIdx ? c.To : c.From)
+                .Single(idx => layout.Rooms[idx].Center.z > layout.Rooms[gateIdx].Center.z &&
+                    Mathf.Abs(layout.Rooms[idx].Center.x - layout.Rooms[gateIdx].Center.x) < 1f);
+            Assert.AreEqual(northOfGate, design.RoomNames[crossed]);
             Assert.AreEqual(sources, design.ActiveSources);
             Assert.AreEqual(keeper, design.KeeperRoomName);
             CollectionAssert.AreEqual(beacons.Split('|'), design.BeaconRoomNames);

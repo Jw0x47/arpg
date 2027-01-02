@@ -6,7 +6,7 @@ namespace Ashenfall.Core
 {
     public static class BuildStamp
     {
-        public const string Version = "v0.2.0";
+        public const string Version = "v0.3.0";
 
         [Serializable]
         sealed class StampDto
