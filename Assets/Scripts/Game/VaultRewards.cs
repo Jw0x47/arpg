@@ -62,13 +62,13 @@ namespace Ashenfall.Game
         {
             if (!AtTable(index) || !Hero.Bounties[index].Claimable) return false;
             var bounty = Hero.Bounties[index];
-            var before = (Hero.Gold, Hero.Experience, Hero.Level, Hero.ParagonLevel, Hero.PassivePoints);
+            var before = (Hero.Gold, Hero.Experience, Hero.Level, Hero.PassivePoints);
             bounty.Claimed = true;
             Hero.Gold += bounty.RewardGold;
             ProgressionService.GainXP(Hero, bounty.RewardExperience);
             if (!Save())
             {
-                (Hero.Gold, Hero.Experience, Hero.Level, Hero.ParagonLevel, Hero.PassivePoints) = before;
+                (Hero.Gold, Hero.Experience, Hero.Level, Hero.PassivePoints) = before;
                 bounty.Claimed = false;
                 return false;
             }
@@ -283,8 +283,7 @@ namespace Ashenfall.Game
         {
             amount = ScalePlunder(amount);
             run.Experience += amount;
-            int mastery = Hero.ParagonLevel;
-            if (ProgressionService.GainXP(Hero, amount) > 0 || mastery != Hero.ParagonLevel) RefreshStats();
+            if (ProgressionService.GainXP(Hero, amount) > 0) RefreshStats();
             Feed("Plunder XP", amount, new Color(.5f, 1, .65f));
         }
 

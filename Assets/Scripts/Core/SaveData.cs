@@ -78,7 +78,6 @@ namespace Ashenfall.Core
         public bool IsDead;
         public int Level = 1;
         public long Experience;
-        public int ParagonLevel;
         public int PassivePoints;
         public List<int> PassiveNodes = new();
         public List<KeystoneId> Keystones = new();

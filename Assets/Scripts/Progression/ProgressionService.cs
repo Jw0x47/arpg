@@ -29,10 +29,9 @@ namespace Ashenfall.Progression
             if (raw.LifeRegen == 0) raw.LifeRegen = StatBlock.Baseline.LifeRegen;
             raw += ItemCatalog.EquipmentStats(hero) + temporary;
             raw += new StatBlock { Strength = 6, Dexterity = 6, Intelligence = 6, Armor = 20, Evasion = 20, ManaRegen = 1.5f };
-            raw.MaxLife += (hero.Level - 1) * 7 + 2f * hero.ParagonLevel;
+            raw.MaxLife += (hero.Level - 1) * 7;
             raw.MaxMana += (hero.Level - 1) * 2;
             raw.Damage += hero.Level - 1;
-            raw.DamagePercent += hero.ParagonLevel;
             foreach (int id in hero.PassiveNodes)
                 if ((uint)id < PassiveTree.Nodes.Length) raw += PassiveTree.Nodes[id].Bonus;
 
@@ -61,7 +60,7 @@ namespace Ashenfall.Progression
             return result;
         }
 
-        // Experience is progress within the current level. Mastery has a fixed XP cost per rank.
+        // Experience is progress within the current level up to MaxLevel.
         public static int RequiredXP(int level) =>
             Mathf.RoundToInt(100f * Mathf.Pow(2f, (Mathf.Clamp(level, 1, GameLimits.MaxLevel) - 1) / 5f));
 
@@ -69,7 +68,7 @@ namespace Ashenfall.Progression
 
         public static int GainXP(CharacterState hero, long amount)
         {
-            if (amount <= 0 || hero.IsDead) return 0;
+            if (amount <= 0 || hero.IsDead || hero.Level >= GameLimits.MaxLevel) return 0;
             long xp = Math.Min(hero.Experience, long.MaxValue - amount) + amount;
             int levels = 0;
             while (hero.Level < GameLimits.MaxLevel && xp >= RequiredXP(hero))
@@ -79,13 +78,7 @@ namespace Ashenfall.Progression
                 hero.PassivePoints++;
                 levels++;
             }
-            if (hero.Level == GameLimits.MaxLevel)
-            {
-                int cost = RequiredXP(hero);
-                hero.ParagonLevel += (int)Math.Min(int.MaxValue - hero.ParagonLevel, xp / cost);
-                xp %= cost;
-            }
-            hero.Experience = xp;
+            hero.Experience = hero.Level >= GameLimits.MaxLevel ? 0 : xp;
             return levels;
         }
 

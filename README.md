@@ -107,7 +107,7 @@ Open **K** (**Vault Abilities**) to customize your kit. Your **LMB** attack is a
 
 [![Quartermaster Trade panel with 20-slot active bag, gold-locked items, Ring/Bag/Magnet icons and live Sell buttons](docs/screenshots/07-quartermaster-sell-all-locked-gear.png)](docs/screenshots/07-quartermaster-sell-all-locked-gear.png)
 
-**Passives & OSRS-style XP curve.** Allocate points on the 48-node radial constellation (**P**), drag to pan and scroll to zoom, and unlock 6 build-defining Keystones. Leveling up to Level 50 **doubles required XP every 5 levels** (`100 XP` at Lv 1 → `200` at Lv 6 → `400` at Lv 11 → `6,400` at Lv 31 → `51,200` at Lv 46 → `89,144` per Paragon at Lv 50).
+**Passives & OSRS-style XP curve.** Allocate points on the 48-node radial constellation (**P**), drag to pan and scroll to zoom, and unlock 6 build-defining Keystones. Leveling caps cleanly at **Level 50** (no Paragon levels) and **doubles required XP every 5 levels** (`100 XP` at Lv 1 → `200` at Lv 6 → `400` at Lv 11 → `6,400` at Lv 31 → `51,200` at Lv 46 → `77,605` for Lv 49→50).
 
 ## Saves and limits
 

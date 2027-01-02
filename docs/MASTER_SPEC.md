@@ -93,7 +93,7 @@
 - **3D World Loot Presentation**: Physical drop arc, vertical glowing **Rarity Loot Beams**, distinct drop chimes, minimap star marker for Legendary/Mythic drops, world-space hover nameplates, cyclic **Loot Filter** (`All` / `Magic+` / `Rare+` / `Legendary+`).
 
 ### 3.5 Passive Constellation Web & Progression (`Ashenfall.Progression`)
-- Levels 1–50 XP progression (+1 Passive Point/level + quest skill book rewards) + infinite Paragon Mastery post-50.
+- Levels 1–50 XP progression (+1 Passive Point/level + quest skill book rewards), hard-capped at Level 50.
 - **48 Interconnected Passive Nodes** in a radial constellation web (Martial, Arcana, Shadow, Hybrid rings).
 - **6 Build-Defining Keystones**: *Blood Pact*, *Iron Bulwark*, *Elemental Equilibrium*, *Glass Sovereign*, *Arcane Capacitor*, *Tempest Step*.
 
@@ -433,4 +433,4 @@
 - `Wand` deals low melee damage (`1.5 + 0.35*Lv`) while granting large implicit caster stats (`SpellDamagePercent`, `CooldownRecoveryPercent`, `ManaRegen`) and `2.5×` rolled caster affixes.
 - Shields (`HeaterShield`, `TowerShield`) provide purely passive entropy-based `BlockChance` (`StatMath.Block`, capped at `75%`, mitigating direct hits by `60%` and preventing knockback/ailments; `Winter's Answer` triggers Frost Nova on block with `2.5s` cooldown). Removed active `SetBlocking`, `Blocking`, and `Parrying`.
 - **`SkillSlot.RMB`** becomes the **4th Vault Ability slot** (`RMB / Q / E / F`, defaulting to `RMB = ArcaneBlink`, `Q = LeapSlam`, `E = SpectralThrow`, `F = FrostNova`), reusing the crisp 6-tile HUD belt (`LMB, RMB, Q, E, F, R`) and showing 4 clickable slots in `Vault Abilities (K)`.
-- **OSRS-Style XP Scaling**: `RequiredXP(level) = RoundToInt(100 * 2^((Clamp(level, 1, 50) - 1) / 5))`, doubling every 5 levels (`100` at Lv 1 → `89,144` per Paragon at Lv 50).
+- **OSRS-Style XP Scaling**: `RequiredXP(level) = RoundToInt(100 * 2^((Clamp(level, 1, 50) - 1) / 5))`, doubling every 5 levels (`100` at Lv 1 → `77,605` for Lv 49→50, hard-capped at Lv 50 with no Paragon levels).

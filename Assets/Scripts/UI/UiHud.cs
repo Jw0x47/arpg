@@ -209,8 +209,7 @@ namespace Ashenfall.UI
             if (d.Stats.MaxWard>0) Label(282,542,140,27,$"Ward  {h.Ward:0}",16,Teal);
             Fill(426,682,428,6,Tint(Gold));
             Fill(426,682,428*Mathf.Clamp01(d.ExperienceFraction),6,Gold);
-            Label(425,690,430,26,$"Lv {h.Level}    •    {d.ExperienceFraction:P0} XP"+
-                (h.ParagonLevel>0?$"    •    Paragon {h.ParagonLevel}":""),14,White);
+            Label(425,690,430,26,h.Level>=GameLimits.MaxLevel?$"Lv {h.Level}    •    MAX":$"Lv {h.Level}    •    {d.ExperienceFraction:P0} XP",14,White);
             Fill(12,650,255,58,A(Ink,.76f));
             Fill(1013,650,255,58,A(Ink,.76f));
             Label(22,653,236,25,"Z    Loot    /    "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);

@@ -79,7 +79,7 @@ namespace Ashenfall.Game
             Data.Stats = Combat.Stats;
             Data.Objective = Objective();
             if (Layout.IsVault) RefreshHunter();
-            Data.ExperienceFraction = (float)Hero.Experience / ProgressionService.RequiredXP(Hero);
+            Data.ExperienceFraction = Hero.Level >= GameLimits.MaxLevel ? 1f : (float)Hero.Experience / ProgressionService.RequiredXP(Hero);
             Data.RiftProgress = World.RiftProgress;
             Data.Prompt = World.Focus(eye)?.Prompt;
             Data.Status = Combat.Frozen ? "Frozen" : World.FortuneActive ? "Fortune" :

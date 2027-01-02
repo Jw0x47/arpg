@@ -373,8 +373,9 @@ namespace Ashenfall.Tests.EditMode
             Assert.AreEqual(49, ProgressionService.GainXP(hero, xp));
             Assert.AreEqual(50, hero.Level);
             Assert.AreEqual(49, hero.PassivePoints);
-            Assert.AreEqual(3, hero.ParagonLevel);
-            Assert.AreEqual(7, hero.Experience);
+            Assert.AreEqual(0, hero.Experience);
+            Assert.AreEqual(0, ProgressionService.GainXP(hero, 5000));
+            Assert.AreEqual(0, hero.Experience);
             Assert.True(ProgressionService.DefeatBoss(hero, BossId.Ignaroth));
             Assert.False(ProgressionService.DefeatBoss(hero, BossId.Ignaroth));
             Assert.AreEqual(50, hero.PassivePoints);
