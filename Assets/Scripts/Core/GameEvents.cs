@@ -122,6 +122,7 @@ namespace Ashenfall.Core
 
     public struct HarvestAudioEvent
     {
+        public const int CueBeaconAttune = 48;
         public int CueId;
         public Vector3 Position;
         public bool Spatial;

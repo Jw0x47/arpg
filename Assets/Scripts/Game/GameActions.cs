@@ -108,7 +108,9 @@ namespace Ashenfall.Game
             else if (message != null) UI.Notify(message);
         }
 
-        UiActions BindActions() => new()
+        UiActions BindActions()
+        {
+            UiActions actions = new()
         {
             Vault = new VaultUiActions
             {
@@ -200,7 +202,10 @@ namespace Ashenfall.Game
             Deposit = (tab, i) => Transfer(tab, i, true),
             Withdraw = (tab, i) => Transfer(tab, i, false),
             Allocate = id => { if (!InHarvest && At(PanelId.Passives) && PassiveTree.TryAllocate(Hero, id)) RefreshStats(); },
-        };
+            };
+            BindHarvestSalvageActions(actions);
+            return actions;
+        }
 
         void ApplyOptions(OptionsData options)
         {

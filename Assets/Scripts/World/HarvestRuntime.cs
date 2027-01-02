@@ -189,6 +189,7 @@ namespace Ashenfall.World
                     objective = Add(shape, WorldObjectKind.Waypoint, "G • Attune alchemy beacon", _ =>
                     {
                         HarvestObjectivesCompleted++;
+                        bus?.Publish(new HarvestAudioEvent { CueId = HarvestAudioEvent.CueBeaconAttune, Position = shape.Root.position, Spatial = true });
                         if (HarvestObjectivesCompleted == goal)
                         {
                             Drop(createLoot(true), shape.Root.position);

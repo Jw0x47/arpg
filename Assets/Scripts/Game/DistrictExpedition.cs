@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Ashenfall.Core;
 using Ashenfall.Items;
+using Ashenfall.Presentation;
 using Ashenfall.Progression;
 using Ashenfall.UI;
 using Ashenfall.World;
@@ -38,6 +39,7 @@ namespace Ashenfall.Game
             visited.Clear();
             departure = null;
             var book = Data.Journal = new ExpeditionJournal { BeaconGoal = harvest.ObjectiveCount };
+            book.ConfigureTargets(harvest.BeaconRoomNames, harvest.KeeperRoomName);
             book.Select = i =>
             {
                 if (Data.Away || (uint)i >= book.Titles.Length || book != Data.Journal) return;
@@ -54,20 +56,6 @@ namespace Ashenfall.Game
             Data.Contract = book.Titles[book.Choice];
             items = new ItemGenerator(harvest.Seed);
             rolls = new DeterministicRng(harvest.Seed ^ 8351);
-            // The northern keeper is always there, even for a different contract.
-            foreach (var spawn in Layout.Spawns)
-            {
-                int index = DistrictIndex(spawn.Position);
-                if (index < 0) continue;
-                var faction = Data.DistrictFactions[index];
-                if (Data.DistrictNames[index] == "Ancient Reservoir")
-                {
-                    spawn.Rank = MonsterRank.Boss;
-                    spawn.Boss = BossId.Malakor;
-                }
-                else if (faction is "forge" or "divine" && spawn.Position.x > Layout.Rooms[index].Center.x+8)
-                    spawn.Rank = MonsterRank.Champion;
-            }
         }
 
         int DistrictIndex(Vector3 p)
@@ -146,6 +134,7 @@ namespace Ashenfall.Game
             }
             departure = checkpoint;
             Data.Away = true;
+            Sound?.SetDungeon(true);
             World.SetReturnReady();
             UI.Notify(Data.Contract+"   •   20 minutes   •   B for journal");
         }
@@ -166,8 +155,12 @@ namespace Ashenfall.Game
                     float before = Data.DistrictSeconds;
                     Data.DistrictSeconds = Mathf.Max(0,before-seconds);
                     if (Data.DistrictSeconds <= 0) { FailDistrict(true); return; }
-                    if ((before>180 && Data.DistrictSeconds<=180) || (before>60 && Data.DistrictSeconds<=60))
+                    if ((before>180 && Data.DistrictSeconds<=180) || (before>60 && Data.DistrictSeconds<=60) ||
+                        (before>15 && Data.DistrictSeconds<=15))
+                    {
+                        PublishHarvestAudio(Cue.ClockWarning);
                         UI.Notify("Time is short • Follow the map back to Market Square");
+                    }
                 }
             }
             UpdateJournal();
@@ -186,6 +179,7 @@ namespace Ashenfall.Game
             Current = reset;
             departure = null;
             Data.Away = false;
+            Sound?.SetDungeon(false);
             Pause(GameState.Dead);
             Save();
         }
@@ -230,6 +224,8 @@ namespace Ashenfall.Game
             Data.Hero = hero;
             departure = null;
             Data.Away = false;
+            Sound?.SetDungeon(false);
+            PublishHarvestAudio(Cue.ArchBank);
             j.Banked = true;
             Pause(GameState.Paused,PanelId.VaultSummary);
             return true;
