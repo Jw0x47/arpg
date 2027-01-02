@@ -167,7 +167,7 @@ namespace Ashenfall.UI
             if (!OverlayMap && !string.IsNullOrEmpty(d.Prompt))
             {
                 Frame(447,477,386,38,Ink,Gold);
-                Label(456,477,368,38,"[ G ]    "+(d.Prompt.StartsWith("G • ")?d.Prompt.Substring(4):d.Prompt),17,White);
+                Label(456,477,368,38,$"[ {Key(BindAction.Interact)} ]    "+(d.Prompt.StartsWith("G • ")?d.Prompt.Substring(4):d.Prompt),17,White);
             }
             PlunderFeed();
             Belt();
@@ -180,7 +180,7 @@ namespace Ashenfall.UI
             var h=d.Hero;
             Fill(336,599,608,105,A(Ink,.94f));
             Fill(336,599,608,1,Gold);
-            void Tile(int index,SkillSlot slot,string name,string icon,Color c)
+            void Tile(int index,SkillSlot slot,string keyText,string name,string icon,Color c)
             {
                 int x=426+index*72,i=(int)slot;
                 Frame(x,584,68,93,Tint(c,.17f),Tint(c,.7f));
@@ -192,10 +192,10 @@ namespace Ashenfall.UI
                     Fill(x+6,613,56,26,Ink);
                     Label(x,613,68,26,Mathf.Max(.1f,d.Cooldowns[i]).ToString("0.0"),18,White,Center,true);
                 }
-                Label(x,585,68,22,slot.ToString(),15,Gold,Center,true);
+                Label(x,585,68,22,keyText,15,Gold,Center,true);
                 Label(x+2,651,64,23,name,14,White);
             }
-            Tile(0,SkillSlot.LMB,"Weapon",UiArt.Gear(Slot.MainHand,Weapon),Gold);
+            Tile(0,SkillSlot.LMB,"LMB","Weapon",UiArt.Gear(Slot.MainHand,Weapon),Gold);
             for(int i=0;i<AbilitySlots.Length;i++)
             {
                 var slot=AbilitySlots[i];
@@ -205,15 +205,15 @@ namespace Ashenfall.UI
                     SkillId.LeapSlam=>"Leap", SkillId.FrostNova=>"Nova", SkillId.Fireball=>"Fireball",
                     SkillId.SpectralThrow=>"Javelin", SkillId.ArcaneBlink=>"Blink", SkillId.ChainLightning=>"Chain", _=>"Empty"
                 };
-                Tile(1+i,slot,name,gem.HasSkill?AbilityIcon(gem.Skill):UiArt.Circle,gem.HasSkill?AbilityColor(gem.Skill):Grey);
+                Tile(1+i,slot,Key(BindAction.Ability1 + i),name,gem.HasSkill?AbilityIcon(gem.Skill):UiArt.Circle,gem.HasSkill?AbilityColor(gem.Skill):Grey);
             }
             int charges=h.FlaskCharges[0];
-            Tile(5,SkillSlot.R,$"Potion {charges}/3",UiArt.Flask,charges>0?Red:Grey);
+            Tile(5,SkillSlot.R,Key(BindAction.Potion),$"Potion {charges}/3",UiArt.Flask,charges>0?Red:Grey);
             for(int i=0;i<3;i++) Diamond(806+i*14,647,5,i<charges?Red:Tint(Grey,.4f));
             if(LowLife)
             {
                 Frame(486,531,308,38,Tint(ImpactCrimson,.35f),Red);
-                Label(486,531,308,38,charges>0?"LOW LIFE  •  [ R ] DRINK POTION":"LOW LIFE  •  POTION EMPTY",17,White,Center,true);
+                Label(486,531,308,38,charges>0?$"LOW LIFE  •  [ {Key(BindAction.Potion)} ] DRINK POTION":"LOW LIFE  •  POTION EMPTY",17,White,Center,true);
             }
             float jolt=7*HurtFlashAlpha*Mathf.Sin((Time.time-hurtStart)*64);
             Orb(352+jolt,h.Life,d.Stats.MaxLife,Red,"LIFE",true);
@@ -232,21 +232,21 @@ namespace Ashenfall.UI
                 int cap=h.BagCapacity();
                 Fill(21,619,245,85,A(Ink,.92f));
                 Fill(1014,619,245,85,A(Ink,.92f));
-                Label(31,624,221,25,$"I    Gear   {h.Inventory.Count}/{cap}      Junk   {h.JunkCount}/{cap}",15,
+                Label(31,624,221,25,$"{Key(BindAction.Inventory)}    Gear   {h.Inventory.Count}/{cap}      Junk   {h.JunkCount}/{cap}",15,
                     h.Inventory.Count>=cap || h.JunkCount>=cap?Ember:White,Left,true);
-                Label(31,649,221,25,"Z    Loot filter   /   "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);
-                Label(31,674,221,25,$"C    Tonic   {h.Tonics}      X    Elixir   {h.Elixirs}",15,Grey,Left);
-                Label(1027,624,222,25,"P   Character      K   Abilities",15,White,Right);
-                Label(1027,649,222,25,"J   Workshop      B   Journal",15,Gold,Right);
+                Label(31,649,221,25,$"{Key(BindAction.LootFilter)}    Loot filter   /   "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);
+                Label(31,674,221,25,$"{Key(BindAction.Tonic)}    Tonic   {h.Tonics}      {Key(BindAction.Elixir)}    Elixir   {h.Elixirs}",15,Grey,Left);
+                Label(1027,624,222,25,$"{Key(BindAction.Character)}   Character      {Key(BindAction.Abilities)}   Abilities",15,White,Right);
+                Label(1027,649,222,25,$"{Key(BindAction.Workshop)}   Workshop      {Key(BindAction.Journal)}   Journal",15,Gold,Right);
                 Label(1027,674,222,25,"Esc   Pause      F1   Options",15,Grey,Right);
                 return;
             }
             Fill(12,650,255,58,A(Ink,.76f));
             Fill(1013,650,255,58,A(Ink,.76f));
-            Label(22,653,236,25,"Z    Loot    /    "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);
-            Label(22,679,239,25,"I    Gear       K    Abilities",15,White,Left);
-            string shortcuts = d.Layout?.IsHarvest == true ? "P    Passives"
-                : "P    Passives       J    " + (d.Layout?.IsVault == true ? "Bingo" : "Altar");
+            Label(22,653,236,25,$"{Key(BindAction.LootFilter)}    Loot    /    "+h.LootFilter.ToString().Replace("Plus","+"),15,Gold,Left);
+            Label(22,679,239,25,$"{Key(BindAction.Inventory)}    Gear       {Key(BindAction.Abilities)}    Abilities",15,White,Left);
+            string shortcuts = d.Layout?.IsHarvest == true ? $"{Key(BindAction.Character)}    Passives"
+                : $"{Key(BindAction.Character)}    Passives       {Key(BindAction.Workshop)}    " + (d.Layout?.IsVault == true ? "Bingo" : "Altar");
             Label(1021,653,236,25,shortcuts,15,White,Right);
             Label(1021,679,236,25,"Esc    Menu       F1    Options",15,Grey,Right);
         }

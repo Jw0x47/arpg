@@ -13,7 +13,7 @@ namespace Ashenfall.UI
             Card(68,42,1144,636);
             Label(104,66,580,40,"Expedition journal",31,White,Left,true);
             Label(104,111,750,25,d.Away ? "Contract locked until you return" : "Choose one contract before leaving Market Square.",17,Grey,Left);
-            if (Button(1010,73,158,40,"B   Close")) { Request(PanelId.None); return; }
+            if (Button(1010,73,158,40,$"{Key(BindAction.Journal)}   Close")) { Request(PanelId.None); return; }
             for (int i=0; i<4; ++i)
             {
                 int x=104+270*i;
@@ -43,7 +43,7 @@ namespace Ashenfall.UI
                 Label(x+4,y+26,162,39,j.Marks[i],17,hit?Teal:White);
             }
             Fill(104,569,1060,1,Border);
-            Label(106,582,1058,29,"You can leave early. Use G at the gold arch in Market Square to secure your haul.",18,Teal,Left,true);
+            Label(106,582,1058,29,$"You can leave early. Use {Key(BindAction.Interact)} at the gold arch in Market Square to secure your haul.",18,Teal,Left,true);
             Label(106,616,1058,28,"Death, timeout or quitting while away forfeits changes since departure. Menus pause the clock.",16,Grey,Left);
             void Stamp(int x,string label,bool earned)
             {

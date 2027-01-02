@@ -8,12 +8,19 @@ namespace Ashenfall.Game
 {
     public sealed partial class AshenfallGameDirector
     {
-        static readonly KeyCode[] Shortcuts = { KeyCode.I, KeyCode.K, KeyCode.P, KeyCode.J, KeyCode.B };
-        static readonly PanelId[] Panels = { PanelId.Inventory, PanelId.Gems, PanelId.Passives, PanelId.Quests, PanelId.Bingo };
+        static readonly (BindAction action, PanelId panel)[] Shortcuts =
+        {
+            (BindAction.Inventory, PanelId.Inventory),
+            (BindAction.Abilities, PanelId.Gems),
+            (BindAction.Character, PanelId.Passives),
+            (BindAction.Workshop, PanelId.Quests),
+            (BindAction.Journal, PanelId.Bingo)
+        };
 
         void Update()
         {
             if (automated || State is GameState.Loading or GameState.Victory or GameState.Dead) return;
+            if (UI.IsRebinding) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 ShowPanel(UI.Panel == PanelId.None && Playing ? PanelId.Pause : PanelId.None);
@@ -25,10 +32,12 @@ namespace Ashenfall.Game
                 return;
             }
             if (State == GameState.Title) return;
+            var opts = Data.Options ?? new OptionsData();
             for (int i = 0; i < Shortcuts.Length; i++)
-                if (Input.GetKeyDown(Shortcuts[i]))
+                if (Input.GetKeyDown(opts.GetKey(Shortcuts[i].action)))
                 {
-                    Toggle(Panels[i] != PanelId.Quests ? Panels[i] : InHarvest ? PanelId.Crafting :
+                    var panel = Shortcuts[i].panel;
+                    Toggle(panel != PanelId.Quests ? panel : InHarvest ? PanelId.Crafting :
                         Layout.IsVault ? PanelId.Bingo : PanelId.Quests);
                     return;
                 }
@@ -36,11 +45,11 @@ namespace Ashenfall.Game
             // IMGUI activates buttons on press. Don't cast until the click is released.
             if (!Rig.InputEnabled && !Input.GetMouseButton(0) && !Input.GetMouseButton(1))
                 Rig.SetInputEnabled(true);
-            if (InHarvest && Input.GetKeyDown(KeyCode.C)) DrinkRemedy(true);
-            if (InHarvest && Input.GetKeyDown(KeyCode.X)) DrinkRemedy(false);
-            if (Input.GetKeyDown(KeyCode.Tab)) UI.OverlayMap = !UI.OverlayMap;
-            if (Input.GetKeyDown(KeyCode.Z)) CycleFilter();
-            if (Input.GetKeyDown(KeyCode.G)) Interact();
+            if (InHarvest && Input.GetKeyDown(opts.GetKey(BindAction.Tonic))) DrinkRemedy(true);
+            if (InHarvest && Input.GetKeyDown(opts.GetKey(BindAction.Elixir))) DrinkRemedy(false);
+            if (Input.GetKeyDown(opts.GetKey(BindAction.Map))) UI.OverlayMap = !UI.OverlayMap;
+            if (Input.GetKeyDown(opts.GetKey(BindAction.LootFilter))) CycleFilter();
+            if (Input.GetKeyDown(opts.GetKey(BindAction.Interact))) Interact();
         }
 
         void OnApplicationFocus(bool focused)
@@ -198,6 +207,12 @@ namespace Ashenfall.Game
             if (options == null) return;
             Data.Options = options;
             Sound.ApplyOptions(options);
+            if (!Application.isBatchMode &&
+                (Screen.width != options.EffectiveWidth || Screen.height != options.EffectiveHeight ||
+                 Screen.fullScreen != options.Fullscreen))
+            {
+                Screen.SetResolution(options.EffectiveWidth, options.EffectiveHeight, options.Fullscreen);
+            }
             if (Current == null) optionsChanged = true;
             else Current.Options = Rig.Options = options;
         }

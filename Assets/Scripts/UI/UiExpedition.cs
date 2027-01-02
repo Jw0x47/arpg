@@ -73,15 +73,19 @@ namespace Ashenfall.UI
                 Label(x+183,459,w-183,51,hardcore?"Permanent death. You cannot respawn.":"Death costs the haul. Your character survives.",15,hardcore?Ember:Grey,Left,false,true);
                 if(Primary(x,534,w,60,"Enter Market Square"))
                 {
-                    if(seed.Length>0&&!int.TryParse(seed,out _)) Notify("Enter a 32-bit integer or leave the seed empty.");
-                    else actions.Create?.Invoke(save,heroName,hardcore,seed.Length==0?null:int.Parse(seed));
+                    string rawSeed=(seed ?? "").Trim();
+                    int parsed=0;
+                    if(rawSeed.Length>0&&(!int.TryParse(rawSeed,out parsed)||parsed<=0))
+                        Notify("Enter a positive 32-bit integer or leave the seed empty.");
+                    else
+                        actions.Create?.Invoke(save,heroName,hardcore,rawSeed.Length==0?null:parsed);
                 }
             }
             else
             {
                 bool fallen=hero.Hardcore&&hero.IsDead;
                 Label(x,382,w,37,fallen?"In memoriam":hero.Name,23,White,Left,true);
-                Label(x,423,w,30,$"Level {hero.Level}    /    {hero.Gold:N0} gold    /    Seed {file.Seed}",16,Grey,Left);
+                Label(x,423,w,30,$"Level {hero.Level}    /    {hero.Gold:N0} gold    /    Seed {SaveData.ActiveDistrictSeed(file.Seed, hero.DistrictRoll)}",16,Grey,Left);
                 DeleteSlot();
                 if(!fallen&&Primary(x,534,w,60,"Continue expedition"))actions.Load?.Invoke(save);
             }
@@ -93,8 +97,8 @@ namespace Ashenfall.UI
             Label(573,514,625,43,"Bring it home",29,White,Left,true);
             Fill(573,564,635,1,A(Gold,.56f));
             Guide(573,UiArt.Star,"Explore","Leaving the market starts a 20-minute clock.");
-            Guide(794,UiArt.Bag,"Gather","Press G to loot. Open your bag with I to salvage junk.");
-            Guide(1014,ArchGlyph,"Return","Press G at the market arch to bank your haul before time runs out.");
+            Guide(794,UiArt.Bag,"Gather",$"Press {Key(BindAction.Interact)} to loot. Open your bag with {Key(BindAction.Inventory)} to salvage junk.");
+            Guide(1014,ArchGlyph,"Return",$"Press {Key(BindAction.Interact)} at the market arch to bank your haul before time runs out.");
             void Guide(int left,string glyph,string heading,string body)
             {
                 Icon(glyph,left,582,26,Gold);
@@ -123,14 +127,15 @@ namespace Ashenfall.UI
             Label(249,279,395,30,dead?"UNBANKED  HAUL  LOST":d.Away?"RETURN  TO  THE  ARCH":"MARKET  SQUARE",15,dead?Ember:Gold,Left,true);
             string text=memorial?"Hardcore characters cannot respawn. Your memorial remains in this slot.":
                 dead?"Your last banked progress is safe. Start again from Market Square.":
-                d.Away?"Press G at the return arch in Market Square to keep your finds. Leaving the game now forfeits this run.":
-                "Leave the market to start a 20-minute expedition. Open your journal with B to check your contract.";
+                d.Away?$"Press {Key(BindAction.Interact)} at the return arch in Market Square to keep your finds. Leaving the game now forfeits this run.":
+                $"Leave the market to start a 20-minute expedition. Open your journal with {Key(BindAction.Journal)} to check your contract.";
             Label(249,322,372,125,text,18,White,TextAnchor.UpperLeft,false,true);
             Label(249,470,375,30,$"{d.RunFinds} pickups    /    {d.RunKills} kills",17,Teal,Left);
             Label(249,508,376,30,$"Seed {d.Layout.Seed}     /     {BuildId}",16,Grey,Left);
             if(Button(249,551,367,33,"Copy playtest details"))
             {
-                GUIUtility.systemCopyBuffer=$"Ashenfall {BuildId} • {Application.platform} • Seed {d.Layout.Seed} • {district} • {d.Contract} • {Clock(d.DistrictSeconds)} • {d.RunFinds} finds / {d.RunKills} kills";
+                string timerText = d.Options.RelaxedVaultTimer ? Clock(d.DistrictSeconds) + " (Relaxed)" : Clock(d.DistrictSeconds);
+                GUIUtility.systemCopyBuffer=$"Ashenfall {BuildId} • {Application.platform} • Seed {d.Layout.Seed} • {district} • {d.Contract} • {timerText} • {d.RunFinds} finds / {d.RunKills} kills";
                 Notify("Copied build, seed and expedition details");
             }
             if(dead)

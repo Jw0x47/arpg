@@ -238,9 +238,9 @@ namespace Ashenfall.UI
             else if(d.Layout?.IsHarvest==true)
             {
                 Fill(view.x,view.yMax+1,w,25,A(Ink,.83f));
-                Label(view.x+8,view.yMax+1,w-16,25,"Tab   /   District map",14,Gold,Center,true);
+                Label(view.x+8,view.yMax+1,w-16,25,$"{Key(BindAction.Map)}   /   District map",14,Gold,Center,true);
             }
-            else Label(view.x,view.yMax+2,w,25,"Tab   /   Map",14,Gold,Right);
+            else Label(view.x,view.yMax+2,w,25,$"{Key(BindAction.Map)}   /   Map",14,Gold,Right);
         }
 
         public bool MapProjectionCheck(int width,int height,bool large=true)

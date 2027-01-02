@@ -58,7 +58,7 @@ namespace Ashenfall.Tests.PlayMode
             Assert.IsFalse(oldRig);
             Assert.IsFalse(oldWorld);
             Assert.AreNotSame(oldBus, Game.Events);
-            Assert.AreEqual(-395, Game.Current.Seed);
+            Assert.AreEqual(SaveData.NormalizeSeed(-395), Game.Current.Seed);
             Assert.AreEqual(103, Eye.GetComponent<Camera>().fieldOfView, .1);
             Assert.IsTrue(Game.Data.Options.InvertY);
             Assert.AreEqual(LootFilterLevel.MagicPlus, Game.World.Filter);

@@ -239,6 +239,7 @@ namespace Ashenfall.Persistence
             // Old v2 saves have neither district array. Empty arrays deserialize on some Unity versions.
             if (c.Attributes == null || c.Attributes.Length == 0) c.Attributes = new int[6];
             if (c.Practice == null || c.Practice.Length == 0) c.Practice = new int[4];
+            if (c.FactionSeals == null || c.FactionSeals.Length < 6) Array.Resize(ref c.FactionSeals, 6);
             if (c.Attributes.Length != 6 || c.Practice.Length != 4 ||
                 (uint)c.Manuals > 3 || (uint)c.Tonics > 9 || (uint)c.Elixirs > 9 ||
                 c.ExpeditionsWon < 0 || c.DistrictRoll < 0 || Array.Exists(c.Practice, n => n < 0)) return false;
