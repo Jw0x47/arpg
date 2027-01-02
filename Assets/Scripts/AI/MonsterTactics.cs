@@ -1,4 +1,5 @@
 using Ashenfall.Core;
+using Ashenfall.World;
 using UnityEngine;
 using static Ashenfall.AI.HazardShape;
 
@@ -29,6 +30,53 @@ namespace Ashenfall.AI
         public bool ReturningHome { get; private set; }
         float unseen;
         internal int MeleeSequence { get; private set; }
+
+        // Harvest roles. Guards hold a treasury threshold, ranged units keep their perch and
+        // patrols walk a local loop until they notice the player.
+        internal HarvestSpawnData Harvest { get; private set; }
+        public string Role => Harvest?.Role;
+        bool Perched => Role == "ranged" && Harvest != null;
+        int patrolIndex;
+        float patrolPause;
+        // Chase limits from the home point: (distance the monster may stray, distance the target may be from home).
+        (float stray, float target) Tether => Role switch
+        {
+            "guard" => (17, 21),
+            "ranged" => (6, 24),
+            _ => (30, 34)
+        };
+
+        // True while an unaggroed patrol is walking its rounds. Returns false as soon as it notices
+        // the player so the normal acquisition logic engages it and alerts its pack.
+        bool Patrol(float dt, float range)
+        {
+            var route = Harvest?.Route;
+            if (route == null || route.Length < 2 || range > 90) return false;
+            var delta = Target - Position;
+            delta.y = 0;
+            bool near = range < 6.5f;
+            bool seen = range < 15.5f && Vector3.Dot(transform.forward, delta.normalized) > -.2f;
+            if (near || (seen && !director.Obstructed(Position + Vector3.up * Height * .72f, Target + Vector3.up * 1.15f)))
+                return false;
+            if (patrolPause > 0)
+            {
+                patrolPause -= dt;
+                return true;
+            }
+            var goal = route[patrolIndex % route.Length];
+            var heading = goal - Position;
+            heading.y = 0;
+            if (heading.sqrMagnitude < 1.2f)
+            {
+                patrolIndex = (patrolIndex + 1) % route.Length;
+                patrolPause = .8f;
+                return true;
+            }
+            Face(heading);
+            Move(heading, Speed * .55f * dt);
+            HomePosition = Position;
+            return true;
+        }
 
         public void Engage()
         {
@@ -69,7 +117,8 @@ namespace Ashenfall.AI
                 unseen = !visible && home.sqrMagnitude > 36 * 36 ? unseen + dt : 0;
                 if (director.District)
                 {
-                    if (!director.Safe && home.sqrMagnitude < 30*30 && (Target-HomePosition).sqrMagnitude < 34*34) return false;
+                    var (stray, aim) = Tether;
+                    if (!director.Safe && home.sqrMagnitude < stray*stray && (Target-HomePosition).sqrMagnitude < aim*aim) return false;
                     leapTime = 0;
                 }
                 else if (unseen < 3.5f || leapTime > 0) return false;
@@ -214,6 +263,7 @@ namespace Ashenfall.AI
             if (wounds.Count > 0) TickAilments(dt);
             if (dead || Affected(Ailment.Freeze)) return;
             if (freezeImmune > 0) freezeImmune = Mathf.Max(0, freezeImmune - dt);
+            if (!Engaged && !ReturningHome && Patrol(dt, range)) return;
             if (!Engaged && !ReturningHome && range > (IsBoss ? 24 : 21)) return;
             bool visible = !ReturningHome &&
                 !director.Obstructed(Position + Vector3.up * Height * .72f, Target + Vector3.up * 1.15f);
@@ -261,6 +311,11 @@ namespace Ashenfall.AI
                 _ => Radius + 1.42f
             };
             bool ranged = reach >= 13;
+            if (Perched && (!visible || range > reach))
+            {
+                Face(delta);
+                return;
+            }
             if (!visible || range > reach || (!ranged && Mathf.Abs(delta.y) > 1.35f))
             {
                 var heading = director.Navigator.Waypoint(Position, Target) - Position;
@@ -271,7 +326,7 @@ namespace Ashenfall.AI
             Face(delta);
             if (cooldown > 0)
             {
-                if (ranged && !IsBoss && range < 5) Move(-delta, Speed * dt * .65f);
+                if (ranged && !IsBoss && !Perched && range < 5) Move(-delta, Speed * dt * .65f);
                 else if (IsBoss && range > 4) Move(delta, Speed * dt);
                 else if (!ranged && range > Radius + 1.1f) Move(delta, Speed * dt);
                 return;

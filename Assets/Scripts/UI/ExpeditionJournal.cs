@@ -15,6 +15,7 @@ namespace Ashenfall.UI
         };
         public readonly string[] Marks = { "2 caches", "1 beacon", "5 foes", "3 areas", "10 finds", "Collect dust", "1 treasury", "1 secret", "Find gold" };
         public readonly bool[] Marked = new bool[9];
+        public string KeeperRoom { get; private set; }
         public int Choice, Areas, Caches, Secrets, Treasuries, Beacons, BeaconGoal, Lines, Gear, Junk, Bonus, Xp;
         public bool Supplies, Dust, Gold, Boss, Banked, Ready;
         public string Prize;
@@ -26,8 +27,25 @@ namespace Ashenfall.UI
             0 => $"Beacons attuned   {Beacons} / {BeaconGoal}",
             1 => $"Trade stamps   {Stamps} / 3",
             2 => $"Lines finished   {Lines} / 8",
-            _ => Boss ? "Keeper defeated" : "Hunt the reservoir keeper"
+            _ => Boss ? "Keeper defeated" : KeeperRoom == null ? "Hunt the reservoir keeper" : "Hunt the keeper in " + KeeperRoom
         };
+
+        // Name this seed's active beacon districts and the Keeper's arena in the contract text.
+        public void ConfigureTargets(string[] beaconRooms, string keeperRoom)
+        {
+            if (beaconRooms != null && beaconRooms.Length > 0)
+            {
+                string list = beaconRooms.Length == 1 ? beaconRooms[0] :
+                    string.Join(", ", beaconRooms, 0, beaconRooms.Length - 1) + " and " + beaconRooms[beaconRooms.Length - 1];
+                Descriptions[0] = $"Attune {Count(beaconRooms.Length)} alchemy beacons. Begin in Market Square, then visit {list}. Every expedition lights a different circuit.";
+            }
+            if (string.IsNullOrEmpty(keeperRoom)) return;
+            KeeperRoom = keeperRoom;
+            Titles[3] = "The keeper";
+            Descriptions[3] = $"Hunt the keeper in {keeperRoom}. Defeat it. Step out of its attack circles and save a dash for the final phase.";
+        }
+
+        static string Count(int n) => n switch { 1 => "one", 2 => "two", 3 => "three", 4 => "four", _ => n.ToString() };
         public void UpdateMarks(int kills, int finds)
         {
             Marked[0] = Caches >= 2;
