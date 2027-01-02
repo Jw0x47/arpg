@@ -53,12 +53,12 @@ namespace Ashenfall.World
             {
                 float angle = i * 34;
                 var p = up * .8f + Quaternion.Euler(angle,0,0) * up * .45f;
-                s.Box(p,new Vector3(1.62f,.12f,.32f),cursed ? Banner : Oak,pitch:angle);
+                s.Box(p,new Vector3(1.62f,.12f,.235f),cursed ? Banner : Oak,pitch:angle);
                 for (int sign = -1; sign <= 1; sign += 2)
-                    s.Box(p + right * .63f * sign,new Vector3(.15f,.18f,.33f),Bronze,pitch:angle);
+                    s.Box(p + right * .63f * sign,new Vector3(.15f,.18f,.208f),Bronze,pitch:angle);
             }
             for (int sign = -1; sign <= 1; sign += 2)
-                s.Box(up * .44f + right * sign * .63f,new Vector3(.15f,.9f,1.09f),Bronze);
+                s.Box(up * .44f + right * sign * .63f,new Vector3(.161f,.9f,1.09f),Bronze);
             s.Box(up * .8f,new Vector3(1.72f,.12f,1.12f),Gold);
             s.Box(up * .73f,new Vector3(.34f,.34f,1.16f),cursed ? Crimson : Rune,tilt:45);
             s.Solid(up * .64f,new Vector3(1.68f,1.28f,1.1f));
@@ -87,13 +87,13 @@ namespace Ashenfall.World
             {
                 case TargetKind.Dummy:
                     s.Pillar(zero,.58f,.39f,.25f,Iron);
-                    s.Pillar(zero,.15f,.15f,2,Oak);
+                    s.Pillar(up * .25f,.15f,.15f,1.75f,Oak);
                     s.Pillar(up * .88f,.37f,.46f,.83f,Wood);
                     s.Box(up * 1.55f,new Vector3(1.68f,.25f,.22f),Oak);
                     s.Pillar(up * 1.85f,.29f,.22f,.47f,Oak);
                     s.Pillar(up * 2.26f,.37f,.06f,.22f,Iron);
                     for (int i = 0; i < 3; i++)
-                        s.Ring(up * 1.38f + forward * .46f,.12f + i * .14f,.145f,.1f,i == 1 ? Snow : Banner,16);
+                        s.Ring(up * 1.38f + forward * .46f,.12f + i * .14f,.13f,.1f,i == 1 ? Snow : Banner,16);
                     s.Solid(up * 1.2f,new Vector3(1.1f,2.4f,.98f));
                     break;
                 case TargetKind.SecretWall:
@@ -101,7 +101,7 @@ namespace Ashenfall.World
                     for (int k = -1; k < 2; k++)
                         s.Box(new Vector3(2*k,.5f+j,0),new Vector3(1.98f,.98f,.62f),j % 2 == 0 ? Wall : Stone);
                     for (int i = 0; i < 7; i++)
-                        s.Box(up * (.32f + i * .57f), new Vector3(.05f,.76f,.65f),Rune,tilt:i % 2 == 0 ? 40 : -40);
+                        s.Box(up * (.32f + i * .60f), new Vector3(.05f,.73f,.65f),Rune,tilt:i % 2 == 0 ? 40 : -40);
                     s.Solid(up * 3,new Vector3(6,6,.64f));
                     break;
                 case TargetKind.Crate:
@@ -109,8 +109,8 @@ namespace Ashenfall.World
                     for (int i = -1; i <= 1; i += 2)
                     {
                         s.Box(up * (.6f + i * .51f),new Vector3(1.29f,.16f,1.29f),Oak);
-                        s.Box(up * .6f,new Vector3(.14f,1.43f,1.22f),Oak,tilt:i * 45);
-                        s.Box(up * .6f,new Vector3(1.22f,1.43f,.14f),Oak,pitch:i * 45);
+                        s.Box(up * .6f + forward * (.606f * i),new Vector3(.14f,1.43f,.048f),Oak,tilt:i * 45);
+                        s.Box(up * .6f + right * (.606f * i),new Vector3(.14f,1.43f,.048f),Oak,yaw:90,tilt:i * 45);
                     }
                     s.Solid(up * .6f,one * 1.23f);
                     break;
@@ -145,7 +145,7 @@ namespace Ashenfall.World
             for (int i = 0; i < 4; i++)
             {
                 var p = Quaternion.Euler(0, i * 90, 0) * forward * .12f;
-                s.Pillar(p,.019f,.003f,h * .82f,glow,4);
+                s.Pillar(p + up * .16f,.019f,.003f,h * .82f,glow,4);
             }
         }
     }
